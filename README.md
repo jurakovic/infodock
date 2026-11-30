@@ -183,7 +183,7 @@ The Classic theme draws the bar's background with a skin, chosen in Settings ›
 - **Custom image**: a PNG or JPEG of at most 512 × 512 px and 1 MB, repeated across the bar.
 - **Skin packs**: tiles drawn for Infodock, installed with *Install from folder…* or *Install from .zip…*. *Remove* moves a pack to the Recycle Bin. A pack that cannot be used is listed with the reason.
 
-Packs and the custom image keep their own colours until you choose a background colour, which tints them. The background opacity applies to the skin, not to the sensors.
+Packs and the custom image keep their own colours until you choose a background colour, which tints them. The background opacity applies to the skin, not to the sensors. [docs/skins.md](docs/skins.md) says how to make a skin pack.
 
 ## Where Infodock keeps its files
 
@@ -235,7 +235,7 @@ Local builds are version `0.0.0`; CI builds and releases carry theirs. [INTERNAL
 
 ### Screenshots
 
-The pictures in this README are CI's: `docs/images/` holds files of the `Infodock_v<version>_screenshots` artifact under their own names. Once a change to what they show has been built on `master`, `docs/screenshots.sh` replaces them with those of the latest successful CI run, or of the run whose id it is given; it needs the GitHub CLI, `gh`, signed in. To show another one, copy it from the artifact into `docs/images/` first.
+The pictures in this README and in `docs/` are CI's: `docs/images/` holds files of the `Infodock_v<version>_screenshots` artifact under their own names. Once a change to what they show has been built on `master`, `docs/screenshots.sh` replaces them with those of the latest successful CI run, or of the run whose id it is given; it needs the GitHub CLI, `gh`, signed in. To show another one, copy it from the artifact into `docs/images/` first.
 
 ### Release
 

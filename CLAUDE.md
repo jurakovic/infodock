@@ -20,7 +20,7 @@ i18n/                message catalogs (`en.json`)
 icons/               app and tray icons, the README logo and the installer's images (`icons/installer`); SVG sources beside their renders
 examples/            `icons.rs`: renders the artwork's `.ico`, PNG and BMP files from the SVGs
 layouts/             ready-made layouts for Import layout… (`<name>.infodock.json`)
-docs/                `images/` (CI's screenshots the README shows) and `screenshots.sh`, which refreshes them
+docs/                `skins.md` (making a skin pack), `images/` (CI's screenshots the README and `docs/` show) and `screenshots.sh`, which refreshes them
 assets/              artwork embedded in the binary (logo, icons)
 resources/           Windows application manifest
 .github/scripts/     CI helpers (memory, hotkey, Show desktop, drive release and installer checks)
@@ -44,7 +44,7 @@ INTERNALS.md         how the code is built, as it is now
 | Run the app | `cargo run` (Windows; elsewhere only Settings opens) |
 | Build the exe and installer with a version (Windows, Git Bash) | `./publish.sh build -v 1.0.0-build.1` (`-t false` skips the tests) |
 | The next release's version, from the tags | `./publish.sh version` |
-| Refresh the README's screenshots in `docs/images/` from CI's latest successful `master` run, or the run given (needs `gh`; commit the results) | `docs/screenshots.sh [run-id]` |
+| Refresh the docs' screenshots in `docs/images/` from CI's latest successful `master` run, or the run given (needs `gh`; commit the results) | `docs/screenshots.sh [run-id]` |
 
 Cloud sessions run on Linux. `check-win` compiles every `#[cfg(windows)]` path without linking; it needs the `x86_64-pc-windows-msvc` target and `llvm-rc` (installed by the SessionStart hook, together with `libfontconfig-dev` for Slint on Linux). To look at UI changes, render the Settings pages and open the PNGs; the bar renders only on Windows, so look at it in CI's `Infodock_v<version>_screenshots` artifact (the GitHub tools give a download link). Drawing code is tested on Linux against the recording canvas (`platform/recording.rs`). Real Windows behaviour is verified by CI (`.github/workflows/ci.yml`: clippy, tests, `--ignored` integration tests, Settings and bar screenshots, NSIS installer and portable exe, budget tests and the memory and time check, the hotkey, Show desktop and drive release checks, a silent install and uninstall).
 
@@ -64,8 +64,8 @@ Cloud sessions run on Linux. `check-win` compiles every `#[cfg(windows)]` path w
 
 ## Docs
 
-- **`INTERNALS.md` changes with the code.** A commit that changes the code updates, in the same commit, every place it makes untrue in `INTERNALS.md`, the README, this file and the code comments: not only the section about what it changes, but every one that names or describes the code it touches (a module list, a table of topics, a budget, a CI step). Fix one that is already wrong when you find it.
-- **The README's pictures are CI's screenshots** (`docs/images/`). Once a change to what they show is on `master` and its CI run has passed, refresh them with `docs/screenshots.sh`, on a branch of its own like any change.
+- **`INTERNALS.md` changes with the code.** A commit that changes the code updates, in the same commit, every place it makes untrue in `INTERNALS.md`, the README, `docs/`, this file and the code comments: not only the section about what it changes, but every one that names or describes the code it touches (a module list, a table of topics, a budget, a CI step). Fix one that is already wrong when you find it.
+- **The pictures in the README and `docs/` are CI's screenshots** (`docs/images/`). Once a change to what they show is on `master` and its CI run has passed, refresh them with `docs/screenshots.sh`, on a branch of its own like any change.
 - **Current state only.** `INTERNALS.md` says how the code is, never how it came to be: no decisions, alternatives, dates, history or plans. It names no work tracked elsewhere.
 - **Sections by name.** Code cites it by section name (`INTERNALS.md, Data flow`), and only where a comment needs it.
 
