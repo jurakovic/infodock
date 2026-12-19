@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::common::eject;
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
+use super::common::icon_set::DRIVE;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -18,8 +19,6 @@ use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, Volume};
 use crate::sampler::{Sample, Topic, TopicRequest, VOLUMES_EVERY};
 
-/// The icon when the shell has none, e.g. for an absent drive.
-const DRIVE: &[u8] = include_bytes!("../../assets/icons/drive.svg");
 /// The drive when the machine lists none (and the static default).
 const FALLBACK_DRIVE: &str = "C:\\";
 /// The *Eject* menu item.

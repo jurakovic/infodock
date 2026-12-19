@@ -119,6 +119,21 @@ impl Bitmap {
         rgba
     }
 
+    /// The bitmap at the top left of a transparent `width`×`height` one; `None` if that is
+    /// smaller.
+    pub fn padded(&self, width: u32, height: u32) -> Option<Self> {
+        if width < self.width || height < self.height {
+            return None;
+        }
+        let mut pixels = vec![0; width as usize * height as usize * 4];
+        let row = self.width as usize * 4;
+        for (y, source) in self.pixels.chunks_exact(row).enumerate() {
+            let start = y * width as usize * 4;
+            pixels[start..start + row].copy_from_slice(source);
+        }
+        Self::from_premultiplied(width, height, pixels)
+    }
+
     /// The bitmap tinted with `tint`: each pixel becomes its luminance
     /// `L = (0.299 R + 0.587 G + 0.114 B) / 255` times the tint colour; alpha is kept. Because
     /// the formula is linear in R, G and B, it applies to premultiplied pixels unchanged.
@@ -336,6 +351,19 @@ mod tests {
         let old = Bitmap::from_shell_bgra(1, 1, vec![30, 20, 10, 0]).expect("ok");
         assert_eq!(pixel(&old, 0, 0), [10, 20, 30, 255]);
         assert!(Bitmap::from_shell_bgra(2, 2, vec![0; 4]).is_none());
+    }
+
+    #[test]
+    fn padded_keeps_the_pixels_at_the_top_left() {
+        let b = Bitmap::from_rgba(1, 2, vec![255, 0, 0, 255, 0, 0, 255, 255]).expect("valid");
+        let padded = b.padded(2, 3).expect("larger");
+        assert_eq!((padded.width(), padded.height()), (2, 3));
+        assert_eq!(pixel(&padded, 0, 0), [255, 0, 0, 255]);
+        assert_eq!(pixel(&padded, 0, 1), [0, 0, 255, 255]);
+        for (x, y) in [(1, 0), (1, 1), (0, 2), (1, 2)] {
+            assert_eq!(pixel(&padded, x, y), [0, 0, 0, 0]);
+        }
+        assert!(b.padded(1, 1).is_none());
     }
 
     #[test]

@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::common::folder_browser::{FolderBrowser, Options};
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
+use super::common::icon_set::FOLDER;
 use super::drop::{self, DragInfo, DropAction, Dropped};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
@@ -17,8 +18,6 @@ use crate::i18n::t;
 use crate::platform::file_name;
 use crate::platform::{Canvas, DropEffect, FileOp};
 
-/// The built-in folder icon.
-const FOLDER: &[u8] = include_bytes!("../../assets/icons/folder.svg");
 /// The *Open folder* menu item.
 const OPEN: MenuId = 0;
 

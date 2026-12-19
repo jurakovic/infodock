@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The Start Menu's icon, a list of programs, on the 16 px grid; monochrome white, tinted with the text colour. -->
+  <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="#FFFFFF"/>
+  <path d="M5 5h2v2H5zM5 9h2v2H5z" fill="#FFFFFF"/>
+  <path d="M8 5h3v2H8zM8 9h3v2H8z" fill="#FFFFFF" opacity="0.6"/>
+</svg>

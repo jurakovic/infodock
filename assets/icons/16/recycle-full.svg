@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The Recycle Bin with items in it, papers above the rim, on the 16 px grid; monochrome white, so the sensor text colour or a Custom colour tints it. -->
+  <path d="M4 5 5.6 1.5 8.5 2.8 7.8 5z" fill="#FFFFFF" opacity="0.6"/>
+  <path d="M8 5l2.4-3L13 4.3l-.5.7z" fill="#FFFFFF"/>
+  <rect x="2" y="5" width="12" height="2" rx="1" fill="#FFFFFF"/>
+  <path d="M3.5 8l.5 4.6a1 1 0 0 0 1 .9h6a1 1 0 0 0 1-.9l.5-4.6z" fill="#FFFFFF" opacity="0.35"/>
+  <path d="M3.5 8l.5 4.6a1 1 0 0 0 1 .9h6a1 1 0 0 0 1-.9l.5-4.6" fill="none" stroke="#FFFFFF" stroke-linejoin="round"/>
+  <path d="M6.5 9.5v2M9.5 9.5v2" stroke="#FFFFFF"/>
+</svg>

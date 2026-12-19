@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Shut down, a Power mode's icon, on the 16 px grid; monochrome white, tinted with the text colour. -->
+  <path d="M4.29 4.67A5 5 0 1 0 10.71 4.67" fill="none" stroke="#FFFFFF" stroke-linecap="round"/>
+  <path d="M7.5 2.5v5" stroke="#FFFFFF" stroke-linecap="round"/>
+</svg>

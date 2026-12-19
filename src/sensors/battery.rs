@@ -8,8 +8,11 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::common::icon::{Icon, IconSize};
+use super::common::icon::{BuiltIn, IconSize};
 use super::common::icon_label::GAP;
+use super::common::icon_set::{
+    BATTERY_BACK, BATTERY_CHARGED, BATTERY_CHARGING, BATTERY_FRONT, BATTERY_NONE,
+};
 use super::common::two_line::{Align, TwoLine};
 use super::format;
 use super::legacy::LegacyKey;
@@ -23,20 +26,14 @@ use crate::look::theme::Inactive;
 use crate::platform::{BatteryState, Bitmap, Canvas, Color, RectF};
 use crate::sampler::{BATTERY_EVERY, BatterySample, Sample, Topic, TopicRequest};
 
-/// The icon layers, in a 19×23 view box.
-const BACK: &[u8] = include_bytes!("../../assets/icons/battery-back.svg");
-const FRONT: &[u8] = include_bytes!("../../assets/icons/battery-front.svg");
-const CHARGING: &[u8] = include_bytes!("../../assets/icons/battery-charging.svg");
-const CHARGED: &[u8] = include_bytes!("../../assets/icons/battery-charged.svg");
-const NONE: &[u8] = include_bytes!("../../assets/icons/battery-none.svg");
-/// The icon's drawn size, logical px, and the level's area inside it.
-const ICON: (f32, f32) = (19.0, 23.0);
-const LEVEL: RectF = RectF {
-    left: 4.3,
-    top: 4.8,
-    right: 14.7,
-    bottom: 20.4,
-};
+/// The level's area in the icon's drawing on each grid, px: one px inside the body's outline.
+const LEVELS: [(u32, RectF); 3] = [
+    (16, RectF::new(4.0, 5.0, 9.0, 13.0)),
+    (20, RectF::new(5.0, 6.0, 12.0, 16.0)),
+    (23, RectF::new(5.0, 6.0, 14.0, 19.0)),
+];
+/// The icon's width to its height, should its drawing not decode.
+const ASPECT: f32 = 19.0 / 23.0;
 /// Below this percentage the battery is low.
 const LOW: f32 = 15.0;
 /// The level cap is hidden above this share of the level area.
@@ -425,45 +422,78 @@ struct BatteryIcon {
     back: Option<Bitmap>,
     front: Option<Bitmap>,
     overlay: Option<Bitmap>,
+    /// The level's area in the layers, physical px from their top left, and how many physical
+    /// px one px of their drawing takes.
+    area: RectF,
+    unit: f32,
     /// The level's share of its area and colour; `None` at 0 % and without a battery.
     level: Option<(f32, Color)>,
     opacity: f32,
 }
 
 impl BatteryIcon {
-    /// Draws the layers at the left of `rect`, centred vertically: back, level, level cap,
-    /// front, overlay.
-    fn draw(&self, canvas: &mut dyn Canvas, rect: RectF, logical: (f32, f32)) {
-        let (w, h) = logical;
+    /// The layers for the current status, `px` physical px tall: the drawings of one grid, at
+    /// the height that grid is drawn at (`BuiltIn::fit`).
+    fn new(px: u32, overlay: Option<BuiltIn>, tint: Color) -> Self {
+        let layer = |icon: BuiltIn| icon.render(px).map(|b| b.tinted(tint));
+        let (drawing, height) = BATTERY_BACK.fit(px);
+        let unit = height as f32 / drawing.grid as f32;
+        let area = LEVELS
+            .iter()
+            .find(|(grid, _)| *grid == drawing.grid)
+            .map_or(LEVELS[LEVELS.len() - 1].1, |(_, area)| *area);
+        Self {
+            back: layer(BATTERY_BACK),
+            front: layer(BATTERY_FRONT),
+            overlay: overlay.and_then(layer),
+            area: RectF::new(
+                area.left * unit,
+                area.top * unit,
+                area.right * unit,
+                area.bottom * unit,
+            ),
+            unit,
+            level: None,
+            opacity: 1.0,
+        }
+    }
+
+    /// Draws the layers at the left of `rect`, centred vertically, at their own size: back,
+    /// level, level cap, front, overlay. `height` is the icon's, logical px.
+    fn draw(&self, canvas: &mut dyn Canvas, rect: RectF, height: f32) {
+        let scale = canvas.scale();
         let left = canvas.snap(rect.left);
-        let top = canvas.snap(rect.top + (rect.height() - h) / 2.0);
-        let dest = RectF::new(left, top, left + w, top + h);
+        let top = canvas.snap(rect.top + (rect.height() - height) / 2.0);
+        let at = |layer: &Bitmap| {
+            let (w, h) = (layer.width() as f32 / scale, layer.height() as f32 / scale);
+            RectF::new(left, top, left + w, top + h)
+        };
         if let Some(back) = &self.back {
-            canvas.draw_bitmap(back, dest, self.opacity);
+            canvas.draw_bitmap(back, at(back), self.opacity);
         }
         if let Some((share, color)) = self.level {
-            let k = h / ICON.1;
             let area = RectF::new(
-                left + LEVEL.left * k,
-                top + LEVEL.top * k,
-                left + LEVEL.right * k,
-                top + LEVEL.bottom * k,
+                canvas.snap(left + self.area.left / scale),
+                top + self.area.top / scale,
+                canvas.snap(left + self.area.right / scale),
+                top + self.area.bottom / scale,
             );
             let level_top = canvas.snap(area.bottom - share * area.height());
             let bottom = canvas.snap(area.bottom);
             let color = color.with_alpha(color.a * self.opacity);
             canvas.fill_rect(RectF::new(area.left, level_top, area.right, bottom), color);
             if share <= CAP_UNTIL {
-                // The level cap: a lighter edge on top of the level.
+                // The level cap: a lighter edge on top of the level, a px of the drawing.
                 let cap = Color::WHITE.with_alpha(0.55 * self.opacity);
+                let cap_bottom = canvas.snap(level_top + self.unit / scale);
                 canvas.fill_rect(
-                    RectF::new(area.left, level_top, area.right, level_top + k),
+                    RectF::new(area.left, level_top, area.right, cap_bottom),
                     cap,
                 );
             }
         }
         for layer in [&self.front, &self.overlay].into_iter().flatten() {
-            canvas.draw_bitmap(layer, dest, self.opacity);
+            canvas.draw_bitmap(layer, at(layer), self.opacity);
         }
     }
 }
@@ -609,12 +639,10 @@ impl BatterySensor {
 
     /// The icon's layers for the current status, `px` physical px tall.
     fn icon(&self, px: u32, tint: Color, opacity: f32) -> BatteryIcon {
-        let status = self.status();
-        let layer = |bytes: &[u8]| Icon::svg(bytes, px).map(|b| b.tinted(tint));
-        let overlay = match status {
-            Some(Status::Charging) => Some(CHARGING),
-            Some(Status::Full) => Some(CHARGED),
-            Some(Status::NoBattery) => Some(NONE),
+        let overlay = match self.status() {
+            Some(Status::Charging) => Some(BATTERY_CHARGING),
+            Some(Status::Full) => Some(BATTERY_CHARGED),
+            Some(Status::NoBattery) => Some(BATTERY_NONE),
             Some(Status::Draining { .. }) | None => None,
         };
         let level = self
@@ -623,11 +651,9 @@ impl BatterySensor {
             .filter(|s| s.present && s.percent.round() > 0.0)
             .map(|s| (level_share(s.percent), level_color(s.percent)));
         BatteryIcon {
-            back: layer(BACK),
-            front: layer(FRONT),
-            overlay: overlay.and_then(layer),
             level,
             opacity,
+            ..BatteryIcon::new(px, overlay, tint)
         }
     }
 }
@@ -637,15 +663,19 @@ impl Sensor for BatterySensor {
         // 19×23, smaller only in a bar too low for it.
         let px = IconSize::Battery.physical(cx.theme, cx.scale);
         let logical_h = px as f32 / cx.scale;
-        let logical_w = (ICON.0 / ICON.1 * logical_h).ceil();
         let (tint, opacity) = match self.inactive().then_some(cx.theme.inactive) {
             Some(Inactive::Opacity(fade)) => (cx.theme.sensor_text, fade),
             Some(Inactive::Colorize(color)) => (color, 1.0),
             None => (cx.theme.sensor_text, 1.0),
         };
+        let icon = self.icon(px, tint, opacity);
+        let logical_w = icon
+            .back
+            .as_ref()
+            .map_or(ASPECT * logical_h, |back| back.width() as f32 / cx.scale);
         let view = View {
-            icon: self.icon(px, tint, opacity),
-            icon_size: (logical_w, logical_h),
+            icon,
+            icon_size: (logical_w.ceil(), logical_h),
             text: TwoLine::new(cx.text, cx.theme, &self.label(), &self.value()),
         };
         let width = (logical_w + GAP + view.text.width()).ceil();
@@ -657,7 +687,7 @@ impl Sensor for BatterySensor {
         let Some(view) = &self.view else {
             return;
         };
-        view.icon.draw(canvas, cx.rect, view.icon_size);
+        view.icon.draw(canvas, cx.rect, view.icon_size.1);
         let x = cx.rect.left + view.icon_size.0 + GAP;
         view.text.draw(
             canvas,
@@ -825,6 +855,80 @@ mod tests {
         assert_eq!(level_color(100.0), Color::rgba(0, 255, 0, 1.0));
     }
 
+    /// At 150 % the 23 px drawing is scaled to 35 px, 29 wide; every layer is drawn at that
+    /// size, the sensor taking 20 logical px for it.
+    #[test]
+    fn the_layers_keep_their_size_at_150_percent() {
+        use crate::platform::recording::RecordingCanvas;
+        let h = Harness::new();
+        let mut battery = create(json!({}));
+        feed(&h, &mut battery, sample(73.0, true, BatteryState::Charging));
+        let cx = LayoutCtx {
+            scale: 1.5,
+            ..h.layout()
+        };
+        let width = battery.measure(&cx);
+        assert_eq!(
+            width,
+            (20.0 + GAP + battery_text_width(&battery, &cx)).ceil()
+        );
+        let mut canvas = RecordingCanvas::new(1.5);
+        battery.draw(
+            &mut canvas,
+            &DrawCtx {
+                theme: &h.theme,
+                rect: RectF::new(0.0, 0.0, width, 28.0),
+            },
+        );
+        let dump = canvas.dump();
+        let bitmaps: Vec<&str> = dump.lines().filter(|l| l.starts_with("bitmap")).collect();
+        assert_eq!(bitmaps.len(), 3, "back, front, charging: {dump}");
+        for line in bitmaps {
+            assert!(
+                line.starts_with("bitmap 29×35 into 0,2 19.33×23.33 "),
+                "{dump}"
+            );
+        }
+    }
+
+    /// On every grid the level's area is inside the outline: the front layer leaves it clear
+    /// and the back fills it.
+    #[test]
+    fn the_level_fills_the_inside_on_every_grid() {
+        use crate::platform::decode_image;
+        for drawing in BATTERY_BACK.drawings {
+            let grid = drawing.grid;
+            let (_, area) = LEVELS
+                .iter()
+                .find(|(g, _)| *g == grid)
+                .expect("a level area for every grid");
+            let front = BATTERY_FRONT.drawings.iter().find(|d| d.grid == grid);
+            let front = decode_image(front.expect("the same grids").svg, None).expect("decoded");
+            let back = decode_image(drawing.svg, None).expect("decoded");
+            let alpha =
+                |b: &Bitmap, x: u32, y: u32| b.pixels()[((y * b.width() + x) * 4 + 3) as usize];
+            for y in area.top as u32..area.bottom as u32 {
+                for x in area.left as u32..area.right as u32 {
+                    assert_eq!(alpha(&front, x, y), 0, "{grid} px: the front at {x},{y}");
+                    assert!(alpha(&back, x, y) > 0, "{grid} px: the back at {x},{y}");
+                }
+            }
+            // A px of the inside is left around it.
+            for (x, y) in [
+                (area.left as u32 - 1, area.top as u32),
+                (area.right as u32, area.top as u32),
+                (area.left as u32, area.top as u32 - 1),
+                (area.left as u32, area.bottom as u32),
+            ] {
+                assert_eq!(alpha(&front, x, y), 0, "{grid} px: the front at {x},{y}");
+            }
+        }
+    }
+
+    fn battery_text_width(battery: &BatterySensor, cx: &LayoutCtx) -> f32 {
+        TwoLine::new(cx.text, cx.theme, &battery.label(), &battery.value()).width()
+    }
+
     #[test]
     fn labels_values_and_the_icon() {
         let h = Harness::new();
@@ -849,9 +953,10 @@ mod tests {
         let lines: Vec<&str> = dump.lines().collect();
         // Centred: 2.5 px from the top, on whole px.
         assert_eq!(lines[0], "bitmap 19×23 into 7,3 19×23 opacity 1", "{dump}");
-        // The level: 70 % + 33/60 × 30 % of the 15.6 px area, in its colour; then the cap.
-        assert_eq!(lines[1], "fill rect 11.3,10 10.4×13 #8AFF00", "{dump}");
-        assert_eq!(lines[2], "fill rect 11.3,10 10.4×1 #FFFFFF/55%", "{dump}");
+        // The level: 70 % + 33/60 × 30 % of the 13 px area, on whole px, in its colour; then
+        // the cap, a px of the drawing.
+        assert_eq!(lines[1], "fill rect 12,11 9×11 #8AFF00", "{dump}");
+        assert_eq!(lines[2], "fill rect 12,11 9×1 #FFFFFF/55%", "{dump}");
         assert_eq!(
             lines[3], "bitmap 19×23 into 7,3 19×23 opacity 1",
             "front: {dump}"

@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use super::common::icon::{BarIcon, IconSize, Look};
 use super::common::icon_label::IconLabel;
+use super::common::icon_set::WIFI;
 use super::common::two_line::TwoLine;
 use super::format;
 use super::legacy::LegacyKey;
@@ -20,15 +21,6 @@ use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, WifiStatus};
 use crate::sampler::{Sample, Topic, TopicRequest};
 
-/// The icons by signal level.
-const LEVELS: [&[u8]; 6] = [
-    include_bytes!("../../assets/icons/wifi-0.svg"),
-    include_bytes!("../../assets/icons/wifi-1.svg"),
-    include_bytes!("../../assets/icons/wifi-2.svg"),
-    include_bytes!("../../assets/icons/wifi-3.svg"),
-    include_bytes!("../../assets/icons/wifi-4.svg"),
-    include_bytes!("../../assets/icons/wifi-5.svg"),
-];
 /// The icon is drawn at this opacity of the text colour, percent.
 const ICON_OPACITY: u32 = 75;
 /// What a click opens.
@@ -306,7 +298,7 @@ impl Wifi {
 impl Sensor for Wifi {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let level = self.status.as_ref().map_or(0, level);
-        let look = Look::built_in(IconSize::Signal, LEVELS[level], ICON_OPACITY);
+        let look = Look::built_in(IconSize::Signal, WIFI[level], ICON_OPACITY);
         let mut icon = BarIcon::default();
         icon.measure(look.inactive(self.inactive()), cx);
         let text = TwoLine::new(cx.text, cx.theme, &self.label(), &self.value());

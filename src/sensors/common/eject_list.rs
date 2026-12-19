@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use super::eject;
 use super::folder_browser::{centred, highlight};
-use super::icon::{self, Icon};
+use super::icon;
+use super::icon_set::DRIVE;
 use crate::i18n::t;
 use crate::look::theme::Theme;
 use crate::platform::{
@@ -20,9 +21,6 @@ use crate::sampler::{Change, ChangeSink};
 use crate::sensors::format::{self, Numbers};
 use crate::sensors::popup::{Popup, PopupCtx, PopupReply};
 use crate::sensors::{Fetched, disk};
-
-/// A row's icon when the shell has none.
-const DRIVE: &[u8] = include_bytes!("../../../assets/icons/drive.svg");
 
 /// The popup's width, logical px.
 const WIDTH: f32 = 300.0;
@@ -383,7 +381,7 @@ impl Popup for EjectList {
                 let icon = match cx.icons.shell_icon(&volume.root, px) {
                     Fetched::Ready(icon) => Some(icon),
                     Fetched::Loading => None,
-                    Fetched::None => Icon::svg(DRIVE, px).map(|b| b.tinted(tint)),
+                    Fetched::None => DRIVE.render(px).map(|b| b.tinted(tint)),
                 };
                 RowView {
                     icon,

@@ -8,6 +8,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
+use super::common::icon_set::{APP, GLOBE};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -17,11 +18,6 @@ use super::{
 use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, Launch, PathKind, file_name, without_extension};
 use crate::sampler::{Sample, Topic, TopicRequest};
-
-/// The icon for web addresses.
-const GLOBE: &[u8] = include_bytes!("../../assets/icons/globe.svg");
-/// The icon when the shell has none, e.g. for a missing target.
-const APP: &[u8] = include_bytes!("../../assets/icons/app.svg");
 
 /// How often the target is checked.
 const CHECK_EVERY: Duration = Duration::from_secs(60);

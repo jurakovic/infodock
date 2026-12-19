@@ -8,5 +8,6 @@ pub mod graph;
 pub mod history;
 pub mod icon;
 pub mod icon_label;
+pub mod icon_set;
 pub mod meter;
 pub mod two_line;

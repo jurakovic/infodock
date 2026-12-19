@@ -37,6 +37,7 @@ INTERNALS.md         how the code is built, as it is now
 | Tests | `cargo test` |
 | Render the Settings pages to `target/screenshots/*.png` | `cargo test render_settings_pages -- --ignored` |
 | Render the bar to `target/screenshots/bar-*.png` (Windows only) | `cargo test render_bar -- --ignored` |
+| Render the built-in icons at their sizes to `target/screenshots/icons-*.png` | `cargo test render_icon_sheets -- --ignored` |
 | Measure the time budgets to `target/budgets/*.json` (Windows only) | `cargo test budget_ -- --ignored --test-threads=1` |
 | Render the artwork's `.ico`, PNG and BMP files from their SVGs (commit the results) | `cargo run --example icons` |
 | Render the tray icons and installer images to `target/screenshots/` | `cargo test --example icons -- --ignored` |

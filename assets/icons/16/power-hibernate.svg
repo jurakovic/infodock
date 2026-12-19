@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Hibernate, a Power mode's icon, on the 16 px grid; monochrome white, tinted with the text colour. -->
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7.5 1.5v12M2.3 4.5l10.4 6M2.3 10.5l10.4-6"/>
+    <path d="M6 2.8 7.5 4 9 2.8M6 12.2l1.5-1.2 1.5 1.2"/>
+  </g>
+</svg>

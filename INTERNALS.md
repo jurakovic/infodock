@@ -38,7 +38,7 @@ Infodock is one Rust crate (`infodock`, lib `infodock_lib`). The bar, its hints 
 src/                 the Rust sources (see Modules)
 ui/                  the Settings window in Slint: app.slint, i18n.slint, settings.slint, dropdown.slint; ui/icons/ (the navigation's Fluent icons, the buttons' and the dropdown's)
 i18n/                message catalogs: en.json, embedded in the binary
-assets/              embedded artwork: icons/*.svg (the sensors' icons), logo.svg, sounds/chime.wav, third-party.tsv (the About page's crate list)
+assets/              embedded artwork: icons/<height>/*.svg (the sensors' and popups' icons, a folder per grid), logo.svg, sounds/chime.wav, third-party.tsv (the About page's crate list)
 icons/               the app and tray icons, the README logos and installer/ images, each SVG beside its renders
 examples/icons.rs    renders the .ico, PNG and BMP files of icons/ from their SVGs
 layouts/             ready-made layouts to import, each a layout export (<name>.infodock.json)
@@ -97,7 +97,7 @@ src/
     popup.rs, drop.rs   the Popup trait; the sensor a drop makes, drops onto sensors
     placeholder.rs  unknown and unsupported types
     test_support.rs the sensor tests' Harness
-    common/         building blocks: two_line, meter, graph, dual_graph, history, icon, icon_label; the popups folder_browser and eject_list; eject (eject notifications)
+    common/         building blocks: two_line, meter, graph, dual_graph, history, icon, icon_label; icon_set (the built-in icons); the popups folder_browser and eject_list; eject (eject notifications)
     <type>.rs       one module per sensor type or family (see Sensors)
   platform/
     mod.rs          the Platform trait and its reading types; BarWindow, BarHandler, UiEvent, AppBar; dialogs; app folders; the single instance
@@ -312,7 +312,8 @@ Every method but the identity ones, `create`, `measure` and `draw` has a default
 - `graph.rs`: one sample per logical px column, newest at the right, scrolling left; layers background, grid (5 px cells) and columns, transparent layers not drawn; column edges snapped to whole physical px.
 - `dual_graph.rs`: two halves as tall in whole physical px with the gap taking the rest; the top series grows up from the middle, the bottom down from it or up from the bottom edge.
 - `history.rs`: a fixed-capacity ring buffer of `f32`; a graph whose width changes is created anew.
-- `icon.rs`: every icon a sensor shows: the user's image if set and readable, else a shell icon or a built-in SVG; sized by `IconSize`, drawn by `BarIcon` at the physical height, tinted, faded and drawn inactive; its square stays free while it loads.
+- `icon.rs`: every icon a sensor shows: the user's image if set and readable, else a shell icon or a built-in one (`BuiltIn`, drawn as [Artwork](#artwork) says); sized by `IconSize`, drawn by `BarIcon` at the physical height, tinted, faded and drawn inactive; its square stays free while it loads.
+- `icon_set.rs`: the built-in icons, each a `BuiltIn` with its drawings (see [Artwork](#artwork)).
 - `icon_label.rs`: an icon, a 3 px gap and a two-line block.
 - `folder_browser.rs`: the Folder Menu and Start Menu popup: listing on a worker, merged folders, keys, scrolling, sliding into a subfolder, drops onto rows.
 - `eject_list.rs`, `eject.rs`: the Eject USB popup and the notifications an eject reports.
@@ -511,9 +512,11 @@ All artwork is Infodock's own, except the Settings navigation's icons (`ui/icons
 | README logo | `icons/logo-light.svg`, `logo-dark.svg` | README, About and the welcome page, installer images |
 | Tray icon | `icons/tray-dark.svg`, `tray-light.svg` → `.ico` 16/20/24/32, drawn on the 16 px grid | the tray, by the taskbar's theme |
 | Logo | `assets/logo.svg`, white so it can be tinted | the Image sensor's default |
-| Sensor icons | `assets/icons/*.svg`, monochrome white: battery layers, Wi-Fi levels 0–5, the seven power modes, Recycle Bin empty and full, USB, folder, Start Menu, globe, generic app, drive, file, back | the sensors and the Folder Menu popup |
+| Sensor icons | `assets/icons/<height>/*.svg`, monochrome white, a drawing per pixel grid: 16, 20 and 24 px, the Battery's 16, 20 and 23 px; listed in `sensors/common/icon_set.rs`: battery layers, Wi-Fi levels 0–5, the seven power modes, Recycle Bin empty and full, USB, folder, Start Menu, globe, generic app, drive, file, back | the sensors and the Folder Menu and Eject USB popups |
 | Chime | `assets/sounds/chime.wav` (16-bit PCM, 44.1 kHz) | Time |
 | Installer images | `icons/installer/header.svg` (150×57), `sidebar.svg` (164×314) → 24-bit BMP | the NSIS installer |
+
+A sensor icon is drawn from its drawing as tall as the icon, or one px shorter, at that drawing's own height, so its lines fall on whole pixels, the px it lacks left transparent at the right and bottom; at other heights, from the drawing nearest in height, scaled (`BuiltIn::fit`, `sensors/common/icon.rs`). So at 100 % the default bars draw each one sharp: the popups' at 16 px, Wi-Fi at 20 (17 on the classic bar), the small icons at 21, the Battery at 23 and the launchers at 24 (21). Each drawing is white at some opacity, so the tint gives the text colour, but for the black edge of the Battery's charging and charged overlays, which keeps them readable on the level. `cargo test render_icon_sheets -- --ignored` draws every one at 16, 20, 21, 23 and 24 px in the modern theme's dark and light looks, tinted with their text colour, at 100 % and 150 %, to `target/screenshots/icons-*.png`, which CI publishes; the tests check that each drawing is as tall as its grid and white, and that the set is every file in `assets/icons/`.
 
 `cargo run --example icons` (`examples/icons.rs`) renders the `.ico`, PNG and BMP files from their SVGs with resvg, as the app draws its SVGs, supersampled so each pixel takes its exact coverage; its tests check the committed files against the SVGs. `cargo test --example icons -- --ignored` renders the tray icons and installer images to `target/screenshots/` for a look.
 
@@ -531,7 +534,7 @@ All artwork is Infodock's own, except the Settings navigation's icons (`ui/icons
 
 | Level | What | How |
 |---|---|---|
-| Unit | layout, the move index, hint and popup placement, focus moves, resizing; formatters, colours, tint; schemas: validation, defaults, storage rules; each sensor's hint and drawing (against the recording canvas with fixed text metrics), its legacy conversion, and creation from its defaults and from every option of its lists; dates against fixed locales; CPU, network and battery arithmetic; geometry; config migrations, patches, exchange, the legacy import and the ready-made layouts; Settings' mapping and every schema's form; the i18n keys | `cargo test`, on Linux and Windows |
+| Unit | layout, the move index, hint and popup placement, focus moves, resizing; formatters, colours, tint; the built-in icons' drawings and which one a size takes; schemas: validation, defaults, storage rules; each sensor's hint and drawing (against the recording canvas with fixed text metrics), its legacy conversion, and creation from its defaults and from every option of its lists; dates against fixed locales; CPU, network and battery arithmetic; geometry; config migrations, patches, exchange, the legacy import and the ready-made layouts; Settings' mapping and every schema's form; the i18n keys | `cargo test`, on Linux and Windows |
 | Windows integration | providers on a real machine, locale data, folder listings, links, shell icons, skin packs, the drive watch and the Recycle Bin read drive by drive; the Direct2D renderer drawing the bar, each sensor type and the ready-made layouts to PNG | `cargo test -- --ignored` on Windows; the bar's renders with `cargo test render_bar -- --ignored` |
 | Settings | every page rendered offscreen to PNG and driven with clicks and keys that find their controls by accessible role and name; the accessible names and Tab order; where a dropdown's list opens and how the mouse and keys choose in it; the contract with the window | `cargo test`, the renders with `cargo test render_settings_pages -- --ignored` |
 | Budgets | see [Budgets](#budgets) | `cargo test budget_ -- --ignored --test-threads=1` on Windows; `measure-memory.ps1` |
@@ -549,7 +552,7 @@ Test support:
 `.github/workflows/ci.yml` runs on pushes to `master` and on pull requests that change build inputs (the paths it lists; docs-only commits skip it), and by hand.
 
 - **Linux**: `cargo fmt --check`, clippy with warnings as errors, `cargo test`.
-- **Windows**: the version (`publish.sh version`, as `<next>-build.<run>`); clippy; `cargo test`; the integration tests with `--ignored` (the Settings and bar renders included); the budget tests one at a time; the release build and the installer (`publish.sh build`); then on that build:
+- **Windows**: the version (`publish.sh version`, as `<next>-build.<run>`); clippy; `cargo test`; the integration tests with `--ignored` (the Settings, bar and icon renders included); the budget tests one at a time; the release build and the installer (`publish.sh build`); then on that build:
   - `measure-memory.ps1`: memory, idle CPU and the start times, with the budget tests' records and the app's own log lines, in the job summary; fails above a budget, when a measurement is missing or when the app has to be killed. Its first run opens the welcome page and ends the first run, so the measured run starts with the bar alone. Restart Manager closes the first run, as an installer that uses it would, and `taskkill` without `/f` the measured run; each must quit within 10 s, and one that has to be killed lists its windows in z-order.
   - `check-hotkey.ps1`: a hotkey another app holds, pressed while Settings records one, with the keyboard hook's trace.
   - `check-show-desktop.ps1`: a bar kept behind the windows beside a maximised window, through Win+D, clicks on the bar, a window back from the taskbar, every window minimised and restored, and the taskbar's far corner; each step records what is at the bar, its topmost flag, the foreground window and a screenshot, and the clicks check that the z-order did not change.
@@ -567,7 +570,7 @@ From Linux, `cargo check-win` runs clippy for the `x86_64-pc-windows-msvc` targe
 
 1. A module in `sensors/` with the `SensorType` (id, category, name and description keys, `requires`, `schema`, `create`, and the legacy keys if the legacy format had the sensor) and the `Sensor`, built from the blocks in `sensors/common/`.
 2. Its entry in `REGISTRY` (`sensors/registry.rs`).
-3. Its strings in `i18n/en.json`; its icon, if any, in `assets/icons/`.
+3. Its strings in `i18n/en.json`; its icon, if any, drawn on each grid in `assets/icons/<height>/` and named in `sensors/common/icon_set.rs`.
 4. A provider and topic in `sampler/topics.rs` and `providers/`, with a `Platform` reading and its Windows implementation, if it needs new system data.
 5. Tests with the `Harness`: its hint, its drawing, creation from its defaults and every option, its legacy conversion. The registry's tests and the Settings form tests then cover it.
 6. A sensor of it in `layouts/showcase.infodock.json`, as an export writes it, with no machine-derived props and no per-user path: `sensors/import.rs`'s tests require one sensor of every type there but Folder Menu, whose folder is the user's.

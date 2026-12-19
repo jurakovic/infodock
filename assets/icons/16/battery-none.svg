@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 16">
+  <!-- No battery, a cross over the empty body, on the 16 px grid; monochrome white, tinted with the sensor text colour. -->
+  <path d="M4.5 7l4 4M8.5 7l-4 4" stroke="#FFFFFF" stroke-linecap="round"/>
+</svg>

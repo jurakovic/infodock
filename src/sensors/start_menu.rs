@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::common::folder_browser::{FolderBrowser, Options};
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
+use super::common::icon_set::START_MENU;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -15,8 +16,6 @@ use super::{
 use crate::i18n::t;
 use crate::platform::{Canvas, Capability, KnownFolder, Platform};
 
-/// The built-in Start Menu icon.
-const START_MENU: &[u8] = include_bytes!("../../assets/icons/start-menu.svg");
 /// The menu items: the user's Programs folder, and all users'.
 const OPEN: MenuId = 0;
 const OPEN_ALL: MenuId = 1;

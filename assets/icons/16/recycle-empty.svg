@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The Recycle Bin when it is empty, on the 16 px grid; monochrome white, so the sensor text colour or a Custom colour tints it. -->
+  <path d="M6.5 3V1.5h3V3" fill="none" stroke="#FFFFFF"/>
+  <rect x="2" y="3" width="12" height="2" rx="1" fill="#FFFFFF"/>
+  <path d="M3.5 6l.6 6.6a1 1 0 0 0 1 .9h5.8a1 1 0 0 0 1-.9l.6-6.6" fill="none" stroke="#FFFFFF" stroke-linejoin="round"/>
+  <path d="M6.5 7.5v4M9.5 7.5v4" stroke="#FFFFFF" opacity="0.6"/>
+</svg>

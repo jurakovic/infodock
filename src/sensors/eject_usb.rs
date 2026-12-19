@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use super::common::eject_list::{Drives, EjectList, ejectable};
 use super::common::icon::{self, BarIcon, IconSize, Look};
+use super::common::icon_set::USB;
 use super::legacy::LegacyKey;
 use super::schema::PropField;
 use super::{
@@ -17,9 +18,6 @@ use super::{
 use crate::i18n::{t, t_count};
 use crate::platform::{Canvas, Capability};
 use crate::sampler::{Sample, Topic, TopicRequest, VOLUMES_EVERY};
-
-/// The built-in USB icon, 30×21.
-const USB: &[u8] = include_bytes!("../../assets/icons/usb.svg");
 
 const SCHEMA: &[PropField] = &[icon::OPACITY];
 

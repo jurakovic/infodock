@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use super::common::icon::{self, BarIcon, IconSize, Look, Own};
 use super::common::icon_label::IconLabel;
+use super::common::icon_set::{RECYCLE_EMPTY, RECYCLE_FULL};
 use super::common::two_line::TwoLine;
 use super::drop::{self, DragInfo, DropAction, Dropped};
 use super::format;
@@ -21,9 +22,6 @@ use crate::i18n::{t, t_count};
 use crate::platform::{Canvas, DropEffect, RecycleBin};
 use crate::sampler::{Change, Sample, Topic, TopicRequest};
 
-/// The built-in icons.
-const EMPTY: &[u8] = include_bytes!("../../assets/icons/recycle-empty.svg");
-const FULL: &[u8] = include_bytes!("../../assets/icons/recycle-full.svg");
 /// What a click and *Open Recycle Bin* open.
 const FOLDER: &str = "shell:RecycleBinFolder";
 /// The menu items.
@@ -179,9 +177,9 @@ impl Sensor for Bin {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         // As the launchers' icons.
         let (image, svg) = if self.full() {
-            (&self.props.image_full, FULL)
+            (&self.props.image_full, RECYCLE_FULL)
         } else {
-            (&self.props.image_empty, EMPTY)
+            (&self.props.image_empty, RECYCLE_EMPTY)
         };
         let mut icon = BarIcon::default();
         icon.measure(

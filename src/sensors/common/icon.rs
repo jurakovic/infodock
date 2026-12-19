@@ -1,9 +1,9 @@
 //! Icons on the bar: the one building block for every sensor that
 //! shows one. The fields a type offers for it (the user's own image, the colour that tints it,
-//! its opacity) and their legacy keys; how tall each kind of icon is; and [`BarIcon`], which
-//! reads the user's image or the sensor's own (a shell icon or a built-in SVG) at its physical
-//! size, tints it (Custom colour), fades it while inactive and draws it at the sensor's
-//! left, centred vertically.
+//! its opacity) and their legacy keys; how tall each kind of icon is; how a built-in icon is
+//! drawn at a size ([`BuiltIn`]); and [`BarIcon`], which reads the user's image or the sensor's
+//! own (a shell icon or a built-in one) at its physical size, tints it (Custom colour), fades
+//! it while inactive and draws it at the sensor's left, centred vertically.
 
 use serde::Deserialize;
 
@@ -113,16 +113,65 @@ impl IconSize {
     }
 }
 
+/// A built-in icon (`icon_set`): monochrome white SVG drawings of it, each on the pixel grid of
+/// its own height, so its lines fall on whole pixels when it is drawn at that height.
+#[derive(Debug, Clone, Copy)]
+pub struct BuiltIn {
+    /// The drawings' file name, without `.svg`.
+    pub name: &'static str,
+    /// By height, ascending.
+    pub drawings: &'static [Drawing],
+}
+
+/// One of a built-in icon's drawings.
+#[derive(Debug)]
+pub struct Drawing {
+    /// The drawing's height in px, the grid it is drawn on.
+    pub grid: u32,
+    pub svg: &'static [u8],
+}
+
+impl BuiltIn {
+    /// The drawing for an icon `px` physical px tall and the height it is drawn at: a drawing as
+    /// tall as `px`, or one px less, at its own height, so it stays sharp; else the one nearest
+    /// in height (the taller of two as near), scaled to `px`.
+    pub fn fit(&self, px: u32) -> (&'static Drawing, u32) {
+        let drawings = self.drawings.iter().rev();
+        if let Some(sharp) = drawings.clone().find(|d| px == d.grid || px == d.grid + 1) {
+            return (sharp, sharp.grid);
+        }
+        let nearest = drawings
+            .min_by_key(|d| d.grid.abs_diff(px))
+            .expect("a built-in icon has a drawing");
+        (nearest, px)
+    }
+
+    /// The icon `px` physical px tall, drawn as [`fit`](Self::fit) says. A drawing one px
+    /// shorter has that px left transparent at its right and bottom, so the icon takes the room
+    /// a scaled one would. `None` (logged) if it cannot be decoded.
+    pub fn render(&self, px: u32) -> Option<Bitmap> {
+        let (drawing, height) = self.fit(px.max(1));
+        let bitmap = decode_image(drawing.svg, Some(height))
+            .map_err(|e| tracing::error!("the built-in icon {} cannot be decoded: {e}", self.name))
+            .ok()?;
+        let spare = px.saturating_sub(height);
+        if spare == 0 {
+            return Some(bitmap);
+        }
+        bitmap.padded(bitmap.width() + spare, px)
+    }
+}
+
 /// The icon a sensor shows when the user has no image of their own.
 pub enum Own<'a> {
-    /// A built-in SVG, monochrome white.
-    Svg(&'static [u8]),
+    /// A built-in icon.
+    Svg(BuiltIn),
     /// The shell icon of `path`; `svg` when the shell has none. While `refresh` is set, the
     /// icon is read again (and `refresh` cleared) the next time the shell is asked for it.
     Shell {
         path: &'a str,
         refresh: &'a mut bool,
-        svg: &'static [u8],
+        svg: BuiltIn,
     },
 }
 
@@ -143,7 +192,7 @@ pub struct Look<'a> {
 impl Look<'_> {
     /// The built-in `svg`, `size` tall, in the sensor text colour at `opacity` percent: the
     /// icons the user cannot change.
-    pub fn built_in(size: IconSize, svg: &'static [u8], opacity: u32) -> Look<'static> {
+    pub fn built_in(size: IconSize, svg: BuiltIn, opacity: u32) -> Look<'static> {
         Look {
             size,
             image: "",
@@ -222,7 +271,7 @@ impl BarIcon {
 /// The sensor's own icon `px` physical px tall; the bitmap says whether it is built in.
 /// `None` while the shell icon is read.
 fn own_icon(own: Own, px: u32, icons: &dyn IconSource) -> Option<(Bitmap, bool)> {
-    let built_in = |svg| Icon::svg(svg, px).map(|b| (b, true));
+    let built_in = |svg: BuiltIn| svg.render(px).map(|b| (b, true));
     match own {
         Own::Svg(svg) => built_in(svg),
         Own::Shell { path, refresh, svg } => {
@@ -291,13 +340,6 @@ impl Icon {
         Self { bitmap, opacity }
     }
 
-    /// An embedded SVG `px` physical px tall; `None` (logged) if it cannot be decoded.
-    pub fn svg(bytes: &[u8], px: u32) -> Option<Bitmap> {
-        decode_image(bytes, Some(px))
-            .map_err(|e| tracing::error!("a built-in icon cannot be decoded: {e}"))
-            .ok()
-    }
-
     /// The width in logical px at `scale`, rounded up to whole px.
     pub fn width(&self, scale: f32) -> f32 {
         (self.bitmap.width() as f32 / scale).ceil()
@@ -333,7 +375,7 @@ mod tests {
     use crate::sensors::NoIcons;
     use crate::sensors::test_support::{Harness, Later, theme};
 
-    const DRIVE: &[u8] = include_bytes!("../../../assets/icons/drive.svg");
+    use crate::sensors::common::icon_set::DRIVE;
 
     fn white(px: u32) -> Bitmap {
         Bitmap::from_rgba(px, px, vec![255; (px * px * 4) as usize]).expect("a bitmap")
@@ -438,6 +480,54 @@ mod tests {
         let theme = theme();
         assert_eq!(IconSize::Launcher.physical(&theme, 1.5), 36);
         assert_eq!(IconSize::Small.physical(&theme, 1.5), 32);
+    }
+
+    #[test]
+    fn a_built_in_icon_is_drawn_sharp_where_a_drawing_fits() {
+        use crate::sensors::common::icon_set::BATTERY_BACK;
+        let fit = |icon: BuiltIn, px: u32| {
+            let (drawing, height) = icon.fit(px);
+            (drawing.grid, height)
+        };
+        // As tall as a drawing, or one px taller: that drawing at its own height.
+        for (px, grid) in [(16, 16), (17, 16), (20, 20), (21, 20), (24, 24), (25, 24)] {
+            assert_eq!(fit(DRIVE, px), (grid, grid), "{px} px");
+        }
+        // Between them: the nearest drawing, the taller of two as near, scaled.
+        for (px, grid) in [
+            (12, 16),
+            (18, 20),
+            (19, 20),
+            (22, 24),
+            (23, 24),
+            (32, 24),
+            (36, 24),
+        ] {
+            assert_eq!(fit(DRIVE, px), (grid, px), "{px} px");
+        }
+        // The Battery's grids: 16, 20 and 23 px.
+        assert_eq!(fit(BATTERY_BACK, 23), (23, 23));
+        assert_eq!(fit(BATTERY_BACK, 24), (23, 23));
+        assert_eq!(fit(BATTERY_BACK, 35), (23, 35));
+    }
+
+    #[test]
+    fn a_drawing_a_px_shorter_leaves_it_transparent() {
+        let drive = DRIVE.render(21).expect("decoded");
+        assert_eq!((drive.width(), drive.height()), (21, 21));
+        let alpha = |x: u32, y: u32| drive.pixels()[((y * 21 + x) * 4 + 3) as usize];
+        assert!((0..21).all(|i| alpha(20, i) == 0 && alpha(i, 20) == 0));
+        assert_eq!(
+            drive,
+            DRIVE
+                .render(20)
+                .expect("decoded")
+                .padded(21, 21)
+                .expect("larger")
+        );
+        // Scaled, it fills its size.
+        let scaled = DRIVE.render(22).expect("decoded");
+        assert_eq!((scaled.width(), scaled.height()), (22, 22));
     }
 
     #[test]

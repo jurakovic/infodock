@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- The Shortcut's icon when the shell has none (a missing target), on the 24 px grid; monochrome white, so a Custom colour tints it. -->
+  <rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <path d="M2 6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v3H2z" fill="#FFFFFF"/>
+  <path d="M6 11h12v2H6zM6 15h8v2H6z" fill="#FFFFFF" opacity="0.6"/>
+</svg>

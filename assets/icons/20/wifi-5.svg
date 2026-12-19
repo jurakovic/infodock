@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20">
+  <!-- Wi-Fi signal level 5 of 5, the dot and 4 of the 4 arcs lit, on the 20 px grid; monochrome white, tinted with the sensor text colour. -->
+  <circle cx="12" cy="18" r="1.5" fill="#FFFFFF"/>
+  <path d="M9.32 15.03A4 4 0 0 1 14.68 15.03" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <path d="M6.65 12.05A8 8 0 0 1 17.35 12.05" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <path d="M3.97 9.08A12 12 0 0 1 20.03 9.08" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <path d="M1.29 6.11A16 16 0 0 1 22.71 6.11" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+</svg>

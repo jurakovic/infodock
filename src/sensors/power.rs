@@ -4,7 +4,8 @@
 
 use serde::Deserialize;
 
-use super::common::icon::{self, BarIcon, IconSize, Look};
+use super::common::icon::{self, BarIcon, BuiltIn, IconSize, Look};
+use super::common::icon_set;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -47,15 +48,15 @@ const SCHEMA: &[PropField] = &[
 ];
 
 /// The built-in icon of `action`.
-fn svg(action: PowerAction) -> &'static [u8] {
+fn svg(action: PowerAction) -> BuiltIn {
     match action {
-        PowerAction::Lock => include_bytes!("../../assets/icons/power-lock.svg"),
-        PowerAction::SignOut => include_bytes!("../../assets/icons/power-signOut.svg"),
-        PowerAction::SwitchUser => include_bytes!("../../assets/icons/power-switchUser.svg"),
-        PowerAction::Sleep => include_bytes!("../../assets/icons/power-sleep.svg"),
-        PowerAction::Hibernate => include_bytes!("../../assets/icons/power-hibernate.svg"),
-        PowerAction::ShutDown => include_bytes!("../../assets/icons/power-shutDown.svg"),
-        PowerAction::Restart => include_bytes!("../../assets/icons/power-restart.svg"),
+        PowerAction::Lock => icon_set::POWER_LOCK,
+        PowerAction::SignOut => icon_set::POWER_SIGN_OUT,
+        PowerAction::SwitchUser => icon_set::POWER_SWITCH_USER,
+        PowerAction::Sleep => icon_set::POWER_SLEEP,
+        PowerAction::Hibernate => icon_set::POWER_HIBERNATE,
+        PowerAction::ShutDown => icon_set::POWER_SHUT_DOWN,
+        PowerAction::Restart => icon_set::POWER_RESTART,
     }
 }
 

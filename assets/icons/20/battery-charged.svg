@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 20">
+  <!-- The charged overlay, a plug with a dark edge, on the 20 px grid; white is tinted with the sensor text colour, black stays. -->
+  <g stroke="#000000" stroke-width="0.72" stroke-linejoin="round" fill="#FFFFFF">
+    <rect x="6.73" y="5.95" width="1.35" height="2.86" rx="0.42"/>
+    <rect x="8.92" y="5.95" width="1.35" height="2.86" rx="0.42"/>
+    <path d="M5.47 8.64 L11.53 8.64 L11.53 10.83 Q11.53 13.19 9.26 13.53 L9.26 16.05 L7.74 16.05 L7.74 13.53 Q5.47 13.19 5.47 10.83 Z"/>
+  </g>
+</svg>

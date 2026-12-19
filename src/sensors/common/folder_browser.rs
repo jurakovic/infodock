@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::icon::{self, Icon};
+use super::icon;
+use super::icon_set::{BACK, FILE, FOLDER};
 use crate::config::model::Edge;
 use crate::i18n::t;
 use crate::look::anim::{Easing, FRAME};
@@ -25,11 +26,6 @@ use crate::platform::{
 };
 use crate::sensors::popup::{Popup, PopupAlign, PopupCtx, PopupReply};
 use crate::sensors::{Fetched, Props};
-
-/// Row icons when the shell has none, and the Back button.
-const FOLDER: &[u8] = include_bytes!("../../../assets/icons/folder.svg");
-const FILE: &[u8] = include_bytes!("../../../assets/icons/file.svg");
-const BACK: &[u8] = include_bytes!("../../../assets/icons/back.svg");
 
 /// The header's height and the line below it, logical px.
 const HEADER: f32 = 24.0;
@@ -783,7 +779,7 @@ impl Popup for FolderBrowser {
         let tint = cx.theme.popup_text;
         let px = icon::physical(ICON, cx.scale);
         self.view.back = nested
-            .then(|| Icon::svg(BACK, px).map(|b| b.tinted(tint)))
+            .then(|| BACK.render(px).map(|b| b.tinted(tint)))
             .flatten();
 
         let row_style = style.clone().max_width((width - TEXT_X - END).max(1.0));
@@ -797,7 +793,8 @@ impl Popup for FolderBrowser {
                 let icon = match cx.icons.shell_icon(&item.path, px) {
                     Fetched::Ready(icon) => Some(icon),
                     Fetched::Loading => None,
-                    Fetched::None => Icon::svg(if item.folder { FOLDER } else { FILE }, px)
+                    Fetched::None => (if item.folder { FOLDER } else { FILE })
+                        .render(px)
                         .map(|b| b.tinted(tint)),
                 };
                 (i, icon, cx.text.layout(&item.name, &row_style))

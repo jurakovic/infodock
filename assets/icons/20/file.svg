@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+  <!-- A file row's icon in the Folder Menu when the shell has none, on the 20 px grid; monochrome white, tinted with the popup text colour. -->
+  <path d="M5 3h6l4 4v10H5z" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M11 3v4h4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+</svg>
