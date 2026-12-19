@@ -231,6 +231,12 @@ windows = { version = "0.62", features = [
 name = "icons"
 test = true
 
+# Writes the Time sensor's chime: `cargo run --example chime`. Its tests run with
+# the others, check the committed file against it and read its length and level.
+[[example]]
+name = "chime"
+test = true
+
 [profile.release]
 codegen-units = 1
 lto = true

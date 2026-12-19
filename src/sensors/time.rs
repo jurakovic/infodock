@@ -19,7 +19,7 @@ use crate::look::theme::Theme;
 use crate::platform::time::LocalTime;
 use crate::platform::{Canvas, Font, Locale, PointF, TextEngine, TextLayout, TextStyle};
 
-/// The bundled chime (a placeholder until the artwork).
+/// The chime, two bell-like notes in 1.7 s (`examples/chime.rs` writes it).
 static CHIME: &[u8] = include_bytes!("../../assets/sounds/chime.wav");
 /// No chime this soon after the start, a resume or a time change.
 const QUIET: Duration = Duration::from_secs(2);

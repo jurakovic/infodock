@@ -41,6 +41,7 @@ i18n/                message catalogs: en.json, embedded in the binary
 assets/              embedded artwork: icons/<height>/*.svg (the sensors' and popups' icons, a folder per grid), logo.svg, sounds/chime.wav, third-party.tsv (the About page's crate list)
 icons/               the app and tray icons, the README logos and installer/ images, each SVG beside its renders
 examples/icons.rs    renders the .ico, PNG and BMP files of icons/ from their SVGs
+examples/chime.rs    writes assets/sounds/chime.wav
 layouts/             ready-made layouts to import, each a layout export (<name>.infodock.json)
 docs/                skins.md (making a skin pack), images/ (CI's screenshots the README and skins.md show), screenshots.sh (refreshes them from a CI run)
 resources/           the Windows application manifest
@@ -513,12 +514,14 @@ All artwork is Infodock's own, except the Settings navigation's icons (`ui/icons
 | Tray icon | `icons/tray-dark.svg`, `tray-light.svg` → `.ico` 16/20/24/32, drawn on the 16 px grid | the tray, by the taskbar's theme |
 | Logo | `assets/logo.svg`, white so it can be tinted | the Image sensor's default |
 | Sensor icons | `assets/icons/<height>/*.svg`, monochrome white, a drawing per pixel grid: 16, 20 and 24 px, the Battery's 16, 20 and 23 px; listed in `sensors/common/icon_set.rs`: battery layers, Wi-Fi levels 0–5, the seven power modes, Recycle Bin empty and full, USB, folder, Start Menu, globe, generic app, drive, file, back | the sensors and the Folder Menu and Eject USB popups |
-| Chime | `assets/sounds/chime.wav` (16-bit PCM, 44.1 kHz) | Time |
+| Chime | `assets/sounds/chime.wav`: 16-bit PCM, mono, 44.1 kHz, 1.7 s, −16 LUFS, from `examples/chime.rs` | Time |
 | Installer images | `icons/installer/header.svg` (150×57), `sidebar.svg` (164×314) → 24-bit BMP | the NSIS installer |
 
 A sensor icon is drawn from its drawing as tall as the icon, or one px shorter, at that drawing's own height, so its lines fall on whole pixels, the px it lacks left transparent at the right and bottom; at other heights, from the drawing nearest in height, scaled (`BuiltIn::fit`, `sensors/common/icon.rs`). So at 100 % the default bars draw each one sharp: the popups' at 16 px, Wi-Fi at 20 (17 on the classic bar), the small icons at 21, the Battery at 23 and the launchers at 24 (21). Each drawing is white at some opacity, so the tint gives the text colour, but for the black edge of the Battery's charging and charged overlays, which keeps them readable on the level. `cargo test render_icon_sheets -- --ignored` draws every one at 16, 20, 21, 23 and 24 px in the modern theme's dark and light looks, tinted with their text colour, at 100 % and 150 %, to `target/screenshots/icons-*.png`, which CI publishes; the tests check that each drawing is as tall as its grid and white, and that the set is every file in `assets/icons/`.
 
 `cargo run --example icons` (`examples/icons.rs`) renders the `.ico`, PNG and BMP files from their SVGs with resvg, as the app draws its SVGs, supersampled so each pixel takes its exact coverage; its tests check the committed files against the SVGs. `cargo test --example icons -- --ignored` renders the tray icons and installer images to `target/screenshots/` for a look.
+
+`cargo run --example chime` (`examples/chime.rs`) writes the chime: two bell-like notes, C6 and then G5, each a few harmonics that fade out, with a soft attack and a fade to silence at the end, scaled to an integrated loudness of −16 LUFS as ITU-R BS.1770-4 measures it (K-weighted, gated). Its tests check the committed file against it, its meter against BS.1770's reference tones, and the file's format, length (at most 2 s), loudness and peak (below −1 dBFS).
 
 ## Building and releasing
 
@@ -534,7 +537,7 @@ A sensor icon is drawn from its drawing as tall as the icon, or one px shorter, 
 
 | Level | What | How |
 |---|---|---|
-| Unit | layout, the move index, hint and popup placement, focus moves, resizing; formatters, colours, tint; the built-in icons' drawings and which one a size takes; schemas: validation, defaults, storage rules; each sensor's hint and drawing (against the recording canvas with fixed text metrics), its legacy conversion, and creation from its defaults and from every option of its lists; dates against fixed locales; CPU, network and battery arithmetic; geometry; config migrations, patches, exchange, the legacy import and the ready-made layouts; Settings' mapping and every schema's form; the i18n keys | `cargo test`, on Linux and Windows |
+| Unit | layout, the move index, hint and popup placement, focus moves, resizing; formatters, colours, tint; the built-in icons' drawings and which one a size takes; the committed artwork and chime against what the examples make, and the chime's length and loudness; schemas: validation, defaults, storage rules; each sensor's hint and drawing (against the recording canvas with fixed text metrics), its legacy conversion, and creation from its defaults and from every option of its lists; dates against fixed locales; CPU, network and battery arithmetic; geometry; config migrations, patches, exchange, the legacy import and the ready-made layouts; Settings' mapping and every schema's form; the i18n keys | `cargo test`, on Linux and Windows |
 | Windows integration | providers on a real machine, locale data, folder listings, links, shell icons, skin packs, the drive watch and the Recycle Bin read drive by drive; the Direct2D renderer drawing the bar, each sensor type and the ready-made layouts to PNG | `cargo test -- --ignored` on Windows; the bar's renders with `cargo test render_bar -- --ignored` |
 | Settings | every page rendered offscreen to PNG and driven with clicks and keys that find their controls by accessible role and name; the accessible names and Tab order; where a dropdown's list opens and how the mouse and keys choose in it; the contract with the window | `cargo test`, the renders with `cargo test render_settings_pages -- --ignored` |
 | Budgets | see [Budgets](#budgets) | `cargo test budget_ -- --ignored --test-threads=1` on Windows; `measure-memory.ps1` |

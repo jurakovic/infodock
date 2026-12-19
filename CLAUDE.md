@@ -18,7 +18,7 @@ src/                 Rust sources
 ui/                  Slint UI: the Settings window (`.slint`, compiled by build.rs) and its icons (`ui/icons`)
 i18n/                message catalogs (`en.json`)
 icons/               app and tray icons, the README logo and the installer's images (`icons/installer`); SVG sources beside their renders
-examples/            `icons.rs`: renders the artwork's `.ico`, PNG and BMP files from the SVGs
+examples/            `icons.rs`: renders the artwork's `.ico`, PNG and BMP files from the SVGs; `chime.rs`: writes the Time sensor's chime
 layouts/             ready-made layouts for Import layout… (`<name>.infodock.json`)
 docs/                `skins.md` (making a skin pack), `images/` (CI's screenshots the README and `docs/` show) and `screenshots.sh`, which refreshes them
 assets/              artwork embedded in the binary (logo, icons)
@@ -40,6 +40,7 @@ INTERNALS.md         how the code is built, as it is now
 | Render the built-in icons at their sizes to `target/screenshots/icons-*.png` | `cargo test render_icon_sheets -- --ignored` |
 | Measure the time budgets to `target/budgets/*.json` (Windows only) | `cargo test budget_ -- --ignored --test-threads=1` |
 | Render the artwork's `.ico`, PNG and BMP files from their SVGs (commit the results) | `cargo run --example icons` |
+| Write the chime, `assets/sounds/chime.wav` (commit the result) | `cargo run --example chime` |
 | Render the tray icons and installer images to `target/screenshots/` | `cargo test --example icons -- --ignored` |
 | Type-check the Windows code from Linux | `cargo check-win` |
 | Run the app | `cargo run` (Windows; elsewhere only Settings opens) |
