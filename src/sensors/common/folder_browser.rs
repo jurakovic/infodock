@@ -1,9 +1,10 @@
 //! The `folder-browser` popup, shared by Folder Menu and Start Menu: a header with
 //! the current folder's title over a list of its folders and files. Each folder is listed on a
-//! worker thread; rows show a 16 px shell icon and the name. A click (or Enter) opens a file
-//! and closes the popup, or goes into a folder (the list slides); Back, ← or Backspace go up
-//! again. Alt reveals an item in Explorer; the header opens the current folder itself. Typing
-//! jumps to a name, the wheel scrolls smoothly, and grips on the free edges resize the popup.
+//! worker thread; rows show a 16 px shell icon, or a built-in one where the shell has none, and
+//! the name. A click (or Enter) opens a file and closes the popup, or goes into a folder (the
+//! list slides); Back, ← or Backspace go up again. Alt reveals an item in Explorer; the header
+//! opens the current folder itself. Typing jumps to a name, the wheel scrolls smoothly, and
+//! grips on the free edges resize the popup.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -14,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::icon;
-use super::icon_set::{BACK, FILE, FOLDER};
+use super::icon::{self, BuiltIn};
+use super::icon_set::{BACK, FILE, FOLDER, GLOBE};
 use crate::config::model::Edge;
 use crate::i18n::t;
 use crate::look::anim::{Easing, FRAME};
@@ -91,6 +92,18 @@ pub fn display_name(name: &str, folder: bool) -> String {
         }
     }
     name.to_owned()
+}
+
+/// A row's icon when the shell has none: the folder, the globe for an internet shortcut
+/// (`.url`), else the file.
+fn built_in_icon(item: &Item) -> BuiltIn {
+    if item.folder {
+        FOLDER
+    } else if item.path.to_ascii_lowercase().ends_with(".url") {
+        GLOBE
+    } else {
+        FILE
+    }
 }
 
 /// A folder's entries as the list shows them: `desktop.ini` left out always,
@@ -793,9 +806,7 @@ impl Popup for FolderBrowser {
                 let icon = match cx.icons.shell_icon(&item.path, px) {
                     Fetched::Ready(icon) => Some(icon),
                     Fetched::Loading => None,
-                    Fetched::None => (if item.folder { FOLDER } else { FILE })
-                        .render(px)
-                        .map(|b| b.tinted(tint)),
+                    Fetched::None => built_in_icon(item).render(px).map(|b| b.tinted(tint)),
                 };
                 (i, icon, cx.text.layout(&item.name, &row_style))
             })
@@ -1268,6 +1279,39 @@ pub(crate) mod tests {
         assert!(dump.contains("clip 0,28 240×292"), "{dump}");
         assert_eq!(b.kind(), "folder-browser");
         assert_eq!(b.align(), PopupAlign::LeftEdge);
+    }
+
+    /// Where the shell has no icon: the folder, the file, and the globe for an internet
+    /// shortcut, tinted with the popup's text colour.
+    #[test]
+    fn rows_without_a_shell_icon_show_the_built_in_ones() {
+        let h = Harness::new();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::create_dir(dir.path().join("Tools")).expect("a folder");
+        for file in ["notes.txt", "Site.URL", "Editor.lnk"] {
+            fs::write(dir.path().join(file), b"x").expect("a file");
+        }
+        let mut b = browser(&dir.path().to_string_lossy());
+        b.layout(&h.ctx());
+        let px = icon::physical(ICON, 1.0);
+        let drawn = |icon: BuiltIn| icon.render(px).map(|b| b.tinted(theme().popup_text));
+        let rows: Vec<(&str, Option<&Bitmap>)> = b
+            .view
+            .rows
+            .iter()
+            .map(|(i, icon, _)| (b.items()[*i].name.as_str(), icon.as_ref()))
+            .collect();
+        let (folder, file, globe) = (drawn(FOLDER), drawn(FILE), drawn(GLOBE));
+        assert_eq!(
+            rows,
+            [
+                ("Tools", folder.as_ref()),
+                ("Editor", file.as_ref()),
+                ("notes.txt", file.as_ref()),
+                ("Site", globe.as_ref()),
+            ]
+        );
+        assert!(globe.is_some() && globe != file);
     }
 
     #[test]

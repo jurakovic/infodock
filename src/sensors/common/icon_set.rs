@@ -28,13 +28,15 @@ macro_rules! built_in {
 
 /// The Folder Menu popup's Back button.
 pub const BACK: BuiltIn = built_in!("back");
-/// A file row's icon in the Folder Menu popup when the shell has none.
+/// A file row's icon in the Folder Menu popup when the shell has none, but for an internet
+/// shortcut's.
 pub const FILE: BuiltIn = built_in!("file");
 /// The Folder Menu's icon, and a folder row's when the shell has none.
 pub const FOLDER: BuiltIn = built_in!("folder");
 /// The Shortcut's icon when the shell has none, e.g. for a missing target.
 pub const APP: BuiltIn = built_in!("app");
-/// The Shortcut's icon for web addresses.
+/// The Shortcut's icon for web addresses, and an internet shortcut's (`.url`) row icon in the
+/// Folder Menu popup when the shell has none.
 pub const GLOBE: BuiltIn = built_in!("globe");
 /// A drive's icon when the shell has none: the Disk launcher's and the Eject USB list's.
 pub const DRIVE: BuiltIn = built_in!("drive");
