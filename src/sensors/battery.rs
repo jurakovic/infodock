@@ -433,15 +433,19 @@ struct BatteryIcon {
 
 impl BatteryIcon {
     /// The layers for the current status, `px` physical px tall: the drawings of one grid, at
-    /// the height that grid is drawn at (`BuiltIn::fit`).
+    /// the height that grid is drawn at (`BuiltIn::fit`). Without a drawing, the level takes
+    /// the tallest grid's area, scaled to `px`.
     fn new(px: u32, overlay: Option<BuiltIn>, tint: Color) -> Self {
         let layer = |icon: BuiltIn| icon.render(px).map(|b| b.tinted(tint));
-        let (drawing, height) = BATTERY_BACK.fit(px);
-        let unit = height as f32 / drawing.grid as f32;
+        let (tallest, tallest_area) = LEVELS[LEVELS.len() - 1];
+        let (grid, height) = BATTERY_BACK
+            .fit(px)
+            .map_or((tallest, px), |(drawing, height)| (drawing.grid, height));
+        let unit = height as f32 / grid as f32;
         let area = LEVELS
             .iter()
-            .find(|(grid, _)| *grid == drawing.grid)
-            .map_or(LEVELS[LEVELS.len() - 1].1, |(_, area)| *area);
+            .find(|(g, _)| *g == grid)
+            .map_or(tallest_area, |(_, area)| *area);
         Self {
             back: layer(BATTERY_BACK),
             front: layer(BATTERY_FRONT),

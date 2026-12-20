@@ -134,23 +134,25 @@ pub struct Drawing {
 impl BuiltIn {
     /// The drawing for an icon `px` physical px tall and the height it is drawn at: a drawing as
     /// tall as `px`, or one px less, at its own height, so it stays sharp; else the one nearest
-    /// in height (the taller of two as near), scaled to `px`.
-    pub fn fit(&self, px: u32) -> (&'static Drawing, u32) {
+    /// in height (the taller of two as near), scaled to `px`. `None` if it has no drawing.
+    pub fn fit(&self, px: u32) -> Option<(&'static Drawing, u32)> {
         let drawings = self.drawings.iter().rev();
         if let Some(sharp) = drawings.clone().find(|d| px == d.grid || px == d.grid + 1) {
-            return (sharp, sharp.grid);
+            return Some((sharp, sharp.grid));
         }
-        let nearest = drawings
+        drawings
             .min_by_key(|d| d.grid.abs_diff(px))
-            .expect("a built-in icon has a drawing");
-        (nearest, px)
+            .map(|nearest| (nearest, px))
     }
 
     /// The icon `px` physical px tall, drawn as [`fit`](Self::fit) says. A drawing one px
     /// shorter has that px left transparent at its right and bottom, so the icon takes the room
-    /// a scaled one would. `None` (logged) if it cannot be decoded.
+    /// a scaled one would. `None` (logged) if it has no drawing or it cannot be decoded.
     pub fn render(&self, px: u32) -> Option<Bitmap> {
-        let (drawing, height) = self.fit(px.max(1));
+        let Some((drawing, height)) = self.fit(px.max(1)) else {
+            tracing::error!("the built-in icon {} has no drawing", self.name);
+            return None;
+        };
         let bitmap = decode_image(drawing.svg, Some(height))
             .map_err(|e| tracing::error!("the built-in icon {} cannot be decoded: {e}", self.name))
             .ok()?;
@@ -486,7 +488,7 @@ mod tests {
     fn a_built_in_icon_is_drawn_sharp_where_a_drawing_fits() {
         use crate::sensors::common::icon_set::BATTERY_BACK;
         let fit = |icon: BuiltIn, px: u32| {
-            let (drawing, height) = icon.fit(px);
+            let (drawing, height) = icon.fit(px).expect("a drawing");
             (drawing.grid, height)
         };
         // As tall as a drawing, or one px taller: that drawing at its own height.
@@ -509,6 +511,13 @@ mod tests {
         assert_eq!(fit(BATTERY_BACK, 23), (23, 23));
         assert_eq!(fit(BATTERY_BACK, 24), (23, 23));
         assert_eq!(fit(BATTERY_BACK, 35), (23, 35));
+        // Without a drawing: nothing to draw.
+        let none = BuiltIn {
+            name: "none",
+            drawings: &[],
+        };
+        assert!(none.fit(20).is_none());
+        assert!(none.render(20).is_none());
     }
 
     #[test]
