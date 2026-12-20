@@ -673,13 +673,15 @@ impl Sensor for BatterySensor {
             None => (cx.theme.sensor_text, 1.0),
         };
         let icon = self.icon(px, tint, opacity);
+        // Whole px, as the text after it is placed.
         let logical_w = icon
             .back
             .as_ref()
-            .map_or(ASPECT * logical_h, |back| back.width() as f32 / cx.scale);
+            .map_or(ASPECT * logical_h, |back| back.width() as f32 / cx.scale)
+            .ceil();
         let view = View {
             icon,
-            icon_size: (logical_w.ceil(), logical_h),
+            icon_size: (logical_w, logical_h),
             text: TwoLine::new(cx.text, cx.theme, &self.label(), &self.value()),
         };
         let width = (logical_w + GAP + view.text.width()).ceil();
@@ -892,6 +894,37 @@ mod tests {
                 line.starts_with("bitmap 29×35 into 0,2 19.33×23.33 "),
                 "{dump}"
             );
+        }
+    }
+
+    /// At any scale the width holds the icon, rounded up to whole px as the text after it is
+    /// placed, then the text: none of it falls outside the sensor.
+    #[test]
+    fn the_text_ends_inside_the_width_at_any_scale() {
+        use crate::look::theme::Theme;
+        let h = Harness::new();
+        // "Charging" 40.4 px wide, so a fraction of a px left out shows.
+        let theme = Theme {
+            small_size: 10.1,
+            ..h.theme.clone()
+        };
+        let mut battery = create(json!({}));
+        feed(&h, &mut battery, sample(73.0, true, BatteryState::Charging));
+        for scale in [1.0, 1.25, 1.5, 1.75] {
+            let cx = LayoutCtx {
+                theme: &theme,
+                scale,
+                ..h.layout()
+            };
+            let width = battery.measure(&cx);
+            let view = battery.view.as_ref().expect("measured");
+            let (icon, text) = (view.icon_size.0, view.text.width());
+            assert_eq!(icon, icon.ceil(), "{scale}: the icon on whole px");
+            assert!(
+                width >= icon + GAP + text,
+                "{scale}: {width} for {icon} + {text}"
+            );
+            assert_eq!(width, (icon + GAP + text).ceil(), "{scale}");
         }
     }
 
