@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <!-- Lock, a Power mode's icon, on the 20 px grid; monochrome white, tinted with the text colour. -->
+  <!-- Lock, a Power mode's icon, on the 20 px grid; monochrome white, tinted with the text color. -->
   <path d="M5.5 9h9A1.5 1.5 0 0 1 16 10.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9zM10 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" fill="#FFFFFF" fill-rule="evenodd"/>
   <path d="M7 9V7a3 3 0 0 1 6 0v2" fill="none" stroke="#FFFFFF" stroke-width="2"/>
 </svg>

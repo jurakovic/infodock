@@ -67,7 +67,7 @@ impl Registry {
         })
     }
 
-    /// The localised name of the sensor type `kind`, or the id of an unknown type.
+    /// The localized name of the sensor type `kind`, or the id of an unknown type.
     pub fn type_name(&self, kind: &str) -> String {
         self.get(kind)
             .map_or_else(|| kind.to_owned(), |ty| t(ty.name()))

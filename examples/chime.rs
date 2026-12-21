@@ -38,7 +38,7 @@ const LOUDNESS: f64 = -16.0;
 
 fn main() -> Result<()> {
     let path = chime_path();
-    std::fs::write(&path, wav(&pcm(&normalised())))
+    std::fs::write(&path, wav(&pcm(&normalized())))
         .map_err(|e| format!("{}: {e}", path.display()))?;
     println!("wrote {}", path.display());
     Ok(())
@@ -49,7 +49,7 @@ fn chime_path() -> PathBuf {
 }
 
 /// The sound, −1 to 1, before it is scaled.
-fn synthesised() -> Vec<f64> {
+fn synthesized() -> Vec<f64> {
     let count = (LENGTH * f64::from(RATE)).round() as usize;
     (0..count)
         .map(|i| {
@@ -80,8 +80,8 @@ fn raised_cosine(x: f64) -> f64 {
 }
 
 /// The sound scaled to [`LOUDNESS`].
-fn normalised() -> Vec<f64> {
-    let samples = synthesised();
+fn normalized() -> Vec<f64> {
+    let samples = synthesized();
     let gain = 10f64.powf((LOUDNESS - loudness(&samples, RATE)) / 20.0);
     samples.iter().map(|s| s * gain).collect()
 }
@@ -122,7 +122,7 @@ fn loudness(samples: &[f64], rate: u32) -> f64 {
 }
 
 /// BS.1770's K-weighting at `rate`: its high shelf and high pass, the filters' coefficients
-/// worked out for the rate from their analogue form.
+/// worked out for the rate from their analog form.
 fn k_weighted(samples: &[f64], rate: f64) -> Vec<f64> {
     let (f0, gain, q) = (1681.974450955533, 3.999843853973347, 0.7071752369554196);
     let k = (PI * f0 / rate).tan();
@@ -298,10 +298,10 @@ mod tests {
     }
 
     /// The committed file is what the script writes, to one level per sample (the platforms'
-    /// maths can round a sample the other way): a sound changed without running it fails here.
+    /// math can round a sample the other way): a sound changed without running it fails here.
     #[test]
     fn the_committed_chime_is_the_scripts() {
-        let expected = read(&wav(&pcm(&normalised()))).samples;
+        let expected = read(&wav(&pcm(&normalized()))).samples;
         let samples = committed().samples;
         assert_eq!(samples.len(), expected.len());
         assert!(

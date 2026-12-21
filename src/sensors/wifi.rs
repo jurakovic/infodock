@@ -21,7 +21,7 @@ use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, WifiStatus};
 use crate::sampler::{Sample, Topic, TopicRequest};
 
-/// The icon is drawn at this opacity of the text colour, percent.
+/// The icon is drawn at this opacity of the text color, percent.
 const ICON_OPACITY: u32 = 75;
 /// What a click opens.
 const WIFI_SETTINGS: &str = "ms-settings:network-wifi";
@@ -170,7 +170,7 @@ fn online(status: &WifiStatus) -> bool {
     status.available && status.radio_on && status.connected
 }
 
-/// The band and channel of a centre frequency in MHz, e.g. 5180 → (`5 GHz`, 36).
+/// The band and channel of a center frequency in MHz, e.g. 5180 → (`5 GHz`, 36).
 fn band_channel(mhz: u32) -> Option<(&'static str, u32)> {
     Some(match mhz {
         2484 => ("sensor.wifi.band.2", 14),

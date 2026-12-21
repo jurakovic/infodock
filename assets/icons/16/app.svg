@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- The Shortcut's icon when the shell has none (a missing target), on the 16 px grid; monochrome white, so a Custom colour tints it. -->
+  <!-- The Shortcut's icon when the shell has none (a missing target), on the 16 px grid; monochrome white, so a Custom color tints it. -->
   <rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="none" stroke="#FFFFFF"/>
   <path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h11A1.5 1.5 0 0 1 15 3.5V5H1z" fill="#FFFFFF"/>
   <path d="M4 7h8v1H4zM4 10h5v1H4z" fill="#FFFFFF" opacity="0.6"/>

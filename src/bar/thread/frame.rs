@@ -109,7 +109,7 @@ impl BarLogic {
             .skin
             .as_ref()
             .and_then(|spec| self.skin.get(spec, target));
-        // A band goes on the side facing the screen centre: above a bar at the bottom. The
+        // A band goes on the side facing the screen center: above a bar at the bottom. The
         // skin's own band takes the place of the bar's shadow. None while the
         // content fades, which a floating bar does in place.
         let above = edge == Edge::Bottom;
@@ -129,7 +129,7 @@ impl BarLogic {
             skin.map(|s| &s.bar),
         );
         self.sensors.draw(canvas, &self.theme, size.height);
-        // The placer: a 2 px line in the accent colour where the dragged sensor, or the
+        // The placer: a 2 px line in the accent color where the dragged sensor, or the
         // sensors a drop creates, would go.
         let placer = self.drag.as_ref().and_then(|d| d.target).or_else(|| {
             self.external
@@ -144,7 +144,7 @@ impl BarLogic {
                 self.theme.accent,
             );
         }
-        // The focus ring in the accent colour, while the bar has the keyboard:
+        // The focus ring in the accent color, while the bar has the keyboard:
         // around the focused sensor, and around the bar itself only when the setting asks.
         let keys = self.keys.as_ref().filter(|k| k.focused);
         let place = keys.map(|keys| {

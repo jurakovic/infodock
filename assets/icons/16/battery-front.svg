@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 16">
-  <!-- The Battery icon's front layer, its outline and terminal, drawn over the level fill, on the 16 px grid; monochrome white, tinted with the sensor text colour. -->
+  <!-- The Battery icon's front layer, its outline and terminal, drawn over the level fill, on the 16 px grid; monochrome white, tinted with the sensor text color. -->
   <rect x="5" y="1" width="3" height="2" rx="0.5" fill="#FFFFFF"/>
   <rect x="2.5" y="3.5" width="8" height="11" rx="1" fill="none" stroke="#FFFFFF"/>
 </svg>

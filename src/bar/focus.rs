@@ -3,7 +3,7 @@
 
 use crate::platform::{Color, RectF, SizeF};
 
-/// How far the ring lies inside the bar, logical px; its stroke is centred on that line.
+/// How far the ring lies inside the bar, logical px; its stroke is centered on that line.
 const RING_INSET: f32 = 1.5;
 /// The ring's stroke and corners, logical px.
 pub(super) const RING_WIDTH: f32 = 2.0;
@@ -84,7 +84,7 @@ pub(super) fn ring(place: Option<(f32, f32)>, size: SizeF, gap: f32) -> RectF {
 }
 
 /// The line drawn just inside the ring when the accent is too close to the bar's `background`
-/// for the ring to show on its own (an accent like the bar's colour, or black on a dark bar):
+/// for the ring to show on its own (an accent like the bar's color, or black on a dark bar):
 /// its rectangle inside `ring` and white or black, whichever stands out more from the
 /// background. `None` when the accent has the contrast.
 pub(super) fn inner_line(ring: RectF, accent: Color, background: Color) -> Option<(RectF, Color)> {

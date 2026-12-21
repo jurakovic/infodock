@@ -213,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    fn divider_is_centred() {
+    fn divider_is_centered() {
         let mut sensor = create(json!({ "showDivider": true, "width": 20 }));
         assert_eq!(measure(sensor.as_mut()), 20.0);
         // x = 7 + round(19 / 2) = 17; 28 − 6 px tall.

@@ -6,21 +6,21 @@
 //! right:  x = barWidth − pad; for s in reverse(right): x −= width(s); place(s, x); x −= gap
 //! ```
 //!
-//! The centre total deliberately includes one trailing gap. A centre zone that would meet
-//! the left or right zone moves towards the side with room, as far as it needs. When the zones
+//! The center total deliberately includes one trailing gap. A center zone that would meet
+//! the left or right zone moves toward the side with room, as far as it needs. When the zones
 //! do not fit side by side, [`fit`] narrows the sensors that can shrink (text with an
-//! ellipsis), the centre zone first, then the left, then the right; what still does not fit
-//! overlaps, and the centre zone is drawn on top.
+//! ellipsis), the center zone first, then the left, then the right; what still does not fit
+//! overlaps, and the center zone is drawn on top.
 
-/// Sensor widths (input) or x positions (output) per zone: left, centre, right; each in visual
+/// Sensor widths (input) or x positions (output) per zone: left, center, right; each in visual
 /// left-to-right order. Logical px.
 pub type Zones = [Vec<f32>; 3];
 
 /// The width each sensor gets: the width it measured while the zones fit the bar
-/// side by side, with a gap between zones and the padding at the ends (the centre zone then
-/// moves off the centre as far as it needs, [`place`]). Otherwise the sensors that can shrink
+/// side by side, with a gap between zones and the padding at the ends (the center zone then
+/// moves off the center as far as it needs, [`place`]). Otherwise the sensors that can shrink
 /// (a minimum below their width) give way, down to their minimums, until the zones fit: the
-/// centre zone first, then the left, then the right, its sensors in proportion to what they can
+/// center zone first, then the left, then the right, its sensors in proportion to what they can
 /// give and in whole px.
 pub fn fit(widths: &Zones, mins: &Zones, bar_width: f32, pad: f32, gap: f32) -> Zones {
     let mut out = widths.clone();
@@ -66,14 +66,14 @@ fn shrink(widths: &mut [f32], mins: &[f32], amount: f32) -> f32 {
     (amount - (before - widths.iter().sum::<f32>())).max(0.0)
 }
 
-/// The x position of every sensor. The centre zone is centred where it has room; where it would
-/// meet the left or the right zone, it moves towards the other side as far as it needs, and
+/// The x position of every sensor. The center zone is centered where it has room; where it would
+/// meet the left or the right zone, it moves toward the other side as far as it needs, and
 /// with no room either way it sits midway between them, over both.
 pub fn place(widths: &Zones, bar_width: f32, pad: f32, gap: f32) -> Zones {
     let [left, center, right] = widths;
     let total: f32 = center.iter().map(|w| w + gap).sum();
-    let centred = ((bar_width - total) / 2.0).round();
-    // Where the centre zone may start: after the left zone and before the right one.
+    let centered = ((bar_width - total) / 2.0).round();
+    // Where the center zone may start: after the left zone and before the right one.
     let earliest = if left.is_empty() {
         pad
     } else {
@@ -87,7 +87,7 @@ pub fn place(widths: &Zones, bar_width: f32, pad: f32, gap: f32) -> Zones {
     let latest = end - span(center, gap);
     let (earliest, latest) = (earliest.ceil(), latest.floor());
     let center_x = if earliest <= latest {
-        centred.clamp(earliest, latest)
+        centered.clamp(earliest, latest)
     } else {
         ((earliest + latest) / 2.0).round()
     };
@@ -172,9 +172,9 @@ mod tests {
     }
 
     #[test]
-    fn the_centre_moves_before_anything_gives_way() {
+    fn the_center_moves_before_anything_gives_way() {
         // Side by side they need 7 + 100 + 10 + 200 + 10 + 60 + 7 = 394 of 400: nothing is cut.
-        // Centred (at 95) the centre would meet the left, which ends at 107; it moves right to
+        // Centered (at 95) the center would meet the left, which ends at 107; it moves right to
         // start after the left's gap, at 117, and still ends before the right's gap (323).
         let widths = [vec![100.0], vec![200.0], vec![60.0]];
         let min = mins(&widths, [&[30.0], &[30.0], &[30.0]]);
@@ -187,14 +187,14 @@ mod tests {
         let mirrored = [vec![60.0], vec![200.0], vec![100.0]];
         let [_, center, right] = place(&mirrored, 400.0, 7.0, 10.0);
         assert_eq!(center[0] + 200.0 + 10.0, right[0]);
-        // With room on both sides it stays centred.
+        // With room on both sides it stays centered.
         let [_, center, _] = place(&[vec![60.0], vec![200.0], vec![60.0]], 400.0, 7.0, 10.0);
         assert_eq!(center[0], 95.0);
     }
 
     #[test]
-    fn the_centre_gives_way_first() {
-        // 54 px too wide: the centre gives them all and fits exactly between the others.
+    fn the_center_gives_way_first() {
+        // 54 px too wide: the center gives them all and fits exactly between the others.
         let widths = [vec![100.0], vec![260.0], vec![60.0]];
         let min = mins(&widths, [&[30.0], &[30.0], &[30.0]]);
         let fitted = fit(&widths, &min, 400.0, 7.0, 10.0);
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn then_the_left_and_the_right() {
-        // 94 px too wide: the centre goes to its minimum (40 px given), then the left gives the
+        // 94 px too wide: the center goes to its minimum (40 px given), then the left gives the
         // other 54, all from its first sensor (the second cannot shrink); the right keeps its
         // width.
         let widths = [vec![100.0, 50.0], vec![80.0], vec![120.0]];
@@ -221,7 +221,7 @@ mod tests {
         assert_eq!(fitted, [vec![30.0, 50.0], vec![40.0], vec![96.0]]);
     }
 
-    /// The zones overlap: a gap is missing between neighbours, or a zone leaves the padding.
+    /// The zones overlap: a gap is missing between neighbors, or a zone leaves the padding.
     fn overlaps(widths: &Zones, bar_width: f32) -> bool {
         let [left, center, right] = place(widths, bar_width, 7.0, 10.0);
         let ends = |xs: &[f32], ws: &[f32]| xs.last().zip(ws.last()).map(|(x, w)| x + w);
@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn nothing_overlaps_until_every_text_is_at_its_minimum() {
         // The narrow floating bar of the manual check: a graph with its rates on the left
-        // (fixed), an icon in the centre (fixed), a text on the right (down to 20 px).
+        // (fixed), an icon in the center (fixed), a text on the right (down to 20 px).
         let widths = [vec![120.0], vec![20.0], vec![80.0]];
         let min = mins(&widths, [&[0.0], &[0.0], &[20.0]]);
         // At their minimums they need 7 + 120 + 10 + 20 + 10 + 20 + 7 = 194 px.
@@ -254,7 +254,7 @@ mod tests {
             // The text is cut only where the zones cannot sit side by side whole (254 px).
             assert_eq!(fitted[2][0] == 80.0, bar >= 254.0, "{bar} px: {fitted:?}");
         }
-        // Below that, every text is at its minimum and the centre sits over both sides.
+        // Below that, every text is at its minimum and the center sits over both sides.
         let fitted = fit(&widths, &min, 180.0, 7.0, 10.0);
         assert_eq!(fitted, [vec![120.0], vec![20.0], vec![20.0]]);
         assert!(overlaps(&fitted, 180.0));
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn without_a_centre_the_left_gives_way_before_the_right() {
+    fn without_a_center_the_left_gives_way_before_the_right() {
         let widths = [vec![100.0], vec![], vec![100.0]];
         let min = mins(&widths, [&[30.0], &[], &[30.0]]);
         // 7 + 100 + 10 + 100 + 7 is 24 px too wide for 200.
@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn centre_includes_one_trailing_gap() {
+    fn center_includes_one_trailing_gap() {
         let [_, center, _] = place(&[vec![], vec![10.0, 10.0], vec![]], 100.0, 7.0, 4.0);
         // total = 28 → x = 36, then 50.
         assert_eq!(center, [36.0, 50.0]);

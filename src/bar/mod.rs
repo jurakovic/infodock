@@ -104,7 +104,7 @@ pub trait BarHost: Send + Sync {
     fn import_layout(&self, format: ImportFormat);
     /// Exports the layout or the whole config to a file the user picks.
     fn export_layout(&self);
-    /// The OS appearance changed (light or dark, accent colour, transparency effects): Settings
+    /// The OS appearance changed (light or dark, accent color, transparency effects): Settings
     /// shows what depends on it, e.g. whether a material can be chosen.
     fn appearance_changed(&self, appearance: OsAppearance);
 }

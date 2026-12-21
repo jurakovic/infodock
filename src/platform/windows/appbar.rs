@@ -60,9 +60,9 @@ const RAISE: usize = 1;
 /// thread reads which one it is when it handles the message. `lParam` is the window the hook
 /// reported, for the log.
 const FOREGROUND: usize = 2;
-/// `wParam` of the private "reposition" message when a window (`lParam`) was minimised, for the
-/// log, or restored from minimised, which the bar treats as a foreground change.
-const MINIMISED: usize = 3;
+/// `wParam` of the private "reposition" message when a window (`lParam`) was minimized, for the
+/// log, or restored from minimized, which the bar treats as a foreground change.
+const MINIMIZED: usize = 3;
 const RESTORED: usize = 4;
 /// How often at most the bar takes back a topmost place it lost to other code.
 const RESTORE_TOPMOST_EVERY: Duration = Duration::from_secs(1);
@@ -188,7 +188,7 @@ impl Shared {
                 "the foreground hook is not available; Show desktop covers a bar not on top"
             );
         }
-        // A window brought back from the taskbar gets the foreground while it is still minimised;
+        // A window brought back from the taskbar gets the foreground while it is still minimized;
         // the bar looks again when it is restored.
         // SAFETY: as above.
         let _ = unsafe {
@@ -243,7 +243,7 @@ impl Shared {
     fn register(&self) {
         if !self.registered.swap(true, Ordering::SeqCst) {
             let mut abd = self.appbar_data();
-            // SAFETY: `abd` is a fully initialised APPBARDATA for our window.
+            // SAFETY: `abd` is a fully initialized APPBARDATA for our window.
             if unsafe { SHAppBarMessage(ABM_NEW, &mut abd) } == 0 {
                 self.registered.store(false, Ordering::SeqCst);
                 tracing::warn!("ABM_NEW failed; the bar will not reserve screen space");
@@ -457,7 +457,7 @@ impl Shared {
             Edge::Bottom => ABE_BOTTOM,
         };
         abd.rc = to_win_rect(bounds);
-        // SAFETY: `abd` is initialised for our registered window.
+        // SAFETY: `abd` is initialized for our registered window.
         unsafe { SHAppBarMessage(ABM_QUERYPOS, &mut abd) };
         abd.rc = to_win_rect(keep_height(to_rect(abd.rc), edge, height));
         // SAFETY: as above.
@@ -545,7 +545,7 @@ impl Shared {
         );
     }
 
-    /// The foreground window changed, or a window was restored from minimised (`event`, the
+    /// The foreground window changed, or a window was restored from minimized (`event`, the
     /// window the hook reported): the bar looks now, and again for a while.
     fn on_foreground(&self, event: &str, reported: HWND) {
         tracing::debug!("{event}: {:?}", foreground(reported));
@@ -557,7 +557,7 @@ impl Shared {
     /// the desktop while that is in front, behind the windows once one that can cover the bar
     /// is. Read now rather than taken from the hook, so a window that was in front
     /// only for a moment changes nothing. A window brought back from the taskbar gets the
-    /// foreground while it is still minimised, which changes nothing either; the bar looks
+    /// foreground while it is still minimized, which changes nothing either; the bar looks
     /// again when it is restored.
     fn look(&self, log: bool) {
         // SAFETY: plain query.
@@ -857,15 +857,15 @@ struct Foreground {
     ours: bool,
     /// `WS_VISIBLE`.
     visible: bool,
-    minimised: bool,
+    minimized: bool,
     /// Hidden by DWM (`DWMWA_CLOAKED`), as a window on another virtual desktop is.
     cloaked: bool,
 }
 
 impl Foreground {
-    /// Shown: visible, not minimised and not cloaked.
+    /// Shown: visible, not minimized and not cloaked.
     fn shown(&self) -> bool {
-        self.visible && !self.minimised && !self.cloaked
+        self.visible && !self.minimized && !self.cloaked
     }
 }
 
@@ -918,14 +918,14 @@ fn foreground(hwnd: HWND) -> Option<Foreground> {
             class: String::from_utf16_lossy(&class[..length.max(0) as usize]),
             ours: super::window::on_this_thread(root),
             visible: IsWindowVisible(root).as_bool(),
-            minimised: IsIconic(root).as_bool(),
+            minimized: IsIconic(root).as_bool(),
             cloaked: is_cloaked,
         })
     }
 }
 
 /// The foreground hook: tells the bar window that the foreground window changed, or that a
-/// window was minimised or restored.
+/// window was minimized or restored.
 unsafe extern "system" fn foreground_changed(
     _hook: HWINEVENTHOOK,
     event: u32,
@@ -941,7 +941,7 @@ unsafe extern "system" fn foreground_changed(
         || {
             let what = match event {
                 EVENT_SYSTEM_FOREGROUND => FOREGROUND,
-                EVENT_SYSTEM_MINIMIZESTART => MINIMISED,
+                EVENT_SYSTEM_MINIMIZESTART => MINIMIZED,
                 EVENT_SYSTEM_MINIMIZEEND => RESTORED,
                 _ => return,
             };
@@ -969,8 +969,8 @@ impl Shared {
                 RAISE => self.raise_now(),
                 FOREGROUND => self.on_foreground("foreground", HWND(lparam.0 as *mut c_void)),
                 RESTORED => self.on_foreground("restored", HWND(lparam.0 as *mut c_void)),
-                MINIMISED => {
-                    tracing::debug!("minimised: {:?}", foreground(HWND(lparam.0 as *mut c_void)));
+                MINIMIZED => {
+                    tracing::debug!("minimized: {:?}", foreground(HWND(lparam.0 as *mut c_void)));
                 }
                 _ => self.reposition(),
             }
@@ -1199,7 +1199,7 @@ mod tests {
             class: class.into(),
             ours,
             visible: shown,
-            minimised: false,
+            minimized: false,
             cloaked: false,
         };
         assert_eq!(
@@ -1237,16 +1237,16 @@ mod tests {
             InFront::Unchanged
         );
         assert_eq!(in_front(None), InFront::Unchanged);
-        // A window brought back from the taskbar gets the foreground while still minimised: no
+        // A window brought back from the taskbar gets the foreground while still minimized: no
         // change until it is restored, when the bar looks again (a cloaked window alike).
-        let minimised = Foreground {
-            minimised: true,
+        let minimized = Foreground {
+            minimized: true,
             ..window("Notepad", false, true)
         };
-        assert_eq!(in_front(Some(&minimised)), InFront::Unchanged);
+        assert_eq!(in_front(Some(&minimized)), InFront::Unchanged);
         let restored = Foreground {
-            minimised: false,
-            ..minimised
+            minimized: false,
+            ..minimized
         };
         assert_eq!(in_front(Some(&restored)), InFront::Other);
         let cloaked = Foreground {

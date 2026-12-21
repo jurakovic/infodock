@@ -66,7 +66,7 @@ pub enum DrawOp {
     Fill(Shape, Brush),
     Stroke(Shape, Brush, f32),
     Line(PointF, PointF, Brush, f32),
-    /// The text as laid out (with any ellipsis), its font and size, origin and colour.
+    /// The text as laid out (with any ellipsis), its font and size, origin and color.
     Text {
         text: String,
         font: String,

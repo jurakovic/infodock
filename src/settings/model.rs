@@ -246,7 +246,7 @@ pub fn in_effect(settings: &Settings, os_dark: bool, path: &str) -> Option<Value
 }
 
 /// Whether setting `path` to `value` changes what is in effect. A theme-dependent setting left
-/// at the theme's value (a colour box losing the focus, a slider clicked without moving) stays
+/// at the theme's value (a color box losing the focus, a slider clicked without moving) stays
 /// `null` and keeps following the theme. An invalid value counts as a change, so
 /// saving it reports why.
 pub fn changes(settings: &Settings, os_dark: bool, path: &str, value: &Value) -> bool {
@@ -354,7 +354,7 @@ pub struct MonitorChoices {
 }
 
 /// A floating bar's place with a new `width` (logical px): where it is, or, before it was ever
-/// placed, centred where it starts.
+/// placed, centered where it starts.
 pub fn floating_with_width(
     settings: &Settings,
     monitors: &[MonitorInfo],
@@ -444,7 +444,7 @@ mod tests {
     use crate::platform::Rect;
 
     #[test]
-    fn floating_width_keeps_the_place_or_centres() {
+    fn floating_width_keeps_the_place_or_centers() {
         let monitors = [MonitorInfo::new(
             r"\\.\DISPLAY1".into(),
             "Test".into(),
@@ -454,7 +454,7 @@ mod tests {
             true,
         )];
         let mut s = Settings::default();
-        // Never placed: centred where a new floating bar starts (800 px at x = 560).
+        // Never placed: centered where a new floating bar starts (800 px at x = 560).
         assert_eq!(
             floating_with_width(&s, &monitors, 1000),
             FloatingRect {
@@ -574,10 +574,10 @@ mod tests {
     }
 
     #[test]
-    fn the_light_look_is_the_modern_themes_colour_in_light_mode() {
+    fn the_light_look_is_the_modern_themes_color_in_light_mode() {
         let settings = Settings::modern();
-        // OS in light mode: the light look's background is the theme's colour, so
-        // leaving the colour box keeps following it.
+        // OS in light mode: the light look's background is the theme's color, so
+        // leaving the color box keeps following it.
         assert_eq!(
             in_effect(&settings, false, "background.color"),
             Some(json!("#F3F3F3"))
@@ -594,7 +594,7 @@ mod tests {
             "background.color",
             &json!("#1C1C1F")
         ));
-        // Dark forced, or a text colour of the user's: the dark colour.
+        // Dark forced, or a text color of the user's: the dark color.
         let dark = Settings {
             color_scheme: crate::config::model::ColorScheme::Dark,
             ..Settings::modern()

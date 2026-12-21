@@ -1,4 +1,4 @@
-//! The built-in skins, drawn pixel by pixel from the base colour: Flat, Gloss,
+//! The built-in skins, drawn pixel by pixel from the base color: Flat, Gloss,
 //! Brushed metal, Carbon and Glass. Plain functions, so they are tested on every OS.
 
 use super::Target;
@@ -19,8 +19,8 @@ const BRUSHED_STREAK: f32 = 16.0;
 /// Carbon: the checker's cells, logical px, and the light cells' white.
 const CARBON_CELL: f32 = 4.0;
 const CARBON_LIGHT: f32 = 0.06;
-/// Glass: the base colour's alpha, the inner glow's strength at the edges and its reach (a share
-/// of the height), and the highlight on the edge facing the screen centre.
+/// Glass: the base color's alpha, the inner glow's strength at the edges and its reach (a share
+/// of the height), and the highlight on the edge facing the screen center.
 const GLASS_ALPHA: f32 = 0.55;
 const GLASS_GLOW: f32 = 0.10;
 const GLASS_GLOW_REACH: f32 = 1.0 / 3.0;
@@ -59,7 +59,7 @@ impl BuiltIn {
         Self::ALL.into_iter().find(|skin| skin.id() == id)
     }
 
-    /// The skin at `target`'s size with `base` as its colour; the base's alpha is ignored, since
+    /// The skin at `target`'s size with `base` as its color; the base's alpha is ignored, since
     /// the bar draws the skin with the background opacity.
     pub fn render(self, base: Color, target: Target) -> Option<Bitmap> {
         let mut pixels = Vec::with_capacity(target.width as usize * target.height as usize * 4);
@@ -73,7 +73,7 @@ impl BuiltIn {
 
     fn pixel(self, base: Color, x: u32, y: u32, t: Target) -> Px {
         let height = t.height as f32;
-        // The pixel's centre, and how far down the bar it is (0–1).
+        // The pixel's center, and how far down the bar it is (0–1).
         let yc = y as f32 + 0.5;
         let down = yc / height;
         // A line of one logical px, in whole physical px.
@@ -190,7 +190,7 @@ impl Px {
     }
 }
 
-/// A well-mixed 32-bit hash (MurmurHash3's finaliser), for textures that look random but are
+/// A well-mixed 32-bit hash (MurmurHash3's finalizer), for textures that look random but are
 /// the same on every frame.
 fn hash(mut n: u32) -> u32 {
     n ^= n >> 16;
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn flat_is_the_base_colour_everywhere() {
+    fn flat_is_the_base_color_everywhere() {
         let bitmap = render(BuiltIn::Flat, target(40, 25, 1.0, Edge::Bottom));
         assert!(
             bitmap
@@ -262,7 +262,7 @@ mod tests {
                 .iter()
                 .all(|px| *px == [0x2A, 0x2A, 0x2E, 255])
         );
-        // The base colour's own alpha does not matter.
+        // The base color's own alpha does not matter.
         let half = BuiltIn::Flat
             .render(BASE.with_alpha(0.5), target(2, 2, 1.0, Edge::Bottom))
             .expect("rendered");
@@ -272,12 +272,12 @@ mod tests {
     #[test]
     fn gloss_lightens_the_upper_half_and_darkens_the_bottom_line() {
         let bitmap = render(BuiltIn::Gloss, target(10, 25, 1.0, Edge::Bottom));
-        // The top row's centre is 0.5 px into the gradient: white at 29 %.
+        // The top row's center is 0.5 px into the gradient: white at 29 %.
         assert_eq!(
             at(&bitmap, 0, 0)[0],
             (42.0 * 0.71 + 255.0 * 0.29_f32).round() as u8
         );
-        // Lighter towards the top, plain base from the middle down.
+        // Lighter toward the top, plain base from the middle down.
         let column: Vec<u8> = (0..25).map(|y| at(&bitmap, 3, y)[0]).collect();
         assert!(column[..13].windows(2).all(|w| w[0] > w[1]), "{column:?}");
         assert_eq!(at(&bitmap, 0, 12), [0x2A, 0x2A, 0x2E, 255]);
@@ -332,7 +332,7 @@ mod tests {
             .map(|(x, y)| at(&bitmap, x, y))
             .collect();
         assert!(values.iter().all(|v| *v == plain || *v == light));
-        // A checker board turned by 45°: diamonds 4 px across, plain ones centred on rows 0,
+        // A checker board turned by 45°: diamonds 4 px across, plain ones centered on rows 0,
         // 4, …, light ones on rows 2, 6, … (cells that share an edge differ).
         assert_eq!(at(&bitmap, 1, 0), at(&bitmap, 2, 1));
         for (x, y) in [(2, 0), (6, 0), (2, 4)] {
@@ -349,9 +349,9 @@ mod tests {
     }
 
     #[test]
-    fn glass_is_translucent_with_a_highlight_towards_the_screen_centre() {
+    fn glass_is_translucent_with_a_highlight_toward_the_screen_center() {
         let bottom = render(BuiltIn::Glass, target(4, 25, 1.0, Edge::Bottom));
-        // The middle is the base colour at reduced alpha.
+        // The middle is the base color at reduced alpha.
         assert_eq!(at(&bottom, 0, 12)[3], (GLASS_ALPHA * 255.0).round() as u8);
         // Brighter and more opaque at the edges (the glow), most at the highlighted one.
         assert!(at(&bottom, 0, 1)[3] > at(&bottom, 0, 12)[3]);

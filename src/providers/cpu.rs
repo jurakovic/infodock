@@ -100,7 +100,7 @@ mod tests {
         assert_eq!(s.total, 100.0);
         assert_eq!(s.cores, [12.5, 0.0, 100.0]);
         assert_eq!(s.logical, 1);
-        // No time passed (or the counters went backwards): idle.
+        // No time passed (or the counters went backward): idle.
         let s = sample(times(10, 10, 10), &CpuReading::default());
         assert_eq!((s.total, s.user, s.kernel, s.idle), (0.0, 0.0, 0.0, 100.0));
     }

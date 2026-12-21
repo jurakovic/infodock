@@ -15,7 +15,7 @@ use crate::i18n::t;
 use crate::look::theme::Theme;
 use crate::platform::{Bitmap, Canvas, Color, RectF, decode_image};
 
-/// The default image: monochrome white, so a custom colour tints it.
+/// The default image: monochrome white, so a custom color tints it.
 const LOGO: &[u8] = include_bytes!("../../assets/logo.svg");
 
 const SCHEMA: &[PropField] = &[
@@ -117,14 +117,14 @@ struct Image {
     props: ImageProps,
     /// Decoded at the bar's physical height − 1 px.
     bitmap: Option<Bitmap>,
-    /// The height and sensor text colour `bitmap` was made for.
+    /// The height and sensor text color `bitmap` was made for.
     loaded: Option<(u32, Color)>,
 }
 
 impl Image {
     /// The image `height` physical px tall, tinted; the logo if the file cannot be read; `None`
-    /// while the bar reads the file. The logo is built in, so with Standard colour
-    /// it takes the sensor text colour.
+    /// while the bar reads the file. The logo is built in, so with Standard color
+    /// it takes the sensor text color.
     fn load(&self, height: u32, theme: &Theme, icons: &dyn IconSource) -> Option<Option<Bitmap>> {
         let file = match self.props.look.image.as_str() {
             "" => None,
@@ -158,7 +158,7 @@ impl Sensor for Image {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         // The image keeps its aspect ratio.
         let height = IconSize::Picture.physical(cx.theme, cx.scale);
-        // Loaded again for another size or text colour (the logo follows it).
+        // Loaded again for another size or text color (the logo follows it).
         let key = (height, cx.theme.sensor_text);
         // While the file is read it keeps what it had (nothing when new); the bar measures
         // again once it arrives.
@@ -261,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn custom_colour_tints_and_opacity_fades() {
+    fn custom_color_tints_and_opacity_fades() {
         let mut sensor = image(json!({
             "color": { "mode": "custom", "color": "#FF0000" }, "opacity": 50
         }));

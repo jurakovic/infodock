@@ -1,9 +1,9 @@
 //! The classic bar's background (INTERNALS.md, Theme and skins): a skin drawn into a bitmap of the
 //! bar's physical size, which the bar draws with the background opacity, so the opacity applies to
-//! the skin only. Built-in skins are drawn from the base colour; skin packs and the custom image
+//! the skin only. Built-in skins are drawn from the base color; skin packs and the custom image
 //! are decoded, cut, tinted, scaled to the bar's height and tiled across it, and a pack's shadow
-//! band is drawn the same way for the side facing the screen centre. The result is kept until the
-//! skin, its colours, the bar's size or its edge change.
+//! band is drawn the same way for the side facing the screen center. The result is kept until the
+//! skin, its colors, the bar's size or its edge change.
 
 mod builtin;
 pub mod install;
@@ -31,10 +31,10 @@ pub struct SkinSpec {
     pub id: String,
     /// `classic.customSkin`.
     pub custom_image: String,
-    /// The built-in skins' base colour: `background.color`, or the theme's; opaque.
+    /// The built-in skins' base color: `background.color`, or the theme's; opaque.
     pub base: Color,
-    /// What packs and the custom image are tinted with: the background colour the
-    /// user set in custom colour mode. With the theme's colour they keep their own.
+    /// What packs and the custom image are tinted with: the background color the
+    /// user set in custom color mode. With the theme's color they keep their own.
     pub tint: Option<Color>,
 }
 
@@ -65,7 +65,7 @@ impl Target {
 pub struct Rendered {
     /// The bar's background, at the bar's size.
     pub bar: Bitmap,
-    /// A pack's shadow band, as wide as the bar, for the side facing the screen centre: its
+    /// A pack's shadow band, as wide as the bar, for the side facing the screen center: its
     /// first row touches a top bar, its last row a bottom bar.
     pub band: Option<Bitmap>,
 }
@@ -300,7 +300,7 @@ pub(crate) mod tests {
         Bitmap::from_rgba(info.width, info.height, buf)
     }
 
-    /// Writes rows of opaque grey, `values[y]` for row `y`, `width` px wide.
+    /// Writes rows of opaque gray, `values[y]` for row `y`, `width` px wide.
     pub(crate) fn rows_png(path: &Path, width: u32, values: &[u8]) {
         let rgba: Vec<u8> = values
             .iter()
@@ -443,7 +443,7 @@ pub(crate) mod tests {
         assert_eq!(&drawn.bar.pixels()[..4], &[0x3A, 0x6E, 0xA5, 255]);
         assert_eq!((drawn.bar.width(), drawn.bar.height()), (12, 25));
         assert_eq!(drawn.band, None);
-        // Without a tint the image keeps its colours.
+        // Without a tint the image keeps its colors.
         let plain = SkinSpec {
             tint: None,
             ..custom

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- The Recycle Bin with items in it, papers above the rim, on the 24 px grid; monochrome white, so the sensor text colour or a Custom colour tints it. -->
+  <!-- The Recycle Bin with items in it, papers above the rim, on the 24 px grid; monochrome white, so the sensor text color or a Custom color tints it. -->
   <path d="M6 8 8.5 2.5 13 4.5 12 8z" fill="#FFFFFF" opacity="0.6"/>
   <path d="M12 8l3.5-5 3.5 3.5L18 8z" fill="#FFFFFF"/>
   <rect x="3" y="8" width="18" height="2" rx="1" fill="#FFFFFF"/>

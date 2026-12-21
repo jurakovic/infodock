@@ -206,7 +206,7 @@ fn create_window() -> windows::core::Result<HWND> {
         lpszClassName: CLASS_NAME,
         ..Default::default()
     };
-    // SAFETY: `class` is fully initialised; a second registration fails harmlessly.
+    // SAFETY: `class` is fully initialized; a second registration fails harmlessly.
     unsafe { RegisterClassExW(&class) };
     // SAFETY: creates our own window, with no state attached.
     unsafe {

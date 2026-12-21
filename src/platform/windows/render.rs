@@ -1,7 +1,7 @@
 //! The bar renderer (INTERNALS.md, Platform layer): Direct2D with a software render target, drawing
 //! into a premultiplied 32-bit DIB section, with DirectWrite text in grayscale antialiasing (the
 //! background is transparent). Software rendering keeps the GPU driver out of the process; a
-//! bar-sized frame is cheap to rasterise on the CPU. The caller presents the DIB: the bar copies
+//! bar-sized frame is cheap to rasterize on the CPU. The caller presents the DIB: the bar copies
 //! it to its DWM-composited window, layered popups pass it to `UpdateLayeredWindow`, and
 //! [`render_offscreen`] copies it into a [`Bitmap`].
 
@@ -167,7 +167,7 @@ impl Target {
             usage: D2D1_RENDER_TARGET_USAGE_NONE,
             minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
         };
-        // SAFETY: plain COM calls with initialised arguments.
+        // SAFETY: plain COM calls with initialized arguments.
         unsafe {
             let target = factory.CreateDCRenderTarget(&properties)?;
             // ClearType needs an opaque background; the bar's is translucent.

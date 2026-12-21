@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <!-- Switch user, a Power mode's icon, on the 20 px grid; monochrome white, tinted with the text colour. -->
+  <!-- Switch user, a Power mode's icon, on the 20 px grid; monochrome white, tinted with the text color. -->
   <circle cx="13.5" cy="7.5" r="2.5" fill="#FFFFFF" opacity="0.6"/>
   <path d="M12.3 11.8A5 5 0 0 1 18 17h-4z" fill="#FFFFFF" opacity="0.6"/>
   <circle cx="8" cy="6.5" r="3" fill="#FFFFFF"/>

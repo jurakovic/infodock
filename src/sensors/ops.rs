@@ -76,7 +76,7 @@ pub fn add(
 }
 
 /// The stored props of `instance` with `changes` (keys of its type's schema) applied: each
-/// value is validated and normalised, and only what differs from the defaults is kept.
+/// value is validated and normalized, and only what differs from the defaults is kept.
 /// Fails with `invalid` for an unknown type, an unknown key or a value of
 /// the wrong type, naming the keys.
 fn updated_props(

@@ -297,7 +297,7 @@ fn dropping_in_place_or_pressing_esc_moves_nothing() {
     logic.on_event(&window, UiEvent::PointerMove(PointF::new(350.0, 14.0)));
     window.escape.set(true);
     logic.on_event(&window, UiEvent::Timer(TimerId::Drag));
-    assert!(!window.captured.get(), "cancelled");
+    assert!(!window.captured.get(), "canceled");
     release(&mut logic, &window, PointF::new(350.0, 14.0));
     assert!(host.calls().is_empty());
 }

@@ -1,4 +1,4 @@
-//! The bar's shadow: a soft band beside the bar on the side facing the screen centre,
+//! The bar's shadow: a soft band beside the bar on the side facing the screen center,
 //! shown in the shadow band's window like a skin's band when the skin has none.
 
 use crate::platform::Bitmap;
@@ -68,7 +68,7 @@ mod tests {
         let below = band(4, 1.0, false).expect("a band");
         assert_eq!((below.width(), below.height()), (4, 6));
         assert_eq!(column(&below), [46, 32, 20, 11, 5, 1]);
-        // Black: every colour channel is 0, and every column is the same.
+        // Black: every color channel is 0, and every column is the same.
         assert!(below.pixels().chunks(4).all(|px| px[..3] == [0, 0, 0]));
         let stride = 16;
         for row in below.pixels().chunks(stride) {

@@ -6,7 +6,7 @@ fn a_popup_opens_next_to_its_sensor_and_takes_input() {
     let logo = config.layout.center[0].id.clone();
     let (probe, log, reply) = new_probe();
     logic.open_popup(&window, &logo, Box::new(probe));
-    // Centred above the logo (its centre at 600): 100 × 50 content, 4 px padding, the 7 px
+    // Centered above the logo (its center at 600): 100 × 50 content, 4 px padding, the 7 px
     // pointer and a 6 px shadow around it.
     let (rect, dump) = window.popup.borrow().clone().expect("shown");
     assert_eq!(rect, Rect::new(540, 981, 660, 1058));
@@ -16,7 +16,7 @@ fn a_popup_opens_next_to_its_sensor_and_takes_input() {
         "layout in 1178×1024",
         "the room above the bar"
     );
-    // The logo shows its active state, in the text colour of the OS theme.
+    // The logo shows its active state, in the text color of the OS theme.
     let active = |logic: &mut BarLogic| {
         let mut canvas = RecordingCanvas::new(1.0);
         logic.paint(&mut canvas, SizeF::new(WIDTH, 28.0));

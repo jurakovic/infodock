@@ -113,7 +113,7 @@ struct WindowState {
     handler: RefCell<Option<Box<dyn BarHandler>>>,
     appbar: OnceCell<Arc<AppBarState>>,
     tray: OnceCell<Arc<Tray>>,
-    /// AppBar events raised while handling a message; delivered to the handler afterwards.
+    /// AppBar events raised while handling a message; delivered to the handler afterward.
     appbar_events: Arc<Mutex<Vec<AppBarEvent>>>,
     /// Events that arrived while the handler was busy.
     deferred: RefCell<VecDeque<UiEvent>>,
@@ -861,8 +861,8 @@ pub(super) fn is_volume_change(wparam: WPARAM, lparam: LPARAM) -> bool {
     header.device_type == DBT_DEVTYP_VOLUME
 }
 
-/// `WM_SETTINGCHANGE` for light/dark mode, accent colour or transparency effects.
-/// A `WM_SETTINGCHANGE` that can change the bar's look: the colour set (dark mode, accent,
+/// `WM_SETTINGCHANGE` for light/dark mode, accent color or transparency effects.
+/// A `WM_SETTINGCHANGE` that can change the bar's look: the color set (dark mode, accent,
 /// transparency) or *Animation effects*, which `animations: auto` follows.
 fn is_appearance_change(wparam: WPARAM, lparam: LPARAM) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::SPI_SETCLIENTAREAANIMATION;
@@ -986,7 +986,7 @@ fn create_window() -> Result<&'static WindowState, PlatformError> {
         lpszClassName: CLASS_NAME,
         ..Default::default()
     };
-    // SAFETY: `class` is fully initialised; a second registration fails harmlessly.
+    // SAFETY: `class` is fully initialized; a second registration fails harmlessly.
     unsafe { RegisterClassExW(&class) };
 
     let state: &'static WindowState = Box::leak(Box::new(WindowState {
@@ -1070,7 +1070,7 @@ fn run(
     ready: mpsc::Sender<Result<BarThread, PlatformError>>,
 ) {
     // A single-threaded apartment with OLE, which drag & drop needs. Never
-    // uninitialised: the thread runs until the process ends.
+    // uninitialized: the thread runs until the process ends.
     // SAFETY: first call on this thread.
     if let Err(e) = unsafe { OleInitialize(None) } {
         tracing::warn!("OLE is not available on the bar thread: {e}");

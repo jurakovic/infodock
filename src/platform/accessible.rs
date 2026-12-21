@@ -307,7 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_items_by_id_point_and_neighbour() {
+    fn finds_items_by_id_point_and_neighbor() {
         let bar = bar();
         assert_eq!(bar.item("b").map(|i| i.name.as_str()), Some("B"));
         assert_eq!(bar.item_at(60.0, 10.0).map(|i| i.id.as_str()), Some("b"));

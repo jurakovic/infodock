@@ -27,7 +27,7 @@ fn dropdown(window: &ui::SettingsWindow, label: &str) -> ElementHandle {
         .unwrap_or_else(|| panic!("a dropdown named {label:?}"))
 }
 
-/// The control's left edge and its centre's height in the window.
+/// The control's left edge and its center's height in the window.
 fn place(control: &ElementHandle) -> (f32, f32) {
     let (at, size) = (control.absolute_position(), control.size());
     (at.x, at.y + size.height / 2.0)
@@ -43,8 +43,8 @@ fn list(window: &slint::Window) -> Option<(f32, f32)> {
     }
 }
 
-/// The centre's height of the list's `row`-th row shown, for a list whose top is at `top`.
-fn row_centre(top: f32, row: usize) -> f32 {
+/// The center's height of the list's `row`-th row shown, for a list whose top is at `top`.
+fn row_center(top: f32, row: usize) -> f32 {
     top + PADDING + ROW * row as f32 + ROW / 2.0
 }
 
@@ -89,24 +89,24 @@ fn a_dropdown_opens_on_its_selection_and_chooses_with_the_mouse_and_the_keys() {
     assert_eq!(z_order(), ZOrder::Bottom);
     let label = t("settings.bar.zOrder");
     let control = dropdown(&ui, &label);
-    let (left, centre) = place(&control);
+    let (left, center) = place(&control);
     let x = left + 40.0;
     assert_eq!(control.accessible_expanded(), Some(false));
-    click(window, (x, centre));
+    click(window, (x, center));
     let (list_x, top) = list(window).expect("the list is open");
     assert_eq!(list_x, left);
-    assert_eq!(row_centre(top, 2), centre, "Bottom over the control");
+    assert_eq!(row_center(top, 2), center, "Bottom over the control");
     assert_eq!(control.accessible_expanded(), Some(true));
     // A click where it opened keeps the choice; one a row higher takes Normal.
-    click(window, (x, centre));
+    click(window, (x, center));
     assert!(
         list(window).is_none(),
         "a click on an option closes the list"
     );
     assert_eq!(z_order(), ZOrder::Bottom);
     assert_eq!(control.accessible_expanded(), Some(false));
-    click(window, (x, centre));
-    click(window, (x, centre - ROW));
+    click(window, (x, center));
+    click(window, (x, center - ROW));
     assert_eq!(z_order(), ZOrder::Normal);
     assert_eq!(
         control.accessible_value().as_deref(),
@@ -122,7 +122,7 @@ fn a_dropdown_opens_on_its_selection_and_chooses_with_the_mouse_and_the_keys() {
     assert_eq!(z_order(), ZOrder::Topmost, "it stays on the first");
     key(window, Key::Return.into());
     let (_, top) = list(window).expect("Enter opens the list");
-    assert_eq!(row_centre(top, 0), centre, "Topmost over the control");
+    assert_eq!(row_center(top, 0), center, "Topmost over the control");
     key(window, Key::DownArrow.into());
     assert_eq!(z_order(), ZOrder::Normal);
     assert_eq!(
@@ -135,7 +135,7 @@ fn a_dropdown_opens_on_its_selection_and_chooses_with_the_mouse_and_the_keys() {
     assert_eq!(z_order(), ZOrder::Normal, "and keeps the choice");
     key(window, ' '.into());
     let (_, top) = list(window).expect("Space opens the list");
-    assert_eq!(row_centre(top, 1), centre, "Normal over the control");
+    assert_eq!(row_center(top, 1), center, "Normal over the control");
     key(window, ' '.into());
     assert!(list(window).is_none(), "Space closes the list");
     key(window, Key::DownArrow.into());
@@ -147,7 +147,7 @@ fn a_dropdown_opens_on_its_selection_and_chooses_with_the_mouse_and_the_keys() {
     assert!(list(window).is_none(), "Enter closes the list");
     // The wheel chooses too, once the control has the focus.
     let wheel = |delta_y: f32| {
-        let position = LogicalPosition::new(x, centre);
+        let position = LogicalPosition::new(x, center);
         window.dispatch_event(WindowEvent::PointerScrolled {
             position,
             delta_x: 0.0,
@@ -165,27 +165,27 @@ fn a_dropdown_opens_on_its_selection_and_chooses_with_the_mouse_and_the_keys() {
     super::open(&app, "sensors");
     settle();
     let control = dropdown(&ui, &t("settings.fontStyle"));
-    let (left, centre) = place(&control);
+    let (left, center) = place(&control);
     let x = left + 40.0;
-    click(window, (x, centre));
+    click(window, (x, center));
     let (_, top) = list(window).expect("the list is open");
-    assert_eq!(row_centre(top, 0), centre, "Theme default over the control");
+    assert_eq!(row_center(top, 0), center, "Theme default over the control");
     (0..6).for_each(|_| key(window, Key::DownArrow.into()));
     assert_eq!(style(), Some(FontStyle::BoldItalic));
     assert_eq!(list(window), Some((left, top)));
     // The list scrolled to show it: its fifth row is Semibold Italic, the last but one.
-    click(window, (x, row_centre(top, 4)));
+    click(window, (x, row_center(top, 4)));
     assert_eq!(style(), Some(FontStyle::SemiboldItalic));
     // Opened on the last but one, the list shows the last below it and shifts up by four rows,
     // not five: as near its middle as the options allow.
-    click(window, (x, centre));
+    click(window, (x, center));
     let (_, top) = list(window).expect("the list is open");
     assert_eq!(
-        row_centre(top, 4),
-        centre,
+        row_center(top, 4),
+        center,
         "Semibold Italic over the control"
     );
-    click(window, (x, centre + ROW));
+    click(window, (x, center + ROW));
     assert_eq!(style(), Some(FontStyle::BoldItalic));
     // Up in the list goes back to the first.
     key(window, Key::Return.into());

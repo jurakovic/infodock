@@ -42,7 +42,7 @@ const CAP_UNTIL: f32 = 0.88;
 const EMPTY_ALPHA: f32 = 0.1;
 const FULL_STEPS: f32 = 30.0;
 
-/// Select options: `$head`s, then percentages labelled `80%` and so on.
+/// Select options: `$head`s, then percentages labeled `80%` and so on.
 macro_rules! levels {
     ($($head:expr,)* ; $($value:literal),*) => {
         &[$($head,)* $(SelectOption {
@@ -326,7 +326,7 @@ fn level_share(percent: f32) -> f32 {
     }
 }
 
-/// The level's colour: red through yellow to green, `#FF{g}00` below 50 % and
+/// The level's color: red through yellow to green, `#FF{g}00` below 50 % and
 /// `#{r}FF00` from 50 %.
 fn level_color(percent: f32) -> Color {
     let p = percent.clamp(0.0, 100.0).round();
@@ -426,7 +426,7 @@ struct BatteryIcon {
     /// px one px of their drawing takes.
     area: RectF,
     unit: f32,
-    /// The level's share of its area and colour; `None` at 0 % and without a battery.
+    /// The level's share of its area and color; `None` at 0 % and without a battery.
     level: Option<(f32, Color)>,
     opacity: f32,
 }
@@ -462,7 +462,7 @@ impl BatteryIcon {
         }
     }
 
-    /// Draws the layers at the left of `rect`, centred vertically, at their own size: back,
+    /// Draws the layers at the left of `rect`, centered vertically, at their own size: back,
     /// level, level cap, front, overlay. `height` is the icon's, logical px.
     fn draw(&self, canvas: &mut dyn Canvas, rect: RectF, height: f32) {
         let scale = canvas.scale();
@@ -844,7 +844,7 @@ mod tests {
     }
 
     #[test]
-    fn the_level_is_piecewise_and_coloured_by_charge() {
+    fn the_level_is_piecewise_and_colored_by_charge() {
         let close = |a: f32, b: f32| (a - b).abs() < 1e-5;
         for (percent, share) in [
             (0.0, 0.0),
@@ -988,9 +988,9 @@ mod tests {
         assert_eq!(measure(&mut battery), 52.0);
         let dump = draw(&battery, 52.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // Centred: 2.5 px from the top, on whole px.
+        // Centered: 2.5 px from the top, on whole px.
         assert_eq!(lines[0], "bitmap 19×23 into 7,3 19×23 opacity 1", "{dump}");
-        // The level: 70 % + 33/60 × 30 % of the 13 px area, on whole px, in its colour; then
+        // The level: 70 % + 33/60 × 30 % of the 13 px area, on whole px, in its color; then
         // the cap, a px of the drawing.
         assert_eq!(lines[1], "fill rect 12,11 9×11 #8AFF00", "{dump}");
         assert_eq!(lines[2], "fill rect 12,11 9×1 #FFFFFF/55%", "{dump}");

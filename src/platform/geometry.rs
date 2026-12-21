@@ -147,7 +147,7 @@ pub const DEFAULT_FLOATING_WIDTH: u32 = 800;
 const FLOATING_MARGIN: u32 = 12;
 
 /// Where a floating bar goes: at `floating` (x and y physical screen px, width
-/// logical px), kept inside the work area of the monitor it is on; without a position, centred
+/// logical px), kept inside the work area of the monitor it is on; without a position, centered
 /// near `edge` of the selected monitor. Returns the rect and its monitor.
 pub fn floating_rect<'a>(
     monitors: &'a [MonitorInfo],
@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn floating_bar_starts_centred_near_the_edge() {
+    fn floating_bar_starts_centered_near_the_edge() {
         let monitors = two_monitors();
         let (rect, m) =
             floating_rect(&monitors, "primary", None, Edge::Bottom, 28).expect("placed");

@@ -1,6 +1,6 @@
 //! Raster images with WIC: PNG, JPEG, GIF (first frame), BMP and ICO, converted to
 //! premultiplied RGBA and, when a height is requested, scaled with high-quality filtering.
-//! Decoding may run on any thread; COM is initialised for the thread on first use.
+//! Decoding may run on any thread; COM is initialized for the thread on first use.
 
 use std::cell::RefCell;
 
@@ -24,15 +24,15 @@ use crate::platform::bitmap::{ImageError, ImageFormat, raster_size};
 
 /// COM for this thread and its WIC factory, released when the thread ends.
 struct Wic {
-    /// COM was initialised here and must be uninitialised.
-    initialised: bool,
+    /// COM was initialized here and must be uninitialized.
+    initialized: bool,
     factory: Option<IWICImagingFactory>,
 }
 
 impl Drop for Wic {
     fn drop(&mut self) {
         self.factory = None;
-        if self.initialised {
+        if self.initialized {
             // SAFETY: balances the successful CoInitializeEx of this thread.
             unsafe { CoUninitialize() };
         }
@@ -53,8 +53,8 @@ fn factory() -> Result<IWICImagingFactory, ImageError> {
         let wic = slot.get_or_insert_with(|| Wic {
             // A thread that already runs COM in another apartment keeps it (RPC_E_CHANGED_MODE);
             // WIC works in either.
-            // SAFETY: plain per-thread initialisation, balanced in `Drop`.
-            initialised: unsafe {
+            // SAFETY: plain per-thread initialization, balanced in `Drop`.
+            initialized: unsafe {
                 CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok()
             },
             factory: None,
@@ -138,7 +138,7 @@ pub fn decode(
         let (width, height) =
             raster_size(own_width, own_height, height).ok_or(ImageError::TooLarge)?;
 
-        // Premultiply first, so scaling blends colours by their coverage.
+        // Premultiply first, so scaling blends colors by their coverage.
         let converter = factory.CreateFormatConverter().map_err(os)?;
         converter
             .Initialize(

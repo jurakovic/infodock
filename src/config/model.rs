@@ -483,7 +483,7 @@ impl Settings {
     }
 
     /// Whether the modern bar has its light look: the light scheme, while the
-    /// background and sensor text colours are not customised.
+    /// background and sensor text colors are not customized.
     pub fn light_bar(&self, os_dark: bool) -> bool {
         let custom_background = self.background.color_mode == BackgroundColorMode::Custom
             && self.background.color.is_some();
@@ -505,7 +505,7 @@ impl Settings {
             .unwrap_or_else(|| ThemeDefaults::of(self.theme).bar_height)
     }
 
-    /// Clamps numbers to their ranges and replaces malformed colours with defaults, so a
+    /// Clamps numbers to their ranges and replaces malformed colors with defaults, so a
     /// hand-edited or patched config can never carry out-of-range values.
     pub fn sanitize(&mut self) {
         let d = Settings::default();
@@ -555,7 +555,7 @@ impl Settings {
     }
 }
 
-/// Returns `#RRGGBB` in upper case, or `None` if `s` is not a 6-digit hex colour.
+/// Returns `#RRGGBB` in upper case, or `None` if `s` is not a 6-digit hex color.
 pub fn normalize_color(s: String) -> Option<String> {
     let hex = s.strip_prefix('#')?;
     (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))

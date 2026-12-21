@@ -493,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn web_addresses_show_the_globe_and_custom_colours_tint() {
+    fn web_addresses_show_the_globe_and_custom_colors_tint() {
         let icons = Icons::default();
         let mut sensor = create(json!({
             "url": "https://example.com/",

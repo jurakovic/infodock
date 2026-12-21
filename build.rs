@@ -61,7 +61,7 @@ BEGIN
       VALUE "FileDescription", "Infodock"
       VALUE "FileVersion", "{version}"
       VALUE "InternalName", "infodock"
-      VALUE "LegalCopyright", "Copyright (c) 2026 jurakovic. MIT licence."
+      VALUE "LegalCopyright", "Copyright (c) 2026 jurakovic. MIT license."
       VALUE "OriginalFilename", "infodock.exe"
       VALUE "ProductName", "Infodock"
       VALUE "ProductVersion", "{version}"

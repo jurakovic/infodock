@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <!-- Restart, a Power mode's icon, on the 20 px grid; monochrome white, tinted with the text colour. -->
+  <!-- Restart, a Power mode's icon, on the 20 px grid; monochrome white, tinted with the text color. -->
   <g fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M17 10A7 7 0 1 1 13.29 3.82"/>
     <path d="M12.04 1.65l3.5 2.17-2.17 3.5"/>

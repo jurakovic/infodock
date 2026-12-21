@@ -160,7 +160,7 @@ impl Tray {
         }
     }
 
-    /// The colour set changed (`ImmersiveColorSet`), perhaps the taskbar's theme: a shown icon
+    /// The color set changed (`ImmersiveColorSet`), perhaps the taskbar's theme: a shown icon
     /// takes the variant for it.
     pub(super) fn theme_changed(&self) {
         let light = light_taskbar();

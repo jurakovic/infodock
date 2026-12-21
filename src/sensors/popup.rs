@@ -17,7 +17,7 @@ use crate::platform::{
 /// How a popup lines up with its sensor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PopupAlign {
-    /// Centred over the sensor, as hints are.
+    /// Centered over the sensor, as hints are.
     Center,
     /// Its left edge at the sensor's left edge; its right edge at the sensor's right edge when
     /// that would overflow the monitor.

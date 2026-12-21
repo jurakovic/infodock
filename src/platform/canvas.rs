@@ -4,7 +4,7 @@
 use super::bitmap::Bitmap;
 use super::text::TextLayout;
 
-/// A colour with straight (not premultiplied) alpha, each channel 0–1.
+/// A color with straight (not premultiplied) alpha, each channel 0–1.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
     pub r: f32,
@@ -53,7 +53,7 @@ impl Color {
         }
     }
 
-    /// The same colour with alpha `a` (0–1).
+    /// The same color with alpha `a` (0–1).
     pub fn with_alpha(self, a: f32) -> Self {
         Self {
             a: a.clamp(0.0, 1.0),
@@ -61,12 +61,12 @@ impl Color {
         }
     }
 
-    /// The same colour with its alpha multiplied by `opacity` (0–1).
+    /// The same color with its alpha multiplied by `opacity` (0–1).
     pub fn faded(self, opacity: f32) -> Self {
         self.with_alpha(self.a * opacity)
     }
 
-    /// The relative luminance of the colour (WCAG 2): 0 for black to 1 for white; alpha is
+    /// The relative luminance of the color (WCAG 2): 0 for black to 1 for white; alpha is
     /// ignored.
     pub fn luminance(self) -> f32 {
         let linear = |c: f32| {
@@ -80,7 +80,7 @@ impl Color {
         0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
     }
 
-    /// The contrast ratio between two colours (WCAG 2): 1 for the same luminance to 21 for
+    /// The contrast ratio between two colors (WCAG 2): 1 for the same luminance to 21 for
     /// black on white; alpha is ignored.
     pub fn contrast(self, other: Self) -> f32 {
         let (a, b) = (self.luminance(), other.luminance());
@@ -158,7 +158,7 @@ impl RectF {
     }
 }
 
-/// A colour stop of a gradient; `offset` runs from 0 (start) to 1 (end).
+/// A color stop of a gradient; `offset` runs from 0 (start) to 1 (end).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GradientStop {
     pub offset: f32,
@@ -169,7 +169,7 @@ pub struct GradientStop {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Brush {
     Solid(Color),
-    /// Colours change along the line from `start` to `end`; beyond its ends the end colours
+    /// Colors change along the line from `start` to `end`; beyond its ends the end colors
     /// continue. Only the canvas specimen (CI's screenshots of the renderer) draws with it.
     #[cfg_attr(not(test), allow(dead_code))]
     Linear {
@@ -202,7 +202,7 @@ pub trait Canvas {
     /// Physical px per logical px.
     fn scale(&self) -> f32;
     fn fill(&mut self, shape: &Shape, brush: &Brush);
-    /// Outlines `shape` with a line `width` px wide, centred on its edge.
+    /// Outlines `shape` with a line `width` px wide, centered on its edge.
     fn stroke(&mut self, shape: &Shape, brush: &Brush, width: f32);
     /// Only the canvas specimen (CI's screenshots of the renderer) draws lines.
     #[cfg_attr(not(test), allow(dead_code))]
@@ -238,16 +238,16 @@ mod tests {
     fn contrast_ratios_as_wcag_gives_them() {
         assert!((Color::BLACK.contrast(Color::WHITE) - 21.0).abs() < 1e-4);
         assert!((Color::WHITE.contrast(Color::BLACK) - 21.0).abs() < 1e-4);
-        let grey = Color::rgba(0x77, 0x77, 0x77, 1.0);
-        assert!((grey.contrast(grey) - 1.0).abs() < 1e-6);
+        let gray = Color::rgba(0x77, 0x77, 0x77, 1.0);
+        assert!((gray.contrast(gray) - 1.0).abs() < 1e-6);
         // #777777 on white is just under 4.5:1 (4.48).
-        assert!((grey.contrast(Color::WHITE) - 4.48).abs() < 0.01);
-        assert_eq!(grey.luminance(), grey.with_alpha(0.2).luminance());
+        assert!((gray.contrast(Color::WHITE) - 4.48).abs() < 0.01);
+        assert_eq!(gray.luminance(), gray.with_alpha(0.2).luminance());
     }
 
     #[test]
-    fn parses_hex_colours() {
-        let c = Color::from_hex("#1c1C1F").expect("valid colour");
+    fn parses_hex_colors() {
+        let c = Color::from_hex("#1c1C1F").expect("valid color");
         assert_eq!(c, Color::rgba(0x1C, 0x1C, 0x1F, 1.0));
         assert_eq!(Color::from_hex("1C1C1F"), None);
         assert_eq!(Color::from_hex("#1C1C1"), None);
@@ -255,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_hex_colours() {
+    fn formats_hex_colors() {
         assert_eq!(Color::rgba(0x1C, 0x1C, 0x1F, 1.0).to_hex(), "#1C1C1F");
         assert_eq!(Color::WHITE.with_alpha(0.08).to_hex(), "#FFFFFF/8%");
     }

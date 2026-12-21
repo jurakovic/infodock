@@ -1,5 +1,5 @@
 //! The shadow band window: a skin's transparent shadow, or the bar's
-//! own, beside the bar on the side facing the screen centre, outside the reserved work area.
+//! own, beside the bar on the side facing the screen center, outside the reserved work area.
 //! Layered (`UpdateLayeredWindow`, per-pixel alpha), click-through, never activated, and owned
 //! by the bar window, so it keeps to the bar's z-order. Created when a band is first shown; it
 //! follows the bar's window: moved with it, and hidden while the bar is hidden or off its place

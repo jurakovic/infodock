@@ -618,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn dynamic_graph_colour_and_backdrop() {
+    fn dynamic_graph_color_and_backdrop() {
         let h = Harness::new();
         let mut graph = created(
             &CpuGraphType,

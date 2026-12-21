@@ -149,20 +149,20 @@ mod tests {
         }
     }
 
-    /// Every pixel is white at some opacity, so the tint gives the text colour; only the
+    /// Every pixel is white at some opacity, so the tint gives the text color; only the
     /// battery's charging and charged overlays keep a black edge, which reads on the level.
     #[test]
-    fn the_drawings_are_white_so_the_text_colour_tints_them() {
+    fn the_drawings_are_white_so_the_text_color_tints_them() {
         for icon in ALL {
             let edged = icon.name == "battery-charging" || icon.name == "battery-charged";
             for drawing in icon.drawings {
                 let bitmap = own_size(drawing);
                 for px in bitmap.pixels().as_chunks::<4>().0 {
                     let [r, g, b, a] = *px;
-                    let grey = r == g && g == b;
+                    let gray = r == g && g == b;
                     let white = r.abs_diff(a) <= 1;
                     assert!(
-                        grey && (white || edged),
+                        gray && (white || edged),
                         "{} {}: {px:?}",
                         icon.name,
                         drawing.grid
@@ -200,7 +200,7 @@ mod tests {
 
     /// CI's screenshots (`target/screenshots/icons-<look>[@1.5x].png`): every built-in icon,
     /// as the bar draws it in the modern theme's dark and light looks, tinted with their text
-    /// colour, at 100 % and 150 %. A row per size: 16, 20 and 24 logical px, and 21 and 23, the
+    /// color, at 100 % and 150 %. A row per size: 16, 20 and 24 logical px, and 21 and 23, the
     /// sizes of the small icons and the Battery; the Battery's layers put together, without its
     /// level.
     #[test]
@@ -282,7 +282,7 @@ mod tests {
                             let pixmap = size
                                 .and_then(|size| Pixmap::from_vec(bitmap.pixels().to_vec(), size))
                                 .expect("a pixmap");
-                            // Each row's icons centred on one line, on whole px.
+                            // Each row's icons centered on one line, on whole px.
                             let top = gap + i as u32 * row + (row - gap - bitmap.height()) / 2;
                             sheet.draw_pixmap(
                                 x as i32,

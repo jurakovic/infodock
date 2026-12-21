@@ -1,5 +1,5 @@
-//! Settings ▸ About: the version, Infodock's licence, the crates of the Windows
-//! build with their licences, the navigation's icons with theirs, Slint's attribution
+//! Settings ▸ About: the version, Infodock's license, the crates of the Windows
+//! build with their licenses, the navigation's icons with theirs, Slint's attribution
 //! (`AboutSlint`) and the logs folder. The crates come from `assets/third-party.tsv`, which
 //! `.github/scripts/third-party.py` writes from `cargo tree`; a test keeps it in step with
 //! `Cargo.lock`.
@@ -12,14 +12,14 @@ use crate::app::App;
 use crate::i18n::t_args;
 use crate::ui;
 
-/// Every package of `Cargo.lock` but Infodock, with its licence, or `-` for one the Windows
+/// Every package of `Cargo.lock` but Infodock, with its license, or `-` for one the Windows
 /// build does not link (a build, dev, proc-macro or other-platform dependency).
 const THIRD_PARTY: &str = include_str!("../../assets/third-party.tsv");
-const LICENCE: &str = include_str!("../../LICENSE");
+const LICENSE: &str = include_str!("../../LICENSE");
 /// The navigation's icons are Fluent UI System Icons (`ui/icons/nav-*.svg`).
-const ICONS_LICENCE: &str = include_str!("../../ui/icons/LICENSE-fluentui-system-icons.txt");
+const ICONS_LICENSE: &str = include_str!("../../ui/icons/LICENSE-fluentui-system-icons.txt");
 
-/// The packages `tsv` lists: name, version and licence, `None` for one not in the build.
+/// The packages `tsv` lists: name, version and license, `None` for one not in the build.
 fn packages(tsv: &str) -> impl Iterator<Item = (&str, &str, Option<&str>)> {
     // A checkout may have turned the line ends into CRLF.
     tsv.lines()
@@ -27,8 +27,8 @@ fn packages(tsv: &str) -> impl Iterator<Item = (&str, &str, Option<&str>)> {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .filter_map(|line| {
             let mut fields = line.split('\t');
-            let (name, version, licence) = (fields.next()?, fields.next()?, fields.next()?);
-            Some((name, version, (licence != "-").then_some(licence)))
+            let (name, version, license) = (fields.next()?, fields.next()?, fields.next()?);
+            Some((name, version, (license != "-").then_some(license)))
         })
 }
 
@@ -36,11 +36,11 @@ fn packages(tsv: &str) -> impl Iterator<Item = (&str, &str, Option<&str>)> {
 /// LicenseRef-Slint-Royalty-free-2.0 OR …`.
 fn crate_lines() -> Vec<String> {
     packages(THIRD_PARTY)
-        .filter_map(|(name, version, licence)| {
-            licence.map(|licence| {
+        .filter_map(|(name, version, license)| {
+            license.map(|license| {
                 t_args(
                     "settings.about.crate",
-                    &[("name", name), ("version", version), ("licence", licence)],
+                    &[("name", name), ("version", version), ("license", license)],
                 )
             })
         })
@@ -60,8 +60,8 @@ fn reflow(text: &str) -> String {
 pub(super) fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
     let state = window.global::<ui::SettingsState>();
     state.set_version(crate::VERSION.into());
-    state.set_licence(reflow(LICENCE).into());
-    state.set_icons_licence(reflow(ICONS_LICENCE).into());
+    state.set_license(reflow(LICENSE).into());
+    state.set_icons_license(reflow(ICONS_LICENSE).into());
     let rows: Vec<StandardListViewItem> = crate_lines()
         .into_iter()
         .map(|line| SharedString::from(line).into())
@@ -115,11 +115,13 @@ mod tests {
     }
 
     #[test]
-    fn the_page_lists_the_windows_build_with_licences() {
+    fn the_page_lists_the_windows_build_with_licenses() {
         let lines = crate_lines();
         assert!(lines.len() > 100, "{} crates", lines.len());
         assert!(lines.iter().any(|l| l.starts_with("slint 1.")), "{lines:?}");
         assert!(lines.iter().any(|l| l.starts_with("windows ")), "{lines:?}");
+        // A placeholder no argument fills would stay in the line.
+        assert!(lines.iter().all(|l| !l.contains('{')), "{lines:?}");
         // Not linked: Slint's testing backend (a dev-dependency) and proc-macros.
         assert!(
             !lines
@@ -128,15 +130,15 @@ mod tests {
         );
         assert!(!lines.iter().any(|l| l.starts_with("serde_derive ")));
         assert!(
-            packages(THIRD_PARTY).all(|(_, _, licence)| licence != Some("")),
-            "every crate names its licence"
+            packages(THIRD_PARTY).all(|(_, _, license)| license != Some("")),
+            "every crate names its license"
         );
-        assert!(LICENCE.starts_with("MIT License"));
-        assert!(ICONS_LICENCE.contains("Copyright (c) 2020 Microsoft Corporation"));
+        assert!(LICENSE.starts_with("MIT License"));
+        assert!(ICONS_LICENSE.contains("Copyright (c) 2020 Microsoft Corporation"));
     }
 
     #[test]
-    fn the_licence_wraps_to_the_page() {
+    fn the_license_wraps_to_the_page() {
         assert_eq!(
             reflow("MIT License\r\n\r\nPermission is hereby granted,\r\nfree of charge.\r\n"),
             "MIT License\n\nPermission is hereby granted, free of charge."

@@ -164,7 +164,7 @@ mod tests {
         assert!(!takes_entry(false, true, false));
         assert!(!takes_entry(false, true, true));
         assert!(!takes_entry(false, false, false));
-        // Afterwards the setting decides.
+        // Afterward the setting decides.
         assert!(!takes_entry(true, false, true));
         assert!(!takes_entry(true, true, false));
     }

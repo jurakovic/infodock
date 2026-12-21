@@ -1,6 +1,6 @@
 //! Pixel work on decoded skin tiles: cutting the bar part from the shadow band,
 //! mirroring, scaling and tiling. Premultiplied RGBA, like [`Bitmap`], so scaling never bleeds
-//! the colour of transparent pixels into their neighbours.
+//! the color of transparent pixels into their neighbors.
 
 use crate::platform::Bitmap;
 
@@ -80,11 +80,11 @@ fn weights(src: usize, dst: usize) -> Vec<(usize, Vec<f32>)> {
     let support = ratio.max(1.0);
     (0..dst)
         .map(|i| {
-            let centre = (i as f32 + 0.5) * ratio;
-            let start = (centre - support).floor().max(0.0) as usize;
-            let end = ((centre + support).ceil() as usize).min(src);
+            let center = (i as f32 + 0.5) * ratio;
+            let start = (center - support).floor().max(0.0) as usize;
+            let end = ((center + support).ceil() as usize).min(src);
             let mut ws: Vec<f32> = (start..end)
-                .map(|j| (1.0 - ((j as f32 + 0.5) - centre).abs() / support).max(0.0))
+                .map(|j| (1.0 - ((j as f32 + 0.5) - center).abs() / support).max(0.0))
                 .collect();
             let sum: f32 = ws.iter().sum();
             // The nearest source pixel always counts, so the sum is never 0.
@@ -108,8 +108,8 @@ pub fn tiled(tile: &Bitmap, width: u32) -> Option<Bitmap> {
 mod tests {
     use super::*;
 
-    /// A bitmap whose pixel at `x`, `y` is opaque grey `f(x, y)`.
-    fn grey(width: u32, height: u32, f: impl Fn(u32, u32) -> u8) -> Bitmap {
+    /// A bitmap whose pixel at `x`, `y` is opaque gray `f(x, y)`.
+    fn gray(width: u32, height: u32, f: impl Fn(u32, u32) -> u8) -> Bitmap {
         let pixels = (0..height)
             .flat_map(|y| (0..width).map(move |x| (x, y)))
             .flat_map(|(x, y)| {
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn cuts_rows() {
-        let b = grey(2, 4, |x, y| (y * 10 + x) as u8);
+        let b = gray(2, 4, |x, y| (y * 10 + x) as u8);
         assert_eq!(values(&rows(&b, 1, 2).expect("there")), [10, 11, 20, 21]);
         assert!(rows(&b, 3, 2).is_none());
         assert!(rows(&b, 0, 0).is_none(), "an empty bitmap is no bitmap");
@@ -140,13 +140,13 @@ mod tests {
 
     #[test]
     fn flips() {
-        let b = grey(2, 3, |x, y| (y * 10 + x) as u8);
+        let b = gray(2, 3, |x, y| (y * 10 + x) as u8);
         assert_eq!(values(&flipped(&b)), [20, 21, 10, 11, 0, 1]);
     }
 
     #[test]
     fn tiles_without_stretching() {
-        let b = grey(3, 2, |x, y| (y * 10 + x) as u8);
+        let b = gray(3, 2, |x, y| (y * 10 + x) as u8);
         let t = tiled(&b, 7).expect("tiled");
         assert_eq!((t.width(), t.height()), (7, 2));
         assert_eq!(
@@ -160,32 +160,32 @@ mod tests {
     #[test]
     fn resizing_keeps_flat_areas_and_blends_edges() {
         // The same size: the same pixels.
-        let b = grey(4, 4, |_, y| if y < 2 { 0 } else { 200 });
+        let b = gray(4, 4, |_, y| if y < 2 { 0 } else { 200 });
         assert_eq!(resized(&b, 4, 4), Some(b.clone()));
-        // A flat colour stays flat at any size.
-        let flat = grey(5, 25, |_, _| 77);
+        // A flat color stays flat at any size.
+        let flat = gray(5, 25, |_, _| 77);
         for (w, h) in [(5, 22), (5, 38), (8, 40), (3, 10)] {
             let r = resized(&flat, w, h).expect("resized");
             assert_eq!((r.width(), r.height()), (w, h));
             assert!(values(&r).iter().all(|&v| v == 77), "{w}×{h}");
         }
-        // Twice as tall: the top and bottom rows keep their colour, the middle blends.
+        // Twice as tall: the top and bottom rows keep their color, the middle blends.
         let tall = resized(&b, 4, 8).expect("resized");
         let column: Vec<u8> = (0..8).map(|y| values(&tall)[y * 4]).collect();
         assert_eq!(column[0], 0);
         assert_eq!(column[7], 200);
         assert!(column[3] > 0 && column[3] < 100 && column[4] > 100 && column[4] < 200);
-        // Half as tall: each row weighs the two rows it covers most, their neighbours less:
+        // Half as tall: each row weighs the two rows it covers most, their neighbors less:
         // (100 × 0.75 + 200 × 0.25) / 1.75 and (100 × 0.25 + 200 × 1.5) / 1.75.
         let short =
-            resized(&grey(1, 4, |_, y| [0, 100, 200, 200][y as usize]), 1, 2).expect("resized");
+            resized(&gray(1, 4, |_, y| [0, 100, 200, 200][y as usize]), 1, 2).expect("resized");
         assert_eq!(values(&short), [71, 186]);
         assert!(resized(&b, 0, 4).is_none());
     }
 
     #[test]
     fn resizing_keeps_alpha_premultiplied() {
-        // Opaque white beside transparent black: the edge is half-transparent white, not grey.
+        // Opaque white beside transparent black: the edge is half-transparent white, not gray.
         let pixels = [255, 255, 255, 255, 0, 0, 0, 0].repeat(2);
         let b = Bitmap::from_premultiplied(2, 2, pixels).expect("valid");
         let r = resized(&b, 1, 2).expect("resized");

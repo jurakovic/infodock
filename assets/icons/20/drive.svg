@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <!-- The Disk launcher's icon when the shell has none (an absent drive), and the Eject USB list's, on the 20 px grid; monochrome white, so a Custom colour tints it. -->
+  <!-- The Disk launcher's icon when the shell has none (an absent drive), and the Eject USB list's, on the 20 px grid; monochrome white, so a Custom color tints it. -->
   <rect x="3" y="6" width="14" height="8" rx="1.5" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <circle cx="14" cy="10" r="1.2" fill="#FFFFFF"/>
   <path d="M5 9h6v2H5z" fill="#FFFFFF" opacity="0.6"/>

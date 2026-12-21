@@ -1,6 +1,6 @@
 //! `net/<id|auto>`: a network interface's traffic. Rates come from the
 //! change in its byte counters since the previous reading of the same topic, timed with the
-//! monotonic clock; a counter that went backwards (a reset), another interface behind
+//! monotonic clock; a counter that went backward (a reset), another interface behind
 //! Automatic, the first reading and the first after resume all give 0 and a new baseline.
 
 use std::collections::HashMap;

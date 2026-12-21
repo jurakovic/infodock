@@ -327,14 +327,14 @@ impl Platform for WindowsPlatform {
     }
 }
 
-/// The accent colour from Windows' colour API, which has it where the DWM's
+/// The accent color from Windows' color API, which has it where the DWM's
 /// registry value may not (seen 0 with the default blue on Windows 11).
 fn accent() -> Option<Color> {
     use windows::UI::ViewManagement::{UIColorType, UISettings};
     match UISettings::new().and_then(|s| s.GetColorValue(UIColorType::Accent)) {
         Ok(c) => OsAppearance::accent_from(c.R, c.G, c.B, c.A),
         Err(e) => {
-            tracing::debug!("the accent colour is not available from UISettings: {e}");
+            tracing::debug!("the accent color is not available from UISettings: {e}");
             None
         }
     }

@@ -85,7 +85,7 @@ pub struct ColorChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ColorModeKind {
-    /// The sensor text colour.
+    /// The sensor text color.
     Standard,
     Custom,
     /// Green → yellow → red by value.
@@ -124,7 +124,7 @@ pub trait SensorType: Send + Sync {
     /// Stable id, e.g. `cpu-graph`.
     fn id(&self) -> &'static str;
     fn category(&self) -> Category;
-    /// Localised display name.
+    /// Localized display name.
     fn name(&self) -> MsgKey;
     fn description(&self) -> MsgKey;
     /// Legacy XML type ids this type imports.
@@ -258,7 +258,7 @@ pub struct DrawCtx<'a> {
 /// What a sensor may use when it handles a sample, a wake-up, a click, a menu item or a drop,
 /// or is asked for its hint, menu or accessible value; built by the bar for each
 /// call. It acts through the platform (opening, notifying) and [`SensorCtx::changes`]; state
-/// and props to save are taken from it afterwards ([`Sensor::take_state`],
+/// and props to save are taken from it afterward ([`Sensor::take_state`],
 /// [`Sensor::take_props`]).
 pub struct SensorCtx<'a> {
     pub settings: &'a Settings,
@@ -327,7 +327,7 @@ impl std::fmt::Debug for HintContent {
     }
 }
 
-/// A hint that lays itself out and draws itself, in the popup font and colours.
+/// A hint that lays itself out and draws itself, in the popup font and colors.
 pub trait RichHint {
     /// Lays the content out; returns its size, logical px.
     fn layout(&mut self, text: &dyn TextEngine, theme: &Theme) -> SizeF;
@@ -343,7 +343,7 @@ pub type MenuId = u16;
 pub struct MenuItem {
     pub id: MenuId,
     pub label: String,
-    /// Greyed out unless set.
+    /// Grayed out unless set.
     pub enabled: bool,
 }
 
@@ -356,7 +356,7 @@ impl MenuItem {
         }
     }
 
-    /// The same item, greyed out unless `enabled`.
+    /// The same item, grayed out unless `enabled`.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self

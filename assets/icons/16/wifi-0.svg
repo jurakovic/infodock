@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19 16">
-  <!-- Wi-Fi offline or its radio off, every part faint and crossed out, on the 16 px grid; monochrome white, tinted with the sensor text colour. -->
+  <!-- Wi-Fi offline or its radio off, every part faint and crossed out, on the 16 px grid; monochrome white, tinted with the sensor text color. -->
   <circle cx="9.5" cy="14" r="1.5" fill="#FFFFFF" opacity="0.3"/>
   <path d="M7.16 11.4A3.5 3.5 0 0 1 11.84 11.4" fill="none" stroke="#FFFFFF" stroke-linecap="round" opacity="0.3"/>
   <path d="M5.15 9.17A6.5 6.5 0 0 1 13.85 9.17" fill="none" stroke="#FFFFFF" stroke-linecap="round" opacity="0.3"/>

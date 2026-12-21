@@ -24,7 +24,7 @@ pub fn style(theme: &Theme) -> TextStyle {
 }
 
 /// The baselines of the two lines in a bar `bar_height` tall: two rows of font size + 1 px,
-/// centred as a block, each baseline 1.5 px above its row's bottom. In a 25 px classic bar
+/// centered as a block, each baseline 1.5 px above its row's bottom. In a 25 px classic bar
 /// (9 px font) that is y = 11 and y = 21.
 pub fn baselines(theme: &Theme, bar_height: f32) -> [f32; 2] {
     baselines_for(theme.small_size, bar_height)
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn draws_a_label_and_a_right_aligned_value() {
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
-        // Modern: 10 px, rows of 11 px centred in 28 px, so baselines at 12.5 and 23.5.
+        // Modern: 10 px, rows of 11 px centered in 28 px, so baselines at 12.5 and 23.5.
         assert_eq!(baselines(&theme, 28.0), [12.5, 23.5]);
         let block = TwoLine::new(&FixedMetrics, &theme, "CPU", "37%");
         // Fixed metrics: 5 px per character at 10 px.

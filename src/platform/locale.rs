@@ -88,7 +88,7 @@ impl Locale {
 
 impl Locale {
     /// The locale's language is English, whose month names the Date sensor writes in lower
-    /// case; other languages keep their own case (German capitalises them).
+    /// case; other languages keep their own case (German capitalizes them).
     pub fn is_english(&self) -> bool {
         let language = self.name.split(['-', '_']).next().unwrap_or_default();
         language.eq_ignore_ascii_case("en")

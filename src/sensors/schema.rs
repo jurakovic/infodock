@@ -5,7 +5,7 @@
 //!
 //! * [`resolve`] gives a sensor its full props: every field's default, overlaid with the valid
 //!   stored values.
-//! * [`check`] normalises one value: colours upper case, numbers clamped to their range. A value
+//! * [`check`] normalizes one value: colors upper case, numbers clamped to their range. A value
 //!   of the wrong type is invalid: on load it is dropped with a warning, an update rejects it.
 //! * [`to_stored`] keeps only what differs from the static defaults, plus machine-derived
 //!   fields, which are always stored. Keys the schema does not know (from a newer version) are
@@ -81,7 +81,7 @@ pub enum FieldKind {
         min: f64,
         max: f64,
     },
-    /// `#RRGGBB`. No type has one (their colours are `colorMode`s); kept as a field
+    /// `#RRGGBB`. No type has one (their colors are `colorMode`s); kept as a field
     /// type, which validation, the legacy import and the form (a Slint row code) handle.
     #[cfg_attr(not(test), allow(dead_code))]
     Color,
@@ -241,7 +241,7 @@ fn number_in(value: &Value, min: f64, max: f64) -> Option<Value> {
     n.is_finite().then(|| number(n.clamp(min, max)))
 }
 
-/// The normalised `value` for `field`, or `None` if it has the wrong type or shape.
+/// The normalized `value` for `field`, or `None` if it has the wrong type or shape.
 pub fn check(field: &PropField, value: &Value) -> Option<Value> {
     match field.kind {
         FieldKind::Text { .. } | FieldKind::File { .. } | FieldKind::Folder | FieldKind::Font => {
@@ -523,7 +523,7 @@ mod tests {
     }
 
     #[test]
-    fn normalises_and_ignores_invalid_values() {
+    fn normalizes_and_ignores_invalid_values() {
         let stored = props(json!({
             "text": "",
             "shadow": "yes",

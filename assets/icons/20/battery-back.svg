@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 20">
-  <!-- The Battery icon's back layer, the body's inside behind the level fill, on the 20 px grid; monochrome white, tinted with the sensor text colour. -->
+  <!-- The Battery icon's back layer, the body's inside behind the level fill, on the 20 px grid; monochrome white, tinted with the sensor text color. -->
   <rect x="4" y="5" width="9" height="12" rx="0.5" fill="#FFFFFF" opacity="0.22"/>
 </svg>

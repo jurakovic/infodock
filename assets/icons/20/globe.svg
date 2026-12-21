@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <!-- The Shortcut's icon for web addresses, on the 20 px grid; monochrome white, so a Custom colour tints it. -->
+  <!-- The Shortcut's icon for web addresses, on the 20 px grid; monochrome white, so a Custom color tints it. -->
   <g fill="none" stroke="#FFFFFF" stroke-width="2">
     <circle cx="10" cy="10" r="7"/>
     <ellipse cx="10" cy="10" rx="3" ry="7"/>

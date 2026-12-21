@@ -711,8 +711,8 @@ pub fn highlight(background: Color) -> Color {
     }
 }
 
-/// Text `text` centred vertically in a band `height` tall from `top`, on whole px.
-pub fn centred(canvas: &dyn Canvas, top: f32, height: f32, text: &TextLayout) -> f32 {
+/// Text `text` centered vertically in a band `height` tall from `top`, on whole px.
+pub fn centered(canvas: &dyn Canvas, top: f32, height: f32, text: &TextLayout) -> f32 {
     canvas.snap(top + (height - text.height()) / 2.0)
 }
 
@@ -742,7 +742,7 @@ fn draw_rows(
             let y = canvas.snap(top + (ROW - h) / 2.0);
             canvas.draw_bitmap(icon, RectF::new(x, y, x + w, y + h), 1.0);
         }
-        let y = centred(canvas, top, ROW, name);
+        let y = centered(canvas, top, ROW, name);
         canvas.draw_text(name, PointF::new(canvas.snap(left + TEXT_X), y), color);
     }
 }
@@ -842,7 +842,7 @@ impl Popup for FolderBrowser {
             _ => {}
         }
         if let Some(header) = &view.header {
-            let y = centred(canvas, origin.y, HEADER, header);
+            let y = centered(canvas, origin.y, HEADER, header);
             canvas.draw_text(header, PointF::new(origin.x + END, y), theme.popup_text);
         }
         if let Some(icon) = &view.back {
@@ -891,7 +891,7 @@ impl Popup for FolderBrowser {
             );
             if let Some(message) = &slide.message {
                 let x = canvas.snap(list.left + outgoing + (width - message.width()) / 2.0);
-                let y = centred(canvas, list.top, view.list_height, message);
+                let y = centered(canvas, list.top, view.list_height, message);
                 canvas.draw_text(message, PointF::new(x, y), theme.popup_text);
             }
         }
@@ -903,7 +903,7 @@ impl Popup for FolderBrowser {
         draw_rows(canvas, list, &view.rows, (scroll, incoming), row, colors);
         if let Some(message) = &view.message {
             let x = canvas.snap(list.left + incoming + (width - message.width()) / 2.0);
-            let y = centred(canvas, list.top, view.list_height, message);
+            let y = centered(canvas, list.top, view.list_height, message);
             canvas.draw_text(message, PointF::new(x, y), theme.popup_text);
         }
         canvas.pop();
@@ -1274,7 +1274,7 @@ pub(crate) mod tests {
             ]
         );
         let dump = drawn(&b);
-        // The 2 px line below the header, in the strong text colour; rows clipped to the list.
+        // The 2 px line below the header, in the strong text color; rows clipped to the list.
         assert!(dump.contains("fill rect 0,24 240×2 #93ECFF"), "{dump}");
         assert!(dump.contains("clip 0,28 240×292"), "{dump}");
         assert_eq!(b.kind(), "folder-browser");
@@ -1282,7 +1282,7 @@ pub(crate) mod tests {
     }
 
     /// Where the shell has no icon: the folder, the file, and the globe for an internet
-    /// shortcut, tinted with the popup's text colour.
+    /// shortcut, tinted with the popup's text color.
     #[test]
     fn rows_without_a_shell_icon_show_the_built_in_ones() {
         let h = Harness::new();

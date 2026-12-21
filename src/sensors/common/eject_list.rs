@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use super::eject;
-use super::folder_browser::{centred, highlight};
+use super::folder_browser::{centered, highlight};
 use super::icon;
 use super::icon_set::DRIVE;
 use crate::i18n::t;
@@ -420,7 +420,7 @@ impl Popup for EjectList {
                 let y = canvas.snap(top + (ROW - h) / 2.0);
                 canvas.draw_bitmap(icon, RectF::new(x, y, x + w, y + h), 1.0);
             }
-            let y = centred(canvas, top, ROW, &row.name);
+            let y = centered(canvas, top, ROW, &row.name);
             canvas.draw_text(&row.name, PointF::new(origin.x + TEXT_X, y), text);
             let Some(button) = self.button_rect(i) else {
                 continue;
@@ -433,7 +433,7 @@ impl Popup for EjectList {
             );
             if let Some(size) = &row.size {
                 let x = canvas.snap(button.left - GAP - size.width());
-                let y = centred(canvas, top, ROW, size);
+                let y = centered(canvas, top, ROW, size);
                 canvas.draw_text(size, PointF::new(x, y), text.with_alpha(text.a * 0.7));
             }
             let shape = Shape::RoundedRect {
@@ -453,12 +453,12 @@ impl Popup for EjectList {
                 text
             };
             let x = canvas.snap(button.left + BUTTON_PAD);
-            let y = centred(canvas, button.top, BUTTON_HEIGHT, &row.button);
+            let y = centered(canvas, button.top, BUTTON_HEIGHT, &row.button);
             canvas.draw_text(&row.button, PointF::new(x, y), color);
         }
         if let Some(message) = &view.message {
             let x = canvas.snap(origin.x + (width - message.width()) / 2.0);
-            let y = centred(canvas, origin.y, ROW, message);
+            let y = centered(canvas, origin.y, ROW, message);
             canvas.draw_text(message, PointF::new(x, y), text);
         }
         let line = origin.y + self.list_height() + (SEPARATOR - 1.0) / 2.0;
@@ -474,7 +474,7 @@ impl Popup for EjectList {
             );
         }
         if let Some(label) = &view.footer {
-            let y = centred(canvas, footer, ROW, label);
+            let y = centered(canvas, footer, ROW, label);
             canvas.draw_text(label, PointF::new(origin.x + ICON_X, y), text);
         }
         canvas.pop();

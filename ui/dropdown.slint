@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 //
 // Adapted from Slint 1.18.1's Fluent style (`ComboBox`, `ComboBoxBase` and `ListItem`), so this
-// file is under Slint's licences above, not the repository's MIT licence.
+// file is under Slint's licenses above, not the repository's MIT license.
 //
 // A dropdown: one option chosen from a list, drawn as the Fluent style's ComboBox. Its list opens
 // as WinUI's does, with the selected option over the control (under the pointer that opened it)
 // and the options before it above.
 import { Palette, ScrollView } from "std-widgets.slint";
 
-// The Fluent style's colours for a control and its list that `Palette` has no names for, light
+// The Fluent style's colors for a control and its list that `Palette` has no names for, light
 // or dark as the palette is.
 global Fluent {
     out property <bool> dark: Palette.background.to-hsv().value < 0.5;
@@ -269,7 +269,7 @@ export component Dropdown {
         }
     }
 
-    // The option it opened on lies over the control, centred on it. Slint keeps a popup inside
+    // The option it opened on lies over the control, centered on it. Slint keeps a popup inside
     // the window, so near the window's top or bottom the list moves in and that option with it.
     list := PopupWindow {
         x: 0;

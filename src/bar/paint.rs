@@ -12,7 +12,7 @@ use crate::platform::{Bitmap, Canvas, OsAppearance, PlatformError, RectF, SizeF}
 const HIGHLIGHT_GAIN: f32 = 1.7;
 
 /// Draws the bar's background into a cleared canvas of `size` logical px: `skin`, the classic
-/// theme's rendered skin (`bar/skins`), or else the background colour. `highlight` (0–1) is how
+/// theme's rendered skin (`bar/skins`), or else the background color. `highlight` (0–1) is how
 /// far the hover highlight has faded in.
 pub(super) fn paint_bar(
     canvas: &mut dyn Canvas,
@@ -31,7 +31,7 @@ pub(super) fn paint_bar(
         None => canvas.fill_rect(RectF::from_size(size), background.with_alpha(opacity)),
     }
     if let Some(hairline) = theme.hairline {
-        // One px on the edge facing the screen centre, whole physical px thick.
+        // One px on the edge facing the screen center, whole physical px thick.
         let thickness = canvas.snap(1.0).max(1.0 / canvas.scale());
         let top = match edge {
             Edge::Bottom => 0.0,
@@ -80,7 +80,7 @@ mod tests {
     use crate::platform::{Color, OsAppearance};
 
     #[test]
-    fn modern_bar_has_a_hairline_towards_the_screen_centre() {
+    fn modern_bar_has_a_hairline_toward_the_screen_center() {
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
         let size = SizeF::new(800.0, 28.0);
 
@@ -226,7 +226,7 @@ mod tests {
             let small = TextStyle::new(&theme.sensor_font, theme.small_size).tabular();
             let mut x = theme.pad;
 
-            // Two-line block: label above value, centred as a block.
+            // Two-line block: label above value, centered as a block.
             let line = theme.small_size + 1.0;
             let top = canvas.snap((h - 2.0 * line) / 2.0);
             let label = text.layout("CPU", &small);
@@ -252,7 +252,7 @@ mod tests {
             );
             x = column + theme.gap;
 
-            // Graph: one column per px, dynamic colours, grid and background.
+            // Graph: one column per px, dynamic colors, grid and background.
             let plot = RectF::new(x, 2.0, x + 60.0, h - 2.0);
             canvas.fill_rect(plot, Color::BLACK.faded(0.3));
             let mut gx = plot.left;
@@ -363,7 +363,7 @@ mod tests {
             );
             x = bubble.right + theme.gap;
 
-            // Gloss skin piece: base colour, white gradient over the upper half.
+            // Gloss skin piece: base color, white gradient over the upper half.
             let gloss = RectF::new(x, 0.0, x + 60.0, h);
             canvas.fill_rect(gloss, Color::rgba(0x2A, 0x2A, 0x2E, 1.0));
             canvas.fill(
@@ -997,7 +997,7 @@ mod tests {
             .expect("rendered");
             save(&name, &bitmap);
         }
-        // The pack's shadow band beside the bar, on the side facing the screen centre.
+        // The pack's shadow band beside the bar, on the side facing the screen center.
         for (name, edge, scale) in [
             ("bar-classic-pack-band", Edge::Bottom, 1.0),
             ("bar-classic-pack-band-top", Edge::Top, 1.0),
@@ -1127,7 +1127,7 @@ mod tests {
             entry("h", "image", serde_json::json!({ "opacity": 40 })),
         ];
         // Every system sensor, with made-up samples: CPU, memory and dual graph on the left,
-        // network, uptime, batteries (the last one absent) and Wi-Fi in the centre, swap, disks
+        // network, uptime, batteries (the last one absent) and Wi-Fi in the center, swap, disks
         // (Q:\ is absent) and the Recycle Bin on the right. The CI runner has neither a battery
         // nor Wi-Fi, so those capabilities are assumed.
         let mut system = Layout::default();

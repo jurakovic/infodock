@@ -148,10 +148,10 @@ impl Text {
     }
 }
 
-/// The shadow colour for text in `color`: black under light text, white under dark.
+/// The shadow color for text in `color`: black under light text, white under dark.
 pub(super) fn shadow_color(color: Color) -> Color {
-    let grey = 255.0 * (0.2 * color.r + 0.5 * color.g + 0.3 * color.b);
-    if grey >= 128.0 {
+    let gray = 255.0 * (0.2 * color.r + 0.5 * color.g + 0.3 * color.b);
+    if gray >= 128.0 {
         Color::BLACK
     } else {
         Color::WHITE
@@ -227,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn draws_one_centred_line() {
+    fn draws_one_centered_line() {
         let mut sensor = create(json!({}));
         // "Text": 4 × 6.5 px at 13 px.
         assert_eq!(measure(sensor.as_mut()), 26.0);
@@ -292,7 +292,7 @@ mod tests {
             shadow_color(Color::rgba(0x1A, 0x1A, 0x1A, 1.0)),
             Color::WHITE
         );
-        // Pure green: grey = 0.5 × 255 = 127.5 < 128.
+        // Pure green: gray = 0.5 × 255 = 127.5 < 128.
         assert_eq!(shadow_color(Color::rgba(0, 255, 0, 1.0)), Color::WHITE);
     }
 }

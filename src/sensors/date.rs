@@ -442,7 +442,7 @@ impl Sensor for DateSensor {
 }
 
 /// The month calendar: short weekday names from the chosen first day, the weeks
-/// with right-aligned day numbers, weekends in the strong colour, today highlighted, and the
+/// with right-aligned day numbers, weekends in the strong color, today highlighted, and the
 /// week and day of the year below.
 pub struct MonthCalendar {
     today: Date,
@@ -713,14 +713,14 @@ mod tests {
         );
         assert_eq!(texts[7], "1");
         assert_eq!(texts.last(), Some(&"Week 42, Day 286"));
-        // Today (the 13th) on a highlight, in the background colour.
+        // Today (the 13th) on a highlight, in the background color.
         let today = dump.lines().position(|l| l.contains("\"13\"")).expect("13");
         assert!(
             dump.lines()
                 .nth(today - 1)
                 .is_some_and(|l| l.starts_with("fill rounded"))
         );
-        // Weekends in the strong colour (#93ECFF by default): Saturday's header, not Monday's.
+        // Weekends in the strong color (#93ECFF by default): Saturday's header, not Monday's.
         let lines: Vec<&str> = dump.lines().collect();
         assert!(
             lines[5].ends_with("#93ECFF") && lines[0].ends_with("#FFFFFF"),

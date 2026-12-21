@@ -3,7 +3,7 @@
 //! Acrylic is the accent policy (`SetWindowCompositionAttribute` with
 //! `ACCENT_ENABLE_ACRYLICBLURBEHIND`, Windows 10 1803 and later), as taskbars use it. Windows
 //! 11's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`) draws its solid fallback while its window
-//! is inactive, and the bar never activates, so its Acrylic showed as an opaque grey.
+//! is inactive, and the bar never activates, so its Acrylic showed as an opaque gray.
 //! Mica exists only as a system backdrop (Windows 11 22H2 and later): the bar's window
 //! procedure draws its frame as active whenever asked (`WM_NCACTIVATE`, `appbar.rs`), and
 //! applying Mica asks once, since a window that never activates is never asked. Mica is the
@@ -268,7 +268,7 @@ mod tests {
         }
     }
 
-    /// The mean colour of `rgba`.
+    /// The mean color of `rgba`.
     fn mean(rgba: &[u8]) -> [u8; 3] {
         let n = (rgba.len() / 4).max(1) as u64;
         let pixels = rgba.as_chunks::<4>().0;
@@ -345,15 +345,15 @@ mod tests {
             let applied = setup(bar);
             pump(Duration::from_millis(700));
             let rgba = capture(inside);
-            let colour = mean(&rgba);
-            let _ = writeln!(report, "{name}: {applied:?} -> {colour:?}");
+            let color = mean(&rgba);
+            let _ = writeln!(report, "{name}: {applied:?} -> {color:?}");
             crate::test_util::write_png(
                 &crate::test_util::screenshot_path(&format!("material-{name}")),
                 (inside.right - inside.left) as u32,
                 (inside.bottom - inside.top) as u32,
                 &rgba,
             );
-            seen.push((name, colour));
+            seen.push((name, color));
         }
         let _ = std::fs::write(
             crate::test_util::screenshot_path("material").with_extension("txt"),
@@ -366,8 +366,8 @@ mod tests {
         }
         eprintln!("{report}");
 
-        let colour = |name| seen.iter().find(|(n, _)| *n == name).map(|(_, c)| *c);
-        let [r, g, b] = colour("none").expect("none");
+        let color = |name| seen.iter().find(|(n, _)| *n == name).map(|(_, c)| *c);
+        let [r, g, b] = color("none").expect("none");
         assert!(
             r > 200 && g < 60 && b < 60,
             "a clear bar shows the red: {report}"

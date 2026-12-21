@@ -36,8 +36,8 @@ pub struct LegacyKey {
 /// How a legacy value becomes the prop's value.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LegacyValue {
-    /// By the prop's field type: bool, colour mode, opacity, interval, slider, text, file and
-    /// folder paths, font, font style, drive, colour, a select whose XML values are its own, a
+    /// By the prop's field type: bool, color mode, opacity, interval, slider, text, file and
+    /// folder paths, font, font style, drive, color, a select whose XML values are its own, a
     /// power mode by its id, a hidden field by its default's kind.
     Field,
     /// A select some of whose options the XML names by other values (ignoring case); other
@@ -199,7 +199,7 @@ fn by_field(field: &PropField, value: &str) -> Option<Value> {
         FieldKind::Bool => legacy::bool(value).map(Value::Bool),
         FieldKind::ColorMode { .. } => {
             let (mode, color) = legacy::color_mode(value)?;
-            // Standard keeps the field's default colour.
+            // Standard keeps the field's default color.
             let color = match (color, field.default) {
                 (Some(color), _) => color,
                 (None, Lit::ColorMode(_, default)) => default.to_owned(),

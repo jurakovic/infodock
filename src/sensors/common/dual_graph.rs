@@ -6,7 +6,7 @@ use super::graph::{self, Columns, Growth};
 use super::history::History;
 use crate::platform::{Canvas, RectF};
 
-/// One series: its values, what counts as full (the owning sensor's scale) and its colour.
+/// One series: its values, what counts as full (the owning sensor's scale) and its color.
 pub struct Series<'a> {
     pub history: &'a History,
     pub max: f32,

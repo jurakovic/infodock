@@ -23,7 +23,7 @@ pub enum RowKind {
     /// A slider: `slider`, `interval` and `opacity` fields.
     Number,
     Color,
-    /// Standard / Custom (/ Dynamic) with a colour for Custom.
+    /// Standard / Custom (/ Dynamic) with a color for Custom.
     ColorMode,
     File,
     Folder,
@@ -53,13 +53,13 @@ pub struct FormRow {
     pub unit: &'static str,
     pub options: Vec<String>,
     pub index: i32,
-    /// The colour of a colour-mode row.
+    /// The color of a color-mode row.
     pub color: String,
     /// Why the value typed last cannot be used; empty if it can.
     pub error: String,
 }
 
-/// The colour modes a field offers, in list order.
+/// The color modes a field offers, in list order.
 pub(super) fn modes(dynamic: bool) -> &'static [&'static str] {
     if dynamic {
         &["standard", "custom", "dynamic"]
@@ -391,7 +391,7 @@ impl Form {
         self.opened.get(key).and_then(Value::as_u64).unwrap_or(0)
     }
 
-    /// Sets a colour-mode row to the mode at `index` with `color` (`#RRGGBB`).
+    /// Sets a color-mode row to the mode at `index` with `color` (`#RRGGBB`).
     pub fn color_mode(&mut self, key: &str, index: usize, color: &str) -> bool {
         let Some(FieldKind::ColorMode { dynamic }) =
             schema::field(self.schema, key).map(|f| f.kind)
@@ -635,7 +635,7 @@ mod tests {
     fn image_sensor_rows() {
         let form = Form::open(registry(), &instance("image", json!({})), true).expect("known");
         let rows = form.rows(&fonts());
-        let color = rows.iter().find(|r| r.key == "color").expect("colour row");
+        let color = rows.iter().find(|r| r.key == "color").expect("color row");
         assert_eq!(color.kind, RowKind::ColorMode);
         assert_eq!(color.options, ["Standard", "Custom"]);
         assert_eq!((color.index, color.color.as_str()), (0, "#FFFFFF"));
@@ -667,7 +667,7 @@ mod tests {
     }
 
     #[test]
-    fn colour_modes() {
+    fn color_modes() {
         let mut form = Form::open(registry(), &instance("image", json!({})), false).expect("known");
         assert!(form.color_mode("color", 1, "#ff0000"));
         assert_eq!(
@@ -695,7 +695,7 @@ mod tests {
         assert!(!form.color_mode("color", 1, "#12345"));
         assert!(!form.valid());
         assert_eq!(error(&form), t("settings.color.invalid"));
-        assert!(form.changes().is_empty(), "the invalid colour is not kept");
+        assert!(form.changes().is_empty(), "the invalid color is not kept");
         assert!(form.color_mode("color", 1, "#123456"));
         assert!(form.valid());
         assert_eq!(error(&form), "");
@@ -800,7 +800,7 @@ mod tests {
         assert!(!form.set("color", json!("#12")));
         assert!(!form.valid());
         assert!(form.set("custom", json!(false)));
-        assert!(form.valid(), "the colour is hidden now");
+        assert!(form.valid(), "the color is hidden now");
     }
 
     #[test]
@@ -999,7 +999,7 @@ mod tests {
     }
 
     #[test]
-    fn every_registered_field_is_shown_and_labelled() {
+    fn every_registered_field_is_shown_and_labeled() {
         for ty in registry().types() {
             let form =
                 Form::open(registry(), &instance(ty.id(), json!({})), false).expect("registered");

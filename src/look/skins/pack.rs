@@ -52,7 +52,7 @@ pub struct Pack {
     image_bottom: Option<String>,
     /// The bar height the tiles were drawn for, px.
     pub height: u32,
-    /// The transparent shadow on the side facing the screen centre, px; 0 for none.
+    /// The transparent shadow on the side facing the screen center, px; 0 for none.
     pub shadow_band: u32,
 }
 
@@ -66,7 +66,7 @@ pub struct TileLayout {
 
 impl Pack {
     /// The file name of the tile for a bar on `edge`, and how to cut it. A tile has its band on
-    /// the side facing the screen centre for the edge it is drawn for: `imageBottom` and `image`
+    /// the side facing the screen center for the edge it is drawn for: `imageBottom` and `image`
     /// on top, `imageTop` at the bottom; `image` on a top bar has its band mirrored below it.
     pub fn tile(&self, edge: Edge) -> (String, TileLayout) {
         let shared = || self.image.clone().unwrap_or_default();
@@ -335,7 +335,7 @@ pub(super) mod tests {
     use super::*;
     use crate::test_util::write_png;
 
-    /// Writes an opaque `width` × `height` PNG of one colour.
+    /// Writes an opaque `width` × `height` PNG of one color.
     pub fn png(path: &Path, width: u32, height: u32, rgb: [u8; 3]) {
         let rgba = [rgb[0], rgb[1], rgb[2], 255].repeat((width * height) as usize);
         write_png(path, width, height, &rgba);

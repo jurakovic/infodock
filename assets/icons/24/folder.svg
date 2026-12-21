@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- The Folder Menu's icon, and a folder row's icon when the shell has none, on the 24 px grid; monochrome white, tinted with the text colour. -->
+  <!-- The Folder Menu's icon, and a folder row's icon when the shell has none, on the 24 px grid; monochrome white, tinted with the text color. -->
   <path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v1H2z" fill="#FFFFFF" opacity="0.6"/>
   <path d="M2 9h20v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#FFFFFF"/>
 </svg>

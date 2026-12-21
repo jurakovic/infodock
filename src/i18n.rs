@@ -1,4 +1,4 @@
-//! Message catalogs and `t()` (INTERNALS.md, Localisation). Every user-visible string comes from
+//! Message catalogs and `t()` (INTERNALS.md, Localization). Every user-visible string comes from
 //! here: the bar, menus and dialogs call it directly, the Slint UI through its `I18n` global.
 //! English is the only catalog.
 

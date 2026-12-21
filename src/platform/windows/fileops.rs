@@ -15,7 +15,7 @@ use windows::core::{HSTRING, Interface, PCWSTR, Result};
 use crate::platform::{FileOp, unique_path};
 
 /// Runs `op` for `paths` into `folder` on a short-lived thread (the shell's dialogs may wait
-/// for the user), then calls `done`. Failures and cancelled operations are logged.
+/// for the user), then calls `done`. Failures and canceled operations are logged.
 pub fn file_operation(
     op: FileOp,
     paths: Vec<String>,

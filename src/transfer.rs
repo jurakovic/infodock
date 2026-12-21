@@ -40,7 +40,7 @@ impl Drop for Busy {
 }
 
 /// Asks for a file, reads it, asks *Replace* or *Merge*, imports it and reports. Returns the
-/// report, or `None` if the user cancelled or the file could not be imported (said in a
+/// report, or `None` if the user canceled or the file could not be imported (said in a
 /// message).
 pub fn import(app: &App, dialogs: &dyn Dialogs, format: ImportFormat) -> Option<ImportReport> {
     let _busy = Busy::take()?;
@@ -198,7 +198,7 @@ fn failed(dialogs: &dyn Dialogs, key: &str, reason: &str) {
 }
 
 /// Asks where to save, and whether the layout or the whole config (the file type chosen in the
-/// picker), and writes the file. Returns its path, or `None` if the user cancelled or it could
+/// picker), and writes the file. Returns its path, or `None` if the user canceled or it could
 /// not be written (said in a message).
 pub fn export(app: &App, dialogs: &dyn Dialogs) -> Option<PathBuf> {
     let _busy = Busy::take()?;
@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn cancelling_changes_nothing() {
+    fn canceling_changes_nothing() {
         let f = Fixture::new();
         let before = f.app.store.get();
         // No file chosen.

@@ -26,7 +26,7 @@ fn hint_shows_after_the_delay_above_the_sensor() {
     );
     assert!(
         hint.0.left < 600 && hint.0.right > 600,
-        "centred on the logo: {:?}",
+        "centered on the logo: {:?}",
         hint.0
     );
 

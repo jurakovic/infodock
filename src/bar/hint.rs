@@ -1,4 +1,4 @@
-//! The hover hint's content: a rounded bubble with a pointer triangle towards the
+//! The hover hint's content: a rounded bubble with a pointer triangle toward the
 //! sensor and an optional soft shadow, around multi-line text whose tab-separated cells line
 //! up in columns ("label:\tvalue"). The hint window (platform) shows what this draws; timing
 //! lives in `thread/hover.rs`, placement in `placement.rs`.
@@ -272,7 +272,7 @@ impl Prepared {
 pub fn paint_bubble(canvas: &mut dyn Canvas, frame: &HintFrame, theme: &Theme) {
     let radius = theme.popup_radius;
     if theme.popup_shadow {
-        // A soft shadow: rings fading outwards.
+        // A soft shadow: rings fading outward.
         let steps = SHADOW as usize;
         for step in (1..=steps).rev() {
             let alpha = 0.035 * (steps + 1 - step) as f32 / steps as f32;
@@ -536,7 +536,7 @@ mod tests {
         // Through a gap between sensors, within the hide delay.
         assert_eq!(over(&mut h, None), Step::Wait(HIDE));
         assert_eq!(over(&mut h, Some("b")), Step::Show("b".into()));
-        assert_eq!(h.timer(), Step::Idle, "the hide was cancelled");
+        assert_eq!(h.timer(), Step::Idle, "the hide was canceled");
         // Back to b's hint after a short excursion: it stays.
         over(&mut h, None);
         assert_eq!(over(&mut h, Some("b")), Step::StopWaiting);

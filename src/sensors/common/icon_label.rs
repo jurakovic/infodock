@@ -1,5 +1,5 @@
 //! Icon + two-line: Battery, Wi-Fi and Recycle Bin. An icon at the sensor's left,
-//! centred vertically, then a two-line block after a small gap.
+//! centered vertically, then a two-line block after a small gap.
 
 use super::icon::BarIcon;
 use super::two_line::{Align, TwoLine};

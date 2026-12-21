@@ -19,7 +19,7 @@ pub fn zone_at(x: f32, bar_width: f32) -> Zone {
 }
 
 /// Where a new sensor goes in `zone` when not inserted next to a sensor: at the
-/// end, except in the right zone, where it goes first (next to the centre).
+/// end, except in the right zone, where it goes first (next to the center).
 pub fn insertion_index(zone: Zone, len: usize) -> usize {
     match zone {
         Zone::Left | Zone::Center => len,
@@ -33,13 +33,13 @@ pub struct DropTarget {
     pub zone: Zone,
     /// The insertion point in `zone`, counted with the dragged sensor still in place.
     pub insertion: usize,
-    /// The centre of the placer line, logical px.
+    /// The center of the placer line, logical px.
     pub placer_x: f32,
 }
 
 /// The drop target for the pointer at `x`, given each zone's sensors as `(x, width)` in
 /// visual order: over a sensor, before it on its left half and after it on its
-/// right half (the centre zone first, as it is drawn on top); elsewhere the zone by thirds, at
+/// right half (the center zone first, as it is drawn on top); elsewhere the zone by thirds, at
 /// its insertion point.
 pub fn drop_target(
     x: f32,
@@ -193,7 +193,7 @@ mod tests {
                 placer_x: 102.0
             }
         );
-        // Centre third: after the centre's last sensor.
+        // Center third: after the center's last sensor.
         assert_eq!(target(400.0).placer_x, 514.0);
         // Right third: before the right zone's first sensor.
         assert_eq!(
@@ -204,7 +204,7 @@ mod tests {
                 placer_x: 918.0
             }
         );
-        // Empty zones: at the padding or the centre.
+        // Empty zones: at the padding or the center.
         let empty = [vec![], vec![], vec![]];
         assert_eq!(drop_target(10.0, &empty, 900.0, 7.0, 10.0).placer_x, 7.0);
         assert_eq!(drop_target(450.0, &empty, 900.0, 7.0, 10.0).placer_x, 450.0);

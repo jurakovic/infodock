@@ -251,7 +251,7 @@ mod tests {
         assert_eq!(
             draw(sensor.as_ref(), 21.0),
             "bitmap 21×21 into 7,4 21×21 opacity 0.6\n",
-            "centred on the 28 px bar"
+            "centered on the 28 px bar"
         );
         let hint = sensor.hint(&recorder().ctx());
         assert_eq!(hint, Some(HintContent::Text("Shut down".into())));
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn the_icon_takes_the_text_colour_so_it_reads_on_a_light_bar() {
+    fn the_icon_takes_the_text_color_so_it_reads_on_a_light_bar() {
         let light = crate::look::theme::Theme::resolve(
             &Settings::modern(),
             crate::platform::OsAppearance {
@@ -285,7 +285,7 @@ mod tests {
             ..h.layout()
         });
         let bitmap = sensor.icon.icon().expect("an icon").bitmap();
-        // Every fully opaque pixel is the dark text colour, not white.
+        // Every fully opaque pixel is the dark text color, not white.
         let opaque: Vec<_> = bitmap
             .pixels()
             .as_chunks::<4>()

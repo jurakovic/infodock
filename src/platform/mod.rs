@@ -89,20 +89,20 @@ pub struct OsAppearance {
     pub dark: bool,
     /// "Transparency effects" is on; materials are disabled while it is off.
     pub transparency: bool,
-    /// The user's accent colour.
+    /// The user's accent color.
     pub accent: Color,
     /// "Animation effects" is on.
     pub animations: bool,
 }
 
 impl OsAppearance {
-    /// The accent colour in channels from the OS; `None` when it has no alpha, as the DWM's
+    /// The accent color in channels from the OS; `None` when it has no alpha, as the DWM's
     /// `AccentColor` value can be 0 while Windows has an accent set.
     pub fn accent_from(r: u8, g: u8, b: u8, a: u8) -> Option<Color> {
         (a != 0).then(|| Color::rgba(r, g, b, 1.0))
     }
 
-    /// The accent colour in the DWM's `AccentColor` value, `0xAABBGGRR`.
+    /// The accent color in the DWM's `AccentColor` value, `0xAABBGGRR`.
     pub fn accent_from_dwm(value: u32) -> Option<Color> {
         let [r, g, b, a] = value.to_le_bytes();
         Self::accent_from(r, g, b, a)
@@ -328,7 +328,7 @@ pub struct WifiStatus {
     /// The signal quality, 0–100.
     pub quality: u32,
     pub rssi_dbm: Option<i32>,
-    /// The channel's centre frequency, MHz.
+    /// The channel's center frequency, MHz.
     pub frequency_mhz: Option<u32>,
     /// The link rate, Mbit/s.
     pub link_mbps: Option<u32>,
@@ -1018,7 +1018,7 @@ pub struct PathRequest<'a> {
 }
 
 /// Shows the OS file or folder picker, modal to the native window `owner`, on the calling
-/// thread. `None` if the user cancelled, or where there is no picker.
+/// thread. `None` if the user canceled, or where there is no picker.
 pub fn pick_path(owner: Option<OwnerWindow>, request: &PathRequest) -> Option<String> {
     #[cfg(windows)]
     return windows::shell::pick_path(owner, request);
@@ -1040,7 +1040,7 @@ pub struct SaveRequest<'a> {
 }
 
 /// Shows the OS save picker, modal to the native window `owner`, on the calling thread: the
-/// chosen path and the index of the chosen file type. `None` if the user cancelled, or where
+/// chosen path and the index of the chosen file type. `None` if the user canceled, or where
 /// there is no picker.
 pub fn save_path(owner: Option<OwnerWindow>, request: &SaveRequest) -> Option<(String, usize)> {
     #[cfg(windows)]
@@ -1086,7 +1086,7 @@ pub trait Dialogs {
     /// The index of the chosen answer; `None` for Cancel, or where there are no dialogs.
     fn choose(&self, choice: &Choice) -> Option<usize>;
     fn show_message(&self, message: &Message);
-    /// The OS colour picker, opened on `initial`: the colour chosen, `None` for Cancel or where
+    /// The OS color picker, opened on `initial`: the color chosen, `None` for Cancel or where
     /// there is no picker.
     fn pick_color(&self, initial: Color) -> Option<Color> {
         let _ = initial;
@@ -1096,7 +1096,7 @@ pub trait Dialogs {
 
 /// The OS dialogs (`TaskDialogIndirect`, the pickers), modal to the native window `owner`, on
 /// the calling thread, each running its own modal loop. Without them (other OSes), nothing is
-/// asked and every question is cancelled.
+/// asked and every question is canceled.
 pub struct NativeDialogs {
     pub owner: Option<OwnerWindow>,
 }
@@ -1260,7 +1260,7 @@ pub enum UiEvent {
     Placed(BarGeometry),
     /// A full-screen app opened (`true`) or closed on the bar's monitor.
     Fullscreen(bool),
-    /// Light/dark mode, accent colour or transparency effects may have changed.
+    /// Light/dark mode, accent color or transparency effects may have changed.
     AppearanceChanged,
     /// The system time or time zone changed (`WM_TIMECHANGE`).
     TimeChanged,
@@ -1351,7 +1351,7 @@ pub enum PopupInput {
         modifiers: Modifiers,
     },
     /// The wheel turned by `lines` text lines (the system's lines per notch; positive scrolls
-    /// towards the top), with the pointer at `at`.
+    /// toward the top), with the pointer at `at`.
     Wheel {
         lines: f32,
         at: PointF,
@@ -1446,7 +1446,7 @@ impl MenuEntry {
         }
     }
 
-    /// The same item, greyed out unless `enabled`.
+    /// The same item, grayed out unless `enabled`.
     pub fn enabled(mut self, enabled: bool) -> Self {
         if let Self::Item { enabled: e, .. } = &mut self {
             *e = enabled;
@@ -1486,7 +1486,7 @@ pub trait BarHandler {
 }
 
 /// A skin's shadow band or the bar's shadow: a transparent shadow as
-/// wide as the bar, beside it on the side facing the screen centre. The platform shows it in a
+/// wide as the bar, beside it on the side facing the screen center. The platform shows it in a
 /// click-through window of its own that follows the bar's window, outside the reserved work
 /// area.
 #[derive(Debug, Clone, PartialEq)]
@@ -1639,7 +1639,7 @@ mod tests {
     };
 
     #[test]
-    fn accent_colours_from_the_os() {
+    fn accent_colors_from_the_os() {
         let blue = Some(Color::rgba(0x00, 0x78, 0xD4, 1.0));
         assert_eq!(OsAppearance::accent_from_dwm(0xFFD4_7800), blue);
         assert_eq!(

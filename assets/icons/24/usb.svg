@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 24">
-  <!-- The Eject USB icon, a USB stick on its side with the eject sign cut out, on the 24 px grid; monochrome white, tinted with the text colour. -->
+  <!-- The Eject USB icon, a USB stick on its side with the eject sign cut out, on the 24 px grid; monochrome white, tinted with the text color. -->
   <path d="M2 8a2 2 0 0 1 2-2h18v12H4a2 2 0 0 1-2-2zM12 8l-4 4h8zM8 13v2h8v-2z" fill="#FFFFFF" fill-rule="evenodd"/>
   <path d="M22 7h10v10H22zM24 10v4h2v-4zM28 10v4h2v-4z" fill="#FFFFFF" fill-rule="evenodd"/>
 </svg>

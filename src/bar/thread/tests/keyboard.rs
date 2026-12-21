@@ -23,7 +23,7 @@ fn the_hotkey_focuses_the_bar_and_tab_moves_the_ring_in_visual_order() {
     logic.focus_bar(&window);
     assert_eq!(window.focus_taken.get(), 1);
     assert_eq!(ring(&mut logic), None, "no ring around the bar by default");
-    // Left, centre, right, each zone in its order; then around again.
+    // Left, center, right, each zone in its order; then around again.
     let order: Vec<String> = [
         &config.layout.left,
         &config.layout.center,

@@ -90,7 +90,7 @@ pub(super) fn show(hwnd: HWND, entries: &[MenuEntry], near: Option<Rect>) -> Opt
             }
         };
         // The owner must be in the foreground, or the menu does not close when the user
-        // clicks elsewhere; the WM_NULL afterwards is the documented companion (KB135788).
+        // clicks elsewhere; the WM_NULL afterward is the documented companion (KB135788).
         let before = GetForegroundWindow();
         let _ = SetForegroundWindow(hwnd);
         let params = params.as_ref().map(std::ptr::from_ref);

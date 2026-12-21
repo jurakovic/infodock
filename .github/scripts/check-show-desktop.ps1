@@ -1,13 +1,13 @@
 # Checks a bar kept behind the windows (the default z-order) around Show desktop, with
-# the release exe on the runner's desktop: a maximised Notepad covers the bar; Win+D and the
+# the release exe on the runner's desktop: a maximized Notepad covers the bar; Win+D and the
 # taskbar's far corner show the desktop, and the bar comes up over it; a right-click or a left
 # click on the bar keeps it there, without a flash; a window restored from the taskbar (also one
-# that was minimised) covers the bar again. Each step records what is at the bar (WindowFromPoint, the windows above it in the
+# that was minimized) covers the bar again. Each step records what is at the bar (WindowFromPoint, the windows above it in the
 # z-order), the bar's topmost flag, the foreground window, and a screenshot. The app runs with the
 # appbar's debug log, whose `foreground:` and `z-order:` lines are printed. Runs after the memory
 # check, whose first run ended the welcome page, and before the installer check, which removes
 # the config. A window brought back from the taskbar gets the foreground while it is still
-# minimised, so that step checks that the window covers the bar once it is restored.
+# minimized, so that step checks that the window covers the bar once it is restored.
 param(
     [Parameter(Mandatory)] [string] $Exe,
     [Parameter(Mandatory)] [string] $OutDir,
@@ -72,7 +72,7 @@ public static class Win {
         if (hwnd == IntPtr.Zero) return "(none)";
         var state = new List<string>();
         if (!IsWindowVisible(hwnd)) state.Add("hidden");
-        if (IsIconic(hwnd)) state.Add("minimised");
+        if (IsIconic(hwnd)) state.Add("minimized");
         if (Cloaked(hwnd)) state.Add("cloaked");
         if (Topmost(hwnd)) state.Add("topmost");
         return Class(hwnd) + (state.Count > 0 ? " (" + string.Join(", ", state) + ")" : "");
@@ -204,7 +204,7 @@ try {
     $script:bar = [Win]::FindWindowW('Infodock.Bar', [NullString]::Value)
     if ($script:bar -eq [IntPtr]::Zero) { throw 'the bar window was not found' }
 
-    # A maximised window over the bar (it reserves no space by default), in the foreground.
+    # A maximized window over the bar (it reserves no space by default), in the foreground.
     $notepadProcess = Start-Process -FilePath notepad.exe -PassThru
     for ($i = 0; $i -lt 50 -and -not $script:notepad; $i++) {
         Start-Sleep -Milliseconds 200
@@ -215,7 +215,7 @@ try {
     [Win]::ShowWindow($script:notepad, 3 <# SW_MAXIMIZE #>) | Out-Null
     Start-Sleep -Milliseconds 500
     [Win]::Click([int]([Win]::ScreenWidth / 2), [int]([Win]::ScreenHeight / 3), $false)
-    Test-Bar 'A maximised window covers the bar' 'covered'
+    Test-Bar 'A maximized window covers the bar' 'covered'
 
     [Win]::Press([byte[]]@(0x5B, 0x44)) # Win+D
     Test-Bar 'Win+D: the bar over the desktop' 'bar'
@@ -244,11 +244,11 @@ try {
     Test-Bar 'Win+D once more: the windows back over the bar' 'covered'
 
     [Win]::ShowWindow($script:notepad, 6 <# SW_MINIMIZE #>) | Out-Null
-    Test-Bar 'Every window minimised: the bar' 'bar'
+    Test-Bar 'Every window minimized: the bar' 'bar'
     [Win]::Press([byte[]]@(0x5B, 0x44))
-    Test-Bar 'Every window minimised, Win+D: the bar' 'bar'
+    Test-Bar 'Every window minimized, Win+D: the bar' 'bar'
     Invoke-TaskbarButton '*Notepad*'
-    Test-Bar 'Then the minimised window restored from the taskbar covers the bar' 'covered'
+    Test-Bar 'Then the minimized window restored from the taskbar covers the bar' 'covered'
 
     $tray = [Win]::FindWindowW('Shell_TrayWnd', [NullString]::Value)
     $trayRect = [Win+RECT]::new()

@@ -23,9 +23,9 @@ use crate::sensors::{
 /// A pressed sensor is drawn 40 % fainter.
 const PRESSED_OPACITY: f32 = 0.6;
 /// A sensor whose data cannot be read is drawn this faint while the inactive style is a
-/// colour, which its text could not be read in: the default opacity.
+/// color, which its text could not be read in: the default opacity.
 const FAILED_OPACITY: f32 = 0.78;
-/// The highlight behind a sensor whose popup is open: the text colour this faint,
+/// The highlight behind a sensor whose popup is open: the text color this faint,
 /// reaching this far beyond the sensor, with these corners.
 const ACTIVE_ALPHA: f32 = 0.16;
 const ACTIVE_REACH: f32 = 3.0;
@@ -140,7 +140,7 @@ const ZONES: [Zone; 3] = [Zone::Left, Zone::Center, Zone::Right];
 
 #[derive(Default)]
 pub(super) struct BarSensors {
-    /// Left, centre, right; each in visual order.
+    /// Left, center, right; each in visual order.
     zones: [Vec<Placed>; 3],
     /// Drawn dimmed while the pointer presses it.
     pressed: Option<String>,
@@ -296,7 +296,7 @@ impl BarSensors {
         self.scale
     }
 
-    /// Draws every sensor in its place: left, right, then the centre on top. A
+    /// Draws every sensor in its place: left, right, then the center on top. A
     /// pressed sensor is dimmed by 40 %, one whose data cannot be read is drawn
     /// inactive.
     pub fn draw(&self, canvas: &mut dyn Canvas, theme: &Theme, bar_height: f32) {
@@ -353,7 +353,7 @@ impl BarSensors {
         }
     }
 
-    /// The sensor at `x`; the centre zone first, since it is drawn on top.
+    /// The sensor at `x`; the center zone first, since it is drawn on top.
     pub fn hit(&self, x: f32) -> Option<Hit> {
         [1, 0, 2].into_iter().find_map(|zone| {
             let index = self.zones[zone]
@@ -798,7 +798,7 @@ mod tests {
         assert_eq!(
             order,
             ["CPU", "", "RAM", "", "", "", "logo"],
-            "the centre zone is drawn last"
+            "the center zone is drawn last"
         );
     }
 
@@ -847,7 +847,7 @@ mod tests {
             center: vec![entry(
                 "b",
                 "text",
-                json!({ "text": "A rather long centre text" }),
+                json!({ "text": "A rather long center text" }),
             )],
             right: vec![entry("c", "spacer", json!({ "width": 40 }))],
         };
@@ -858,14 +858,14 @@ mod tests {
             &Capabilities::default(),
             registry(),
         );
-        let centre = |sensors: &BarSensors| {
+        let center = |sensors: &BarSensors| {
             let mut canvas = RecordingCanvas::new(1.0);
             sensors.draw(&mut canvas, &theme, 28.0);
             let dump = canvas.dump();
             dump.lines().last().unwrap_or_default().to_owned()
         };
         // 13 px text: 6.5 px a character. Side by side the zones need 7 + 59 + 1 + 163 + 1 +
-        // 40 + 7 = 278 of 200 px: the centre gives the 78 px and fills the room between the
+        // 40 + 7 = 278 of 200 px: the center gives the 78 px and fills the room between the
         // left's gap (67) and the spacer's (152).
         sensors.update_layout(&layout_ctx(&theme, 1.0), 200.0);
         assert_eq!(
@@ -876,15 +876,15 @@ mod tests {
                 ("c".into(), 153.0, 40.0)
             ]
         );
-        assert!(centre(&sensors).contains("\"A rather lon…\" "), "cut");
+        assert!(center(&sensors).contains("\"A rather lon…\" "), "cut");
         // Measured again, it stays cut.
         sensors.invalidate_all();
         sensors.update_layout(&layout_ctx(&theme, 1.0), 200.0);
-        assert!(centre(&sensors).contains("\"A rather lon…\" "));
+        assert!(center(&sensors).contains("\"A rather lon…\" "));
         // With room, it is whole again.
         sensors.update_layout(&layout_ctx(&theme, 1.0), 400.0);
         assert_eq!(sensors.places()[1], ("b".into(), 118.0, 163.0));
-        assert!(centre(&sensors).contains("\"A rather long centre text\""));
+        assert!(center(&sensors).contains("\"A rather long center text\""));
     }
 
     /// Fills the rect the bar gives it.
@@ -1021,7 +1021,7 @@ mod tests {
         assert_eq!(sensors.places()[0].2, 11.0, "re-measured after waking");
     }
 
-    /// Offers *Count* (and a greyed-out *Never*); counts how often it was chosen.
+    /// Offers *Count* (and a grayed-out *Never*); counts how often it was chosen.
     struct Counter(u32);
 
     impl Sensor for Counter {

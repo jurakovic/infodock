@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn a_skin_packs_band_goes_on_the_side_facing_the_screen_centre() {
+fn a_skin_packs_band_goes_on_the_side_facing_the_screen_center() {
     use crate::look::skins::tests::{decode_png, pack, rows_png};
     let skins = tempfile::tempdir().expect("temp dir");
     let folder = pack(
@@ -191,7 +191,7 @@ fn rises_into_place_and_slides_out_before_changing_edges() {
     logic.paint(&mut canvas, SizeF::new(WIDTH, 28.0));
     assert!(!canvas.dump().starts_with("opacity"));
 
-    // To the top: it slides out downwards first, and only then is redocked.
+    // To the top: it slides out downward first, and only then is redocked.
     let mut top = config.clone();
     top.settings.bar.edge = Edge::Top;
     logic.apply_config(&window, top);

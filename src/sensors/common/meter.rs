@@ -13,13 +13,13 @@ use crate::sensors::DrawCtx;
 use crate::sensors::color;
 use crate::sensors::format;
 
-/// The bar's width, logical px; it is 6 px shorter than the bar and vertically centred.
+/// The bar's width, logical px; it is 6 px shorter than the bar and vertically centered.
 const BAR_WIDTH: f32 = 4.0;
 /// Where the text starts.
 const TEXT_X: f32 = 8.0;
-/// The empty bar: the sensor text colour at 31 %.
+/// The empty bar: the sensor text color at 31 %.
 const BACKGROUND_OPACITY: f32 = 0.31;
-/// The fill in Standard mode: the sensor text colour at 59 %.
+/// The fill in Standard mode: the sensor text color at 59 %.
 const STANDARD_FILL_OPACITY: f32 = 0.59;
 
 pub struct Meter {
@@ -57,7 +57,7 @@ impl Meter {
         label.max(value).ceil()
     }
 
-    /// The fill colour of Standard mode.
+    /// The fill color of Standard mode.
     pub fn standard_fill(theme: &Theme) -> Color {
         let text = theme.sensor_text;
         text.with_alpha(text.a * STANDARD_FILL_OPACITY)
@@ -137,7 +137,7 @@ mod tests {
         assert_eq!(meter.width(), 28.0);
         let dump = drawn(&meter, 1.0, 0.5, None);
         let lines: Vec<&str> = dump.lines().collect();
-        // 22 px tall, centred in 28: 3..25; half full: 14..25.
+        // 22 px tall, centered in 28: 3..25; half full: 14..25.
         assert_eq!(lines[0], "fill rect 7,3 4×22 #FFFFFF/31%");
         assert_eq!(lines[1], "fill rect 7,14 4×11 #FFFFFF/59%");
         assert!(
@@ -165,8 +165,8 @@ mod tests {
                 .nth(2)
                 .is_some_and(|l| l.contains(" at 15,14 "))
         );
-        let grey = Color::rgba(0x55, 0x55, 0x55, 1.0);
-        let full = drawn(&meter, 1.0, 7.0, Some(Inactive::Colorize(grey)));
+        let gray = Color::rgba(0x55, 0x55, 0x55, 1.0);
+        let full = drawn(&meter, 1.0, 7.0, Some(Inactive::Colorize(gray)));
         let lines: Vec<&str> = full.lines().collect();
         assert_eq!(lines[0], "fill rect 7,3 4×22 #555555/31%");
         assert_eq!(
@@ -175,7 +175,7 @@ mod tests {
         );
         assert!(
             lines[2].ends_with("#FFFFFF"),
-            "the text keeps its colour: {full}"
+            "the text keeps its color: {full}"
         );
     }
 

@@ -147,7 +147,7 @@ fn suspend(hibernate: bool) -> Result<()> {
 /// the process token.
 fn enable_shutdown_privilege() -> Result<()> {
     let mut token = HANDLE::default();
-    // SAFETY: the token handle is ours and closed below; the structures are initialised.
+    // SAFETY: the token handle is ours and closed below; the structures are initialized.
     unsafe {
         OpenProcessToken(
             GetCurrentProcess(),

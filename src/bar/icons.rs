@@ -82,15 +82,15 @@ struct Worker {
     requests: Sender<Key>,
     results: Receiver<(Key, Read)>,
     /// Requests no longer wanted, skipped by the worker.
-    cancelled: Arc<Mutex<HashSet<Key>>>,
+    canceled: Arc<Mutex<HashSet<Key>>>,
 }
 
 impl Worker {
     fn start(platform: Arc<dyn Platform>, waker: UiWaker) -> Option<Self> {
         let (requests, queue) = mpsc::channel::<Key>();
         let (answers, results) = mpsc::channel();
-        let cancelled = Arc::new(Mutex::new(HashSet::new()));
-        let skipped = Arc::clone(&cancelled);
+        let canceled = Arc::new(Mutex::new(HashSet::new()));
+        let skipped = Arc::clone(&canceled);
         std::thread::Builder::new()
             .name("icons".into())
             .spawn(move || {
@@ -122,7 +122,7 @@ impl Worker {
         Some(Self {
             requests,
             results,
-            cancelled,
+            canceled,
         })
     }
 }
@@ -146,7 +146,7 @@ impl Inner {
         }
     }
 
-    /// Keeps at most [`QUEUED`] transient requests waiting; older ones are cancelled.
+    /// Keeps at most [`QUEUED`] transient requests waiting; older ones are canceled.
     fn trim_queue(&mut self) {
         while self.queued.len() > QUEUED {
             let Some(key) = self.queued.pop_front() else {
@@ -159,7 +159,7 @@ impl Inner {
             if waiting && let Some(Some(worker)) = &self.worker {
                 self.cache.remove(&key);
                 worker
-                    .cancelled
+                    .canceled
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .insert(key);
@@ -459,7 +459,7 @@ mod tests {
                 !inner
                     .cache
                     .contains_key(&(Kind::Shell, "row0".to_owned(), 2)),
-                "cancelled"
+                "canceled"
             );
             assert!(
                 inner

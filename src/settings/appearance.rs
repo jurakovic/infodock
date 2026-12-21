@@ -121,7 +121,7 @@ pub(super) struct PreviewKey {
 #[derive(Clone)]
 enum Preview {
     Image(slint::Image),
-    /// Where there is no renderer: the skin's colour.
+    /// Where there is no renderer: the skin's color.
     Swatch(slint::Color),
 }
 
@@ -131,7 +131,7 @@ pub(super) struct Previews(Vec<(PreviewKey, Preview)>);
 
 impl Previews {
     /// A tile for each of `items` (what its preview shows, its name, and whether it is the one
-    /// chosen), drawing only the previews not kept; afterwards only these are kept.
+    /// chosen), drawing only the previews not kept; afterward only these are kept.
     pub(super) fn tiles(
         &mut self,
         app: &App,
@@ -238,8 +238,8 @@ pub(super) fn fill(open: &mut Open, app: &App, settings: &Settings) {
     state.set_theme(choice("theme"));
     state.set_color_scheme(choice("colorScheme"));
     state.set_background_mode(choice("background.colorMode"));
-    // What the theme gives, which in the modern bar's light look is its light colour.
-    let uncustomised = Settings {
+    // What the theme gives, which in the modern bar's light look is its light color.
+    let uncustomized = Settings {
         background: BackgroundSettings {
             color: None,
             ..background.clone()
@@ -247,14 +247,14 @@ pub(super) fn fill(open: &mut Open, app: &App, settings: &Settings) {
         ..settings.clone()
     };
     let os_dark = app.platform.appearance().dark;
-    let theme_color = model::in_effect(&uncustomised, os_dark, "background.color")
+    let theme_color = model::in_effect(&uncustomized, os_dark, "background.color")
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_else(|| defaults.background_color.clone());
     state.set_background_color(background.color.as_deref().unwrap_or(&theme_color).into());
-    state.set_background_color_customised(background.color.is_some());
+    state.set_background_color_customized(background.color.is_some());
     state.set_background_color_default(theme_color.as_str().into());
     state.set_background_opacity(background.opacity.unwrap_or(defaults.background_opacity) as f32);
-    state.set_background_opacity_customised(background.opacity.is_some());
+    state.set_background_opacity_customized(background.opacity.is_some());
     state.set_background_opacity_default(defaults.background_opacity as i32);
     let id = |value| {
         serde_json::to_value(value)
@@ -328,7 +328,7 @@ pub(super) fn fill(open: &mut Open, app: &App, settings: &Settings) {
     state.set_skins(ModelRc::new(VecModel::from(tiles)));
 }
 
-/// Gives the window's title bar the colour scheme; the Fluent palette follows
+/// Gives the window's title bar the color scheme; the Fluent palette follows
 /// `color-scheme` in the UI. Done again until the native window exists.
 pub(super) fn apply_scheme(open: &mut Open, scheme: ColorScheme) {
     use slint::winit_030::WinitWindowAccessor;

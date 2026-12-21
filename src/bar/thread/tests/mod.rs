@@ -319,7 +319,7 @@ fn rising_bar(settings: Settings) -> (BarLogic, FakeWindow, Arc<FakeHost>, Confi
     (logic, window, host, config)
 }
 
-/// The middle of the logo, the only sensor in the centre.
+/// The middle of the logo, the only sensor in the center.
 const LOGO: PointF = PointF::new(WIDTH / 2.0, 14.0);
 
 fn press(logic: &mut BarLogic, window: &FakeWindow, at: PointF, alt: bool) {

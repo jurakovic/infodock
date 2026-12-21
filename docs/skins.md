@@ -67,15 +67,15 @@ When `image` serves a bar at the top, its bar part is drawn as it is and its ban
 
 - **Height**: the bar is as tall as Settings › Bar › Height says, 25 px by default in the Classic theme. When that differs from `height`, the bar part is scaled to it, top to bottom; the band keeps its size. The sensors lay out in the bar's height, whatever the tiles were drawn for.
 - **Opacity**: the bar part is drawn at the background opacity (Settings › Appearance › Background opacity, 50 % by default), and more opaque while the pointer is over the bar with *Highlight on hover*. The band keeps its own transparency.
-- **Colour**: the pack keeps its own colours until you set a colour under *Background colour* › *A colour of your choice*, which shows the theme's colour until then. Once one is set, every pixel, the band's too, takes that colour at the pixel's own lightness (0.299 R + 0.587 G + 0.114 B), its transparency kept, so a tile drawn in greys tints best. *Use theme default* beside the colour, or *The theme's colour*, gives the pack its own colours back.
-- **Text**: the sensors' text is white unless Settings › Sensors › Text colour says otherwise, so keep the bar part dark enough behind it, also at half opacity over a light desktop.
+- **Color**: the pack keeps its own colors until you set a color under *Background color* › *A color of your choice*, which shows the theme's color until then. Once one is set, every pixel, the band's too, takes that color at the pixel's own lightness (0.299 R + 0.587 G + 0.114 B), its transparency kept, so a tile drawn in grays tints best. *Use theme default* beside the color, or *The theme's color*, gives the pack its own colors back.
+- **Text**: the sensors' text is white unless Settings › Sensors › Text color says otherwise, so keep the bar part dark enough behind it, also at half opacity over a light desktop.
 
 ## Testing a pack
 
 1. In Settings › Appearance, set *Theme* to *Classic*, choose *Install from folder…* and pick the pack's folder. Its tile appears among the skins; choose it.
 2. A pack that does not pass the checks is not installed: Settings shows *The skin pack could not be installed:* with the reason (see the table below), and a pack already installed under that name stays as it was. Fix it and install it again.
 3. Keep the pack in a folder of your own, and install it again after each change: installing under the same name replaces the pack once the new version passes the checks, and the bar draws it again.
-4. Look at it on both edges (Settings › Bar › Screen edge), at another height, at 100 % background opacity to see its own colours, tinted with a background colour of your choice, and at another display scale.
+4. Look at it on both edges (Settings › Bar › Screen edge), at another height, at 100 % background opacity to see its own colors, tinted with a background color of your choice, and at another display scale.
 
 If the bar cannot draw the pack it was given, because a file changed or went missing since it was installed, it draws Gloss instead, and Settings › Appearance and the log say why (Settings › About › Open logs folder).
 

@@ -155,7 +155,7 @@ fn render(tree: &usvg::Tree, area: Rect, dest: Rect, width: u32, height: u32) ->
 }
 
 /// Averages each `factor` × `factor` block. The pixels are premultiplied, so this gives each
-/// pixel's coverage and its colour together.
+/// pixel's coverage and its color together.
 fn downsample(canvas: &Pixmap, factor: u32) -> Result<Pixmap> {
     let (width, height) = (canvas.width() / factor, canvas.height() / factor);
     let mut out = Pixmap::new(width, height).ok_or("an empty image")?;
@@ -217,7 +217,7 @@ fn ico(frames: &[Pixmap]) -> Result<Vec<u8>> {
 /// A 24-bit bottom-up BMP at 96 DPI, over white.
 fn bmp(image: &Pixmap) -> Vec<u8> {
     const HEADERS: u32 = 14 + 40;
-    // 96 DPI in px per metre.
+    // 96 DPI in px per meter.
     const DPI_96: u32 = 3780;
     let (width, height) = (image.width(), image.height());
     let row = (width * 3).div_ceil(4) * 4;
@@ -241,7 +241,7 @@ fn bmp(image: &Pixmap) -> Vec<u8> {
         let start = out.len();
         for x in 0..width {
             if let Some(pixel) = image.pixel(x, y) {
-                // Premultiplied, so over white is the colour plus what the alpha leaves.
+                // Premultiplied, so over white is the color plus what the alpha leaves.
                 let over = |channel: u8| channel.saturating_add(255 - pixel.alpha());
                 out.extend([over(pixel.blue()), over(pixel.green()), over(pixel.red())]);
             }
@@ -352,7 +352,7 @@ mod tests {
         a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.abs_diff(*y) <= 1)
     }
 
-    /// CI's screenshots (`target/screenshots`): each tray icon's frames on its taskbar's colour,
+    /// CI's screenshots (`target/screenshots`): each tray icon's frames on its taskbar's color,
     /// as they are and four times as large, and the installer's images side by side.
     #[test]
     #[ignore = "writes target/screenshots"]
@@ -368,7 +368,7 @@ mod tests {
             let at = Transform::from_row(zoom, 0.0, 0.0, zoom, x as f32, y as f32);
             sheet.draw_pixmap(0, 0, image.as_ref(), &paint, at, None);
         };
-        // Windows 11's taskbar colours, without Mica.
+        // Windows 11's taskbar colors, without Mica.
         for (variant, taskbar) in [("dark", (0x20, 0x20, 0x20)), ("light", (0xEE, 0xEE, 0xEE))] {
             let frames = frames(&read(&icons().join(format!("tray-{variant}.ico"))));
             let width = 12 + frames.iter().map(|f| f.width() * 4 + 12).sum::<u32>();

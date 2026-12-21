@@ -1,7 +1,7 @@
 //! The sensor picker, opened on `new?zone=…&index=…` or `new?target=<id>`: the
 //! sensor types that can run here, grouped by category and sorted by name, a search box, and
 //! for a target sensor an Insert Before / After choice. Adding a sensor opens its properties;
-//! cancelling those removes it again (`properties.rs`).
+//! canceling those removes it again (`properties.rs`).
 
 use std::sync::Arc;
 

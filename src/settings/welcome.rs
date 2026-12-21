@@ -29,7 +29,7 @@ pub(super) struct Welcome {
 }
 
 /// The settings the preview of `theme` is drawn with: what of `settings` the bar's background
-/// depends on, in that theme, with the colour scheme the OS's mode (`os_dark`) gives, so a
+/// depends on, in that theme, with the color scheme the OS's mode (`os_dark`) gives, so a
 /// change of the mode draws it again.
 pub fn preview_settings(settings: &Settings, theme: ThemeId, os_dark: bool) -> Settings {
     let mut preview = Settings {

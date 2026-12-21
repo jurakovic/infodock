@@ -119,7 +119,7 @@ fn attribute(tag: &BytesStart, name: &str) -> Option<String> {
 fn zone(side: &str) -> Option<Zone> {
     match side.trim().to_ascii_lowercase().as_str() {
         "left" => Some(Zone::Left),
-        "center" | "centre" => Some(Zone::Center),
+        "center" => Some(Zone::Center),
         "right" => Some(Zone::Right),
         _ => None,
     }
@@ -215,8 +215,8 @@ pub fn bool(value: &str) -> Option<bool> {
     }
 }
 
-/// A colour mode: `off:#RRGGBB` (standard), `col:#RRGGBB` (custom), `dyn:#RRGGBB` (dynamic) or a
-/// bare `#RRGGBB` (custom). The mode id and the colour; standard ignores its colour, so it has
+/// A color mode: `off:#RRGGBB` (standard), `col:#RRGGBB` (custom), `dyn:#RRGGBB` (dynamic) or a
+/// bare `#RRGGBB` (custom). The mode id and the color; standard ignores its color, so it has
 /// none.
 pub fn color_mode(value: &str) -> Option<(&'static str, Option<String>)> {
     let value = value.trim();
@@ -506,7 +506,7 @@ mod tests {
     }
 
     #[test]
-    fn colour_modes() {
+    fn color_modes() {
         assert_eq!(color_mode("off:#000000"), Some(("standard", None)));
         assert_eq!(color_mode("off:"), Some(("standard", None)));
         assert_eq!(

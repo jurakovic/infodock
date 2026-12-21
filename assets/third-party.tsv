@@ -1,4 +1,4 @@
-# name	version	licence (- = not in the Windows build); written by .github/scripts/third-party.py
+# name	version	license (- = not in the Windows build); written by .github/scripts/third-party.py
 ab_glyph	0.2.32	-
 ab_glyph_rasterizer	0.1.10	-
 accesskit	0.24.1	MIT OR Apache-2.0

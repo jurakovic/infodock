@@ -19,7 +19,7 @@ impl Drop for Apartment {
 
 thread_local! {
     static APARTMENT: Apartment = Apartment(
-        // SAFETY: per-thread initialisation, balanced when the thread ends. A thread that is
+        // SAFETY: per-thread initialization, balanced when the thread ends. A thread that is
         // in an apartment already (the bar thread) gets S_FALSE, which is balanced too.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
             .is_ok(),

@@ -1,9 +1,9 @@
 //! Icons on the bar: the one building block for every sensor that
-//! shows one. The fields a type offers for it (the user's own image, the colour that tints it,
+//! shows one. The fields a type offers for it (the user's own image, the color that tints it,
 //! its opacity) and their legacy keys; how tall each kind of icon is; how a built-in icon is
 //! drawn at a size ([`BuiltIn`]); and [`BarIcon`], which reads the user's image or the sensor's
-//! own (a shell icon or a built-in one) at its physical size, tints it (Custom colour), fades
-//! it while inactive and draws it at the sensor's left, centred vertically.
+//! own (a shell icon or a built-in one) at its physical size, tints it (Custom color), fades
+//! it while inactive and draws it at the sensor's left, centered vertically.
 
 use serde::Deserialize;
 
@@ -27,7 +27,7 @@ pub const fn image(help: MsgKey) -> PropField {
     .describe(help)
 }
 
-/// The colour that tints the icon (Standard or Custom).
+/// The color that tints the icon (Standard or Custom).
 pub const COLOR: PropField = PropField::new(
     "color",
     FieldKind::ColorMode { dynamic: false },
@@ -183,7 +183,7 @@ pub struct Look<'a> {
     /// The user's image file; empty for the sensor's own icon.
     pub image: &'a str,
     pub own: Own<'a>,
-    /// `None`: Standard, for types without a colour field.
+    /// `None`: Standard, for types without a color field.
     pub color: Option<&'a ColorChoice>,
     /// Percent.
     pub opacity: u32,
@@ -192,7 +192,7 @@ pub struct Look<'a> {
 }
 
 impl Look<'_> {
-    /// The built-in `svg`, `size` tall, in the sensor text colour at `opacity` percent: the
+    /// The built-in `svg`, `size` tall, in the sensor text color at `opacity` percent: the
     /// icons the user cannot change.
     pub fn built_in(size: IconSize, svg: BuiltIn, opacity: u32) -> Look<'static> {
         Look {
@@ -262,7 +262,7 @@ impl BarIcon {
         Self { icon, width }
     }
 
-    /// Draws the icon at the left of `cx.rect`, centred vertically.
+    /// Draws the icon at the left of `cx.rect`, centered vertically.
     pub fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         if let Some(icon) = &self.icon {
             icon.draw(canvas, cx);
@@ -289,9 +289,9 @@ fn own_icon(own: Own, px: u32, icons: &dyn IconSource) -> Option<(Bitmap, bool)>
     }
 }
 
-/// The colour an icon is tinted with: Custom tints any icon. Standard leaves shell
+/// The color an icon is tinted with: Custom tints any icon. Standard leaves shell
 /// icons and the user's own images as they are, and gives Infodock's built-in icons, which are
-/// monochrome white, the sensor text colour, so they read on a light bar too.
+/// monochrome white, the sensor text color, so they read on a light bar too.
 pub fn tint(choice: &ColorChoice, built_in: bool, theme: &Theme) -> Option<Color> {
     match choice.mode {
         ColorModeKind::Custom => Color::from_hex(&choice.color),
@@ -322,7 +322,7 @@ pub struct Icon {
 }
 
 impl Icon {
-    /// `bitmap` tinted with `tint` (or the inactive colour while `inactive` says so), at
+    /// `bitmap` tinted with `tint` (or the inactive color while `inactive` says so), at
     /// `opacity` (0–1) and faded while inactive.
     pub fn new(
         bitmap: Bitmap,
@@ -353,7 +353,7 @@ impl Icon {
         &self.bitmap
     }
 
-    /// Draws the icon at the left of `cx.rect`, centred vertically, on whole physical px so it
+    /// Draws the icon at the left of `cx.rect`, centered vertically, on whole physical px so it
     /// stays sharp.
     pub fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let scale = canvas.scale();
@@ -597,7 +597,7 @@ mod tests {
     }
 
     #[test]
-    fn built_in_icons_take_the_text_colour_others_stay() {
+    fn built_in_icons_take_the_text_color_others_stay() {
         let theme = Theme {
             sensor_text: red(),
             ..theme()
@@ -610,7 +610,7 @@ mod tests {
             &theme,
         );
         assert!(all_red(&icon));
-        // The shell's icon stays white, a custom colour tints it.
+        // The shell's icon stays white, a custom color tints it.
         let shell = Shell::default();
         let custom = ColorChoice {
             mode: ColorModeKind::Custom,
@@ -649,7 +649,7 @@ mod tests {
     }
 
     #[test]
-    fn centred_on_whole_pixels() {
+    fn centered_on_whole_pixels() {
         let icon = Icon::new(white(24), None, 1.0, None);
         assert_eq!(icon.width(1.0), 24.0);
         assert_eq!(drawn(&icon, 1.0), "bitmap 24×24 into 7,2 24×24 opacity 1\n");
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn built_in_icons_follow_the_text_colour() {
+    fn built_in_icons_follow_the_text_color() {
         let theme = theme();
         let standard = ColorChoice {
             mode: ColorModeKind::Standard,
@@ -686,9 +686,9 @@ mod tests {
         let faded = Icon::new(white(2), Some(red), 0.5, Some(Inactive::Opacity(0.78)));
         assert_eq!(faded.opacity, 0.39);
         assert_eq!(&faded.bitmap().pixels()[..4], &[255, 0, 0, 255]);
-        // Colourised: the inactive colour instead of the tint.
-        let grey = Color::rgba(0x55, 0x55, 0x55, 1.0);
-        let colourised = Icon::new(white(2), Some(red), 1.0, Some(Inactive::Colorize(grey)));
-        assert_eq!(&colourised.bitmap().pixels()[..4], &[0x55, 0x55, 0x55, 255]);
+        // Colorized: the inactive color instead of the tint.
+        let gray = Color::rgba(0x55, 0x55, 0x55, 1.0);
+        let colorized = Icon::new(white(2), Some(red), 1.0, Some(Inactive::Colorize(gray)));
+        assert_eq!(&colorized.bitmap().pixels()[..4], &[0x55, 0x55, 0x55, 255]);
     }
 }

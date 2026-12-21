@@ -35,7 +35,7 @@ impl Placeholder {
         }
     }
 
-    /// For a registered type that cannot run on this system; `name` is its localised name.
+    /// For a registered type that cannot run on this system; `name` is its localized name.
     pub fn unsupported(name: String) -> Self {
         Self {
             label: name,

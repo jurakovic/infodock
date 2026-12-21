@@ -232,7 +232,7 @@ impl Sensor for Bin {
         ClickResult::Handled
     }
 
-    /// *Open Recycle Bin* and *Empty Recycle Bin*, the latter greyed out while it is empty.
+    /// *Open Recycle Bin* and *Empty Recycle Bin*, the latter grayed out while it is empty.
     fn menu(&self, _cx: &SensorCtx) -> Vec<MenuItem> {
         let empty = self.bin.is_some_and(|b| b.items == 0);
         vec![

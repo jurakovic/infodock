@@ -33,8 +33,8 @@ pub fn launch(launch: &Launch) {
         .name("open".into())
         .spawn(move || {
             // Shell extensions may use COM.
-            // SAFETY: per-thread initialisation, balanced below.
-            let initialised =
+            // SAFETY: per-thread initialization, balanced below.
+            let initialized =
                 unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
                     .is_ok();
             let file = HSTRING::from(target.as_str());
@@ -58,16 +58,16 @@ pub fn launch(launch: &Launch) {
                 nShow: SW_SHOWNORMAL.0,
                 ..Default::default()
             };
-            // SAFETY: `info` is initialised and the strings outlive the call.
+            // SAFETY: `info` is initialized and the strings outlive the call.
             match unsafe { ShellExecuteExW(&mut info) } {
                 Ok(()) => {}
                 // The user declined the elevation prompt.
                 Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => {
-                    tracing::info!("starting {target:?} was cancelled");
+                    tracing::info!("starting {target:?} was canceled");
                 }
                 Err(e) => tracing::warn!("could not open {target:?}: {e}"),
             }
-            if initialised {
+            if initialized {
                 // SAFETY: balances the successful CoInitializeEx above.
                 unsafe { CoUninitialize() };
             }
@@ -141,7 +141,7 @@ fn query(root: PCWSTR) -> std::result::Result<RecycleBin, String> {
         cbSize: size_of::<SHQUERYRBINFO>() as u32,
         ..Default::default()
     };
-    // SAFETY: `info` is initialised with its size; `root` is a NUL-terminated path or null.
+    // SAFETY: `info` is initialized with its size; `root` is a NUL-terminated path or null.
     unsafe { SHQueryRecycleBinW(root, &mut info) }.map_err(|e| e.message())?;
     Ok(RecycleBin {
         items: u64::try_from(info.i64NumItems).unwrap_or(0),
@@ -196,7 +196,7 @@ pub fn reveal(path: &str) {
     }
 }
 
-/// Shows the picker modal to `owner`; `None` if the user cancelled or it failed (logged).
+/// Shows the picker modal to `owner`; `None` if the user canceled or it failed (logged).
 pub fn pick_path(owner: Option<OwnerWindow>, request: &PathRequest) -> Option<String> {
     with_com(|| show(owner, request))
 }
@@ -209,12 +209,12 @@ pub fn save_path(owner: Option<OwnerWindow>, request: &SaveRequest) -> Option<(S
 /// Runs a picker with COM in a single-threaded apartment, which the dialogs need; `None` when
 /// it failed (logged).
 fn with_com<T>(show: impl FnOnce() -> Result<Option<T>>) -> Option<T> {
-    // Balanced below when this call initialised COM.
-    // SAFETY: plain per-call initialisation.
-    let initialised =
+    // Balanced below when this call initialized COM.
+    // SAFETY: plain per-call initialization.
+    let initialized =
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.is_ok();
     let result = show();
-    if initialised {
+    if initialized {
         // SAFETY: balances the successful CoInitializeEx above.
         unsafe { CoUninitialize() };
     }
@@ -279,7 +279,7 @@ fn show(owner: Option<OwnerWindow>, request: &PathRequest) -> Result<Option<Stri
             dialog.SetOptions(dialog.GetOptions()? | FOS_FORCEFILESYSTEM)?;
         }
         if dialog.Show(owner.map(OwnerWindow::hwnd)).is_err() {
-            // Cancelled (or closed): nothing chosen.
+            // Canceled (or closed): nothing chosen.
             return Ok(None);
         }
         item_path(&dialog.GetResult()?)
@@ -325,7 +325,7 @@ fn show_save(owner: Option<OwnerWindow>, request: &SaveRequest) -> Result<Option
         dialog.SetFileName(&file_name)?;
         dialog.SetOptions(dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT)?;
         if dialog.Show(owner.map(OwnerWindow::hwnd)).is_err() {
-            // Cancelled (or closed): nothing chosen.
+            // Canceled (or closed): nothing chosen.
             return Ok(None);
         }
         // One-based.

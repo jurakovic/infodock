@@ -193,7 +193,7 @@ fn every_settings_path_the_window_passes_exists() {
 #[test]
 fn every_settings_path_rust_saves_exists() {
     let defaults = Settings::default();
-    let stored = serde_json::to_value(&defaults).expect("settings serialise");
+    let stored = serde_json::to_value(&defaults).expect("settings serialize");
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/settings");
     let mut checked = 0;
     for entry in std::fs::read_dir(&dir).expect("src/settings") {

@@ -122,9 +122,9 @@ mod tests {
     const SIZE: SizeF = SizeF::new(100.0, 47.0);
 
     #[test]
-    fn centred_above_a_bottom_bar() {
+    fn centered_above_a_bottom_bar() {
         let p = place(&anchor(900.0, 960.0, Edge::Bottom), SIZE, 13.0, 8.0);
-        // Centre 930 → x = 880; the pointer's centre is over the sensor's.
+        // Center 930 → x = 880; the pointer's center is over the sensor's.
         assert_eq!(
             p,
             Placement {
@@ -145,7 +145,7 @@ mod tests {
     fn popups_can_line_up_with_the_sensors_left_edge() {
         let p = place_left_edge(&anchor(900.0, 960.0, Edge::Bottom), SIZE, 13.0, 8.0);
         assert_eq!((p.x, p.y), (900.0, 1005.0));
-        assert_eq!(p.pointer_x, 23.5, "pointing at the sensor's centre");
+        assert_eq!(p.pointer_x, 23.5, "pointing at the sensor's center");
         // Near the right edge: its right edge at the sensor's.
         let p = place_left_edge(&anchor(1850.0, 1880.0, Edge::Bottom), SIZE, 13.0, 8.0);
         assert_eq!(p.x, 1780.0);
@@ -159,7 +159,7 @@ mod tests {
         // A sensor at the left edge: the content stops 7 px from the monitor's edge.
         let p = place(&anchor(7.0, 20.0, Edge::Bottom), SIZE, 13.0, 8.0);
         assert_eq!(p.x, 7.0);
-        // centre 13.5 − 7 − 6.5 = 0 → at least radius + 1.
+        // center 13.5 − 7 − 6.5 = 0 → at least radius + 1.
         assert_eq!(p.pointer_x, 9.0);
 
         let p = place(&anchor(1900.0, 1913.0, Edge::Bottom), SIZE, 13.0, 8.0);

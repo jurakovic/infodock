@@ -113,7 +113,7 @@ export global LineKinds {
 // Windows 11's layers, which the Fluent palette has no names for: the window behind the
 // navigation and the pages, the cards on it, and the subtle fills of a list's items. Solid, as
 // WinUI's Mica fallback is: the software renderer draws every pixel opaque, so Mica could not
-// show through. Light or dark follows the palette, so the colour scheme too.
+// show through. Light or dark follows the palette, so the color scheme too.
 global Look {
     out property <bool> dark: Palette.background.to-hsv().value < 0.5;
     // WinUI's SolidBackgroundFillColorBase.
@@ -195,20 +195,20 @@ export global SettingsState {
     in-out property <float> sensor-padding;
     in property <int> theme-height;
     // The height differs from the theme default.
-    in property <bool> height-customised;
+    in property <bool> height-customized;
 
     // Appearance
     // 0 = modern, 1 = classic.
     in-out property <int> theme;
     // 0 = like Windows, 1 = light, 2 = dark; also the window's own.
     in-out property <int> color-scheme;
-    // 0 = the theme's colour, 1 = a custom one.
+    // 0 = the theme's color, 1 = a custom one.
     in-out property <int> background-mode;
     in-out property <string> background-color;
-    in property <bool> background-color-customised;
+    in property <bool> background-color-customized;
     in property <string> background-color-default;
     in-out property <float> background-opacity;
-    in property <bool> background-opacity-customised;
+    in property <bool> background-opacity-customized;
     in property <int> background-opacity-default;
     // "Theme default (…)", then the materials.
     in property <[string]> materials;
@@ -246,10 +246,10 @@ export global SettingsState {
 
     // Popups
     in-out property <string> popup-background;
-    in property <bool> popup-background-customised;
+    in property <bool> popup-background-customized;
     in property <string> popup-background-default;
     in-out property <float> popup-opacity;
-    in property <bool> popup-opacity-customised;
+    in property <bool> popup-opacity-customized;
     in property <int> popup-opacity-default;
     in-out property <string> popup-text-color;
     in-out property <string> popup-strong-color;
@@ -312,10 +312,10 @@ export global SettingsState {
     callback restore-defaults(page: int);
     // The hotkey button started or ended recording.
     callback recording-toggled();
-    // Windows' colour dialog opened on the colour `text`: the colour chosen as `#RRGGBB`, or ""
+    // Windows' color dialog opened on the color `text`: the color chosen as `#RRGGBB`, or ""
     // for Cancel.
     callback pick-color(text: string) -> string;
-    // A colour typed as #RRGGBB.
+    // A color typed as #RRGGBB.
     callback set-color(path: string, text: string);
     // Index 0 is the theme default; then `fonts` or the font styles.
     callback set-font(path: string, index: int);
@@ -337,19 +337,19 @@ export global SettingsState {
 
     // About
     in property <string> version;
-    // Infodock's licence, the text of `LICENSE`.
-    in property <string> licence;
-    // The crates of the Windows build: "name version: licence".
+    // Infodock's license, the text of `LICENSE`.
+    in property <string> license;
+    // The crates of the Windows build: "name version: license".
     in property <[StandardListViewItem]> third-party;
-    // The licence of the navigation's icons (Fluent UI System Icons).
-    in property <string> icons-licence;
+    // The license of the navigation's icons (Fluent UI System Icons).
+    in property <string> icons-license;
     callback open-logs-folder();
     // The welcome page's *Import layout…* (JSON or legacy XML) and *Get started*.
     callback welcome-import();
     callback welcome-done();
-    // The colour of a #RRGGBB text, for swatches; transparent if it is not one.
+    // The color of a #RRGGBB text, for swatches; transparent if it is not one.
     pure callback to-color(text: string) -> color;
-    // The text is a colour as #RRGGBB.
+    // The text is a color as #RRGGBB.
     pure callback is-color(text: string) -> bool;
 
     // The navigation moved to another page (leaving the properties form cancels it).
@@ -506,7 +506,7 @@ component OnOffSwitch inherits HorizontalLayout {
     }
 }
 
-// The swatch beside a colour box: a button that opens Windows' colour dialog. Like
+// The swatch beside a color box: a button that opens Windows' color dialog. Like
 // the other buttons it does not take the focus on a click; Tab reaches it.
 component ColorSwatch inherits FocusScope {
     in property <string> label;
@@ -544,8 +544,8 @@ component ColorSwatch inherits FocusScope {
     }
 }
 
-// A colour as #RRGGBB with a swatch, which opens Windows' colour dialog. It is accepted as soon
-// as the typed text is a colour, so a click that does not take the focus (Save, the navigation)
+// A color as #RRGGBB with a swatch, which opens Windows' color dialog. It is accepted as soon
+// as the typed text is a color, so a click that does not take the focus (Save, the navigation)
 // finds it saved; on Enter or when the field loses focus it is accepted whatever it is, and an
 // invalid one shows an error. With `every-edit` (the properties form, which validates as it
 // goes) every edit is accepted.
@@ -561,7 +561,7 @@ component ColorField inherits HorizontalLayout {
         label: root.label;
         color: SettingsState.to-color(root.value);
         clicked => {
-            // As if typed: the box shows the colour and it is saved.
+            // As if typed: the box shows the color and it is saved.
             let picked = SettingsState.pick-color(root.value);
             if picked != "" {
                 root.value = picked;
@@ -592,7 +592,7 @@ component ColorField inherits HorizontalLayout {
 
 // The control of a setting whose default comes from the theme, with a button back to it.
 component WithReset inherits VerticalLayout {
-    in property <bool> customised;
+    in property <bool> customized;
     callback reset();
 
     spacing: 8px;
@@ -601,7 +601,7 @@ component WithReset inherits VerticalLayout {
         alignment: end;
         Button {
             text: I18n.tr("settings.reset");
-            enabled: root.customised;
+            enabled: root.customized;
             clicked => {
                 root.reset();
             }
@@ -921,7 +921,7 @@ component BarPage inherits VerticalLayout {
                 alignment: end;
                 Button {
                     text: I18n.tr("settings.reset");
-                    enabled: SettingsState.height-customised;
+                    enabled: SettingsState.height-customized;
                     clicked => {
                         SettingsState.reset("bar.height");
                     }
@@ -1378,7 +1378,7 @@ component AppearancePage inherits VerticalLayout {
         label: I18n.tr("settings.appearance.color");
         help: I18n.tr-with("settings.popups.default", "value", SettingsState.background-color-default);
         WithReset {
-            customised: SettingsState.background-color-customised;
+            customized: SettingsState.background-color-customized;
             reset => {
                 SettingsState.reset("background.color");
             }
@@ -1398,7 +1398,7 @@ component AppearancePage inherits VerticalLayout {
             ? I18n.tr-with("settings.appearance.opacity.classicHelp", "value", SettingsState.background-opacity-default)
             : I18n.tr-with("settings.popups.opacity.default", "value", SettingsState.background-opacity-default);
         WithReset {
-            customised: SettingsState.background-opacity-customised;
+            customized: SettingsState.background-opacity-customized;
             reset => {
                 SettingsState.reset("background.opacity");
             }
@@ -1646,7 +1646,7 @@ component PopupsPage inherits VerticalLayout {
         label: I18n.tr("settings.popups.background");
         help: I18n.tr-with("settings.popups.default", "value", SettingsState.popup-background-default);
         WithReset {
-            customised: SettingsState.popup-background-customised;
+            customized: SettingsState.popup-background-customized;
             reset => {
                 SettingsState.reset("popups.background");
             }
@@ -1664,7 +1664,7 @@ component PopupsPage inherits VerticalLayout {
         label: I18n.tr("settings.popups.opacity");
         help: I18n.tr-with("settings.popups.opacity.default", "value", SettingsState.popup-opacity-default);
         WithReset {
-            customised: SettingsState.popup-opacity-customised;
+            customized: SettingsState.popup-opacity-customized;
             reset => {
                 SettingsState.reset("popups.opacity");
             }
@@ -1849,8 +1849,8 @@ component ApplicationsPage inherits VerticalLayout {
     }
 }
 
-// Settings ▸ About: the version, the licence, the crates Infodock is built with and
-// their licences, Slint's attribution, and the logs folder for reporting problems.
+// Settings ▸ About: the version, the license, the crates Infodock is built with and
+// their licenses, Slint's attribution, and the logs folder for reporting problems.
 component AboutPage inherits VerticalLayout {
     alignment: start;
     spacing: 16px;
@@ -1885,11 +1885,11 @@ component AboutPage inherits VerticalLayout {
     }
 
     SectionHeading {
-        title: I18n.tr("settings.about.licence");
+        title: I18n.tr("settings.about.license");
     }
 
     Text {
-        text: SettingsState.licence;
+        text: SettingsState.license;
         wrap: word-wrap;
         height: self.preferred-height;
         font-size: 12px;
@@ -1913,7 +1913,7 @@ component AboutPage inherits VerticalLayout {
     }
 
     Text {
-        text: SettingsState.icons-licence;
+        text: SettingsState.icons-license;
         wrap: word-wrap;
         height: self.preferred-height;
         font-size: 12px;
@@ -2355,7 +2355,7 @@ component PropertiesPage inherits VerticalLayout {
                         SettingsState.prop-color-mode(row.key, self.current-index, row.color);
                     }
                 }
-                // Custom: the colour.
+                // Custom: the color.
                 if row.index == 1: ColorField {
                     label: row.label;
                     every-edit: true;
@@ -2595,7 +2595,7 @@ component PickerPage inherits VerticalLayout {
 // The pages as Windows 11's navigation shows them: an icon and a name, a subtle fill on the page
 // hovered and the one shown, and the accent pill on the latter. One Tab stop; Up, Down, Home and
 // End move to another page. A page it does not list (a sensor's properties, the picker, the
-// welcome page) selects none. A click does not take the focus, so a colour being typed is saved
+// welcome page) selects none. A click does not take the focus, so a color being typed is saved
 // first.
 component Navigation inherits FocusScope {
     in property <[NavItem]> items;
@@ -2735,7 +2735,7 @@ export component SettingsWindow inherits Window {
     }
     // The page last shown, so that each change of page is reported once.
     property <int> shown-page: 0;
-    // The Fluent palette in the colour scheme; `unknown` follows the OS, live.
+    // The Fluent palette in the color scheme; `unknown` follows the OS, live.
     property <int> color-scheme: SettingsState.color-scheme;
     changed color-scheme => {
         root.apply-color-scheme();

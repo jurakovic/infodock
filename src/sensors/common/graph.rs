@@ -87,12 +87,12 @@ macro_rules! legacy_keys {
 }
 pub(crate) use legacy_keys;
 
-/// The standard colours of a graph's background and grid.
+/// The standard colors of a graph's background and grid.
 const STANDARD_BACKGROUND: Color = Color::BLACK;
 const STANDARD_GRID: Color = Color::rgba(0xA0, 0xFF, 0x9B, 1.0);
 
 /// A plot's look, as stored: its width, background and grid. Single-series
-/// graphs add their column colour ([`GraphStyle`]); dual graphs one per series.
+/// graphs add their column color ([`GraphStyle`]); dual graphs one per series.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlotStyle {
@@ -117,8 +117,8 @@ fn opacity(percent: u32) -> f32 {
     percent.min(100) as f32 / 100.0
 }
 
-/// How a series' columns are coloured from its stored colour mode and opacity; Standard is the
-/// sensor text colour.
+/// How a series' columns are colored from its stored color mode and opacity; Standard is the
+/// sensor text color.
 pub fn columns(choice: &ColorChoice, opacity_percent: u32, theme: &Theme) -> Columns {
     let alpha = opacity(opacity_percent);
     match choice.mode {
@@ -152,7 +152,7 @@ impl GraphStyle {
         self.plot.backdrop()
     }
 
-    /// The columns' colour.
+    /// The columns' color.
     pub fn columns(&self, theme: &Theme) -> Columns {
         columns(&self.graph_color, self.graph_opacity, theme)
     }
@@ -163,11 +163,11 @@ pub const GAP: f32 = 5.0;
 /// The grid's cells, logical px.
 const GRID_CELL: f32 = 5.0;
 
-/// How the columns are coloured.
+/// How the columns are colored.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Columns {
     Solid(Color),
-    /// Each column takes the dynamic gradient's colour of its own value, at this
+    /// Each column takes the dynamic gradient's color of its own value, at this
     /// opacity.
     Dynamic(f32),
 }

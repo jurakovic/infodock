@@ -68,7 +68,7 @@ struct Open {
     picker: Option<picker::PickerState>,
     /// The skin gallery on the Appearance page.
     gallery: appearance::Gallery,
-    /// The colour scheme the native window was given.
+    /// The color scheme the native window was given.
     scheme: Option<crate::config::model::ColorScheme>,
     /// The welcome page.
     welcome: welcome::Welcome,
@@ -125,7 +125,7 @@ pub fn open(app: &Arc<App>, route: &str) {
         tracing::warn!("could not show settings: {e}");
         return;
     }
-    // The native window exists once shown: its title bar takes the colour scheme, and the
+    // The native window exists once shown: its title bar takes the color scheme, and the
     // welcome page's previews its scale.
     let settings = app.store.get().settings;
     with_open_mut(|open| {
@@ -345,7 +345,7 @@ fn close(app: &Arc<App>) {
     }
 }
 
-/// Handles the window's callbacks: saving changes and converting colours.
+/// Handles the window's callbacks: saving changes and converting colors.
 fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
     properties::connect(window, app);
     picker::connect(window, app);
@@ -381,7 +381,7 @@ fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
             let state = open.window.global::<ui::SettingsState>();
             state.set_recording_hotkey(false);
             state.set_skin_install_message(SharedString::new());
-            // Text that was typed but not saved (an incomplete colour) is not shown again.
+            // Text that was typed but not saved (an incomplete color) is not shown again.
             let settings = a.store.get().settings;
             fill(open, &a, &settings);
         });
@@ -428,8 +428,8 @@ fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
         crate::config::model::normalize_color(text.trim().to_owned()).is_some()
     });
     let a = Arc::clone(app);
-    // Windows' colour dialog from a colour box's swatch, opened on the box's colour (white for
-    // text that is not one yet): the colour chosen, or nothing for Cancel.
+    // Windows' color dialog from a color box's swatch, opened on the box's color (white for
+    // text that is not one yet): the color chosen, or nothing for Cancel.
     state.on_pick_color(|text| {
         use crate::platform::{Color, Dialogs};
         let initial = Color::from_hex(text.trim()).unwrap_or(Color::rgba(255, 255, 255, 1.0));
@@ -446,7 +446,7 @@ fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
                 with_open_mut(|open| {
                     let state = open.window.global::<ui::SettingsState>();
                     state.set_save_error(crate::i18n::t("settings.color.invalid").into());
-                    // Back to the saved colour.
+                    // Back to the saved color.
                     let settings = a.store.get().settings;
                     fill(open, &a, &settings);
                 });
@@ -535,7 +535,7 @@ fn fill(open: &mut Open, app: &App, settings: &Settings) {
     state.set_theme_height(
         crate::config::model::ThemeDefaults::of(settings.theme).bar_height as i32,
     );
-    state.set_height_customised(settings.bar.height.is_some());
+    state.set_height_customized(settings.bar.height.is_some());
 
     let defaults = crate::config::model::ThemeDefaults::of(settings.theme);
     let strings = |items: &[String]| {
@@ -583,10 +583,10 @@ fn fill(open: &mut Open, app: &App, settings: &Settings) {
         .as_deref()
         .unwrap_or(&defaults.popup_background);
     state.set_popup_background(background.into());
-    state.set_popup_background_customised(popups.background.is_some());
+    state.set_popup_background_customized(popups.background.is_some());
     state.set_popup_background_default(defaults.popup_background.as_str().into());
     state.set_popup_opacity(popups.opacity.unwrap_or(defaults.popup_opacity) as f32);
-    state.set_popup_opacity_customised(popups.opacity.is_some());
+    state.set_popup_opacity_customized(popups.opacity.is_some());
     state.set_popup_opacity_default(defaults.popup_opacity as i32);
     state.set_popup_text_color(popups.text_color.as_str().into());
     state.set_popup_strong_color(popups.strong_text_color.as_str().into());
@@ -657,7 +657,7 @@ fn report(app: &Arc<App>, result: &Result<Config, SaveError>) {
     });
 }
 
-/// Saves `value` at `path` if that changes what is in effect, so a colour box losing the focus
+/// Saves `value` at `path` if that changes what is in effect, so a color box losing the focus
 /// or a slider clicked without moving leaves a theme default `null`.
 fn save_change(app: &Arc<App>, path: &str, value: Value) {
     let os_dark = app.platform.appearance().dark;

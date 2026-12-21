@@ -286,7 +286,7 @@ mod tests {
                 "0 CPU Graph: ",
                 "1 Memory Meter: ",
                 "2 mail: Not available in this version",
-                "# Centre",
+                "# Center",
                 "0 Image: Infodock logo",
                 "# Right",
                 "(No sensors)",
@@ -301,11 +301,11 @@ mod tests {
     fn drops_between_lines() {
         let layout = layout();
         let lines = lines(&layout, registry(), &Capabilities::default());
-        // 0 # Left, 1–3 left sensors, 4 # Centre, 5 image, 6 # Right, 7–8 right sensors.
+        // 0 # Left, 1–3 left sensors, 4 # Center, 5 image, 6 # Right, 7–8 right sensors.
         assert_eq!(insertion(&lines, 0), (Zone::Left, 0));
         assert_eq!(insertion(&lines, 1), (Zone::Left, 0));
         assert_eq!(insertion(&lines, 3), (Zone::Left, 2));
-        // Above the centre heading: the end of the left zone.
+        // Above the center heading: the end of the left zone.
         assert_eq!(insertion(&lines, 4), (Zone::Left, 3));
         assert_eq!(insertion(&lines, 5), (Zone::Center, 0));
         assert_eq!(insertion(&lines, 6), (Zone::Center, 1));
@@ -333,7 +333,7 @@ mod tests {
         let mut layout = layout();
         layout.center.clear();
         let lines = lines(&layout, registry(), &Capabilities::default());
-        // 4 # Centre, 5 (No sensors), 6 # Right.
+        // 4 # Center, 5 (No sensors), 6 # Right.
         assert_eq!(insertion(&lines, 5), (Zone::Center, 0));
         assert_eq!(insertion(&lines, 6), (Zone::Center, 0));
     }

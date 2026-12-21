@@ -1,4 +1,4 @@
-//! Colours of sensor graphics: colour modes, the dynamic gradient, and how an
+//! Colors of sensor graphics: color modes, the dynamic gradient, and how an
 //! inactive sensor's icon or graphic is drawn.
 
 use super::{ColorChoice, ColorModeKind};
@@ -21,8 +21,8 @@ pub fn gradient(value: f32) -> Color {
     }
 }
 
-/// The colour a `colorMode` value draws with: `standard` (what Standard means for this part,
-/// e.g. the sensor text colour at 59 % for a meter's fill), the custom colour, or the gradient
+/// The color a `colorMode` value draws with: `standard` (what Standard means for this part,
+/// e.g. the sensor text color at 59 % for a meter's fill), the custom color, or the gradient
 /// at `value` (0..1).
 pub fn resolve(choice: &ColorChoice, standard: Color, value: f32) -> Color {
     match choice.mode {
@@ -32,8 +32,8 @@ pub fn resolve(choice: &ColorChoice, standard: Color, value: f32) -> Color {
     }
 }
 
-/// `color` for an inactive sensor's graphic: faded, or the inactive colour keeping
-/// the graphic's own opacity. Labels keep their colour.
+/// `color` for an inactive sensor's graphic: faded, or the inactive color keeping
+/// the graphic's own opacity. Labels keep their color.
 pub fn inactive(color: Color, how: Inactive) -> Color {
     match how {
         Inactive::Opacity(opacity) => color.with_alpha(color.a * opacity),
@@ -64,7 +64,7 @@ mod tests {
     }
 
     #[test]
-    fn colour_modes() {
+    fn color_modes() {
         let text = Color::rgba(255, 255, 255, 0.59);
         let standard = choice(ColorModeKind::Standard, "#FF0000");
         assert_eq!(resolve(&standard, text, 0.9), text);
@@ -80,15 +80,15 @@ mod tests {
     }
 
     #[test]
-    fn inactive_graphics_fade_or_take_the_inactive_colour() {
+    fn inactive_graphics_fade_or_take_the_inactive_color() {
         let fill = Color::rgba(0, 255, 0, 0.5);
         assert_eq!(
             inactive(fill, Inactive::Opacity(0.78)),
             Color::rgba(0, 255, 0, 0.39)
         );
-        let grey = Color::rgba(0x55, 0x55, 0x55, 1.0);
+        let gray = Color::rgba(0x55, 0x55, 0x55, 1.0);
         assert_eq!(
-            inactive(fill, Inactive::Colorize(grey)),
+            inactive(fill, Inactive::Colorize(gray)),
             Color::rgba(0x55, 0x55, 0x55, 0.5)
         );
     }

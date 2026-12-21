@@ -324,7 +324,7 @@ impl WinWifi {
         }
     }
 
-    /// The connected BSS's signal (dBm) and centre frequency (kHz), from the BSS list.
+    /// The connected BSS's signal (dBm) and center frequency (kHz), from the BSS list.
     fn bss(
         &self,
         interface: &GUID,

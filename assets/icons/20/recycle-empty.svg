@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <!-- The Recycle Bin when it is empty, on the 20 px grid; monochrome white, so the sensor text colour or a Custom colour tints it. -->
+  <!-- The Recycle Bin when it is empty, on the 20 px grid; monochrome white, so the sensor text color or a Custom color tints it. -->
   <path d="M8 4V3.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5V4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <rect x="3" y="4" width="14" height="2" rx="1" fill="#FFFFFF"/>
   <path d="M5 7l.9 9.1a1 1 0 0 0 1 .9h6.2a1 1 0 0 0 1-.9L15 7" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>

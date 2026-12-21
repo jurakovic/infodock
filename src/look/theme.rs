@@ -13,7 +13,7 @@ use crate::platform::{Color, Font, OsAppearance};
 pub enum Inactive {
     /// Drawn with this opacity (0–1).
     Opacity(f32),
-    /// Tinted with this colour.
+    /// Tinted with this color.
     Colorize(Color),
 }
 
@@ -31,7 +31,7 @@ pub struct Theme {
     /// The classic bar's skin, drawn with `bar_background`'s alpha; `None` on the
     /// modern bar, which fills its background.
     pub skin: Option<SkinSpec>,
-    /// 1 px line on the edge facing the screen centre (modern only).
+    /// 1 px line on the edge facing the screen center (modern only).
     pub hairline: Option<Color>,
     pub material: Material,
     /// Edge padding and gap between sensors.
@@ -55,7 +55,7 @@ pub struct Theme {
     pub inactive: Inactive,
 }
 
-/// A configured `#RRGGBB`, or `fallback` if it does not parse (settings are sanitised on load).
+/// A configured `#RRGGBB`, or `fallback` if it does not parse (settings are sanitized on load).
 fn color(hex: &str, fallback: Color) -> Color {
     Color::from_hex(hex).unwrap_or(fallback)
 }
@@ -193,7 +193,7 @@ mod tests {
     };
 
     fn hex(s: &str) -> Color {
-        Color::from_hex(s).expect("valid colour")
+        Color::from_hex(s).expect("valid color")
     }
 
     #[test]
@@ -246,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn classic_skin_takes_the_background_colour_as_its_base() {
+    fn classic_skin_takes_the_background_color_as_its_base() {
         let mut s = Settings {
             theme: ThemeId::Classic,
             ..Settings::default()
@@ -257,11 +257,11 @@ mod tests {
         let t = Theme::resolve(&s, LIGHT);
         let skin = t.skin.expect("classic has a skin");
         assert_eq!((skin.id.as_str(), skin.base), ("carbon", hex("#3A6EA5")));
-        // Packs and the custom image are tinted with a colour the user set.
+        // Packs and the custom image are tinted with a color the user set.
         assert_eq!(skin.tint, Some(hex("#3A6EA5")));
         // The opacity stays with the background, which the bar draws the skin with.
         assert_eq!(t.bar_background, hex("#3A6EA5").with_alpha(0.7));
-        // Standard colour mode: the theme's colour.
+        // Standard color mode: the theme's color.
         s.background.color_mode = BackgroundColorMode::Standard;
         let skin = Theme::resolve(&s, DARK).skin.expect("classic has a skin");
         assert_eq!((skin.base, skin.tint), (hex("#2A2A2E"), None));
@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn standard_background_ignores_the_custom_colour() {
+    fn standard_background_ignores_the_custom_color() {
         let mut s = Settings::modern();
         s.background.color_mode = BackgroundColorMode::Standard;
         s.background.color = Some("#FF0000".into());
@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn follows_light_mode_only_when_colours_are_not_customised() {
+    fn follows_light_mode_only_when_colors_are_not_customized() {
         let t = Theme::resolve(&Settings::modern(), LIGHT);
         assert_eq!(t.bar_background, hex("#F3F3F3").with_alpha(0.5));
         assert_eq!(t.sensor_text, hex("#1A1A1A"));
@@ -331,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn colour_scheme_overrides_the_os() {
+    fn color_scheme_overrides_the_os() {
         use crate::config::model::ColorScheme;
         let light = Settings {
             color_scheme: ColorScheme::Light,
@@ -399,7 +399,7 @@ mod tests {
     }
 
     #[test]
-    fn follows_the_accent_colour() {
+    fn follows_the_accent_color() {
         let os = OsAppearance {
             accent: hex("#E81123"),
             ..DARK

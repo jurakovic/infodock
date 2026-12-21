@@ -40,7 +40,7 @@ fn bounds(ui: &ui::SettingsWindow, role: AccessibleRole, label: &str) -> (f32, f
     (at.x, at.y, size.width, size.height)
 }
 
-/// The centre of the element `bounds` finds.
+/// The center of the element `bounds` finds.
 fn center(ui: &ui::SettingsWindow, role: AccessibleRole, label: &str) -> (f32, f32) {
     let (x, y, width, height) = bounds(ui, role, label);
     (x + width / 2.0, y + height / 2.0)
@@ -155,7 +155,7 @@ fn render_settings_pages() {
     window.draw_if_needed(|renderer| {
         renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
     });
-    // The whole Help and About pages: the tips; the licence, the crates and Slint's
+    // The whole Help and About pages: the tips; the license, the crates and Slint's
     // attribution.
     for page in ["help", "about"] {
         let index = super::model::PAGES.iter().position(|p| *p == page);
@@ -245,14 +245,14 @@ fn render_settings_pages() {
     render_sized("settings-appearance-custom", 1000);
     set(&mut open, &|s| s.classic.skin = "gone".into());
     render("settings-appearance-missing");
-    // The colour scheme, whatever the OS: dark, then light.
+    // The color scheme, whatever the OS: dark, then light.
     set(&mut open, &|s| {
         *s = crate::config::model::Settings {
             color_scheme: crate::config::model::ColorScheme::Dark,
             ..Default::default()
         };
     });
-    // The colours animate from the first frame that reads them: drawn twice.
+    // The colors animate from the first frame that reads them: drawn twice.
     (0..2).for_each(|_| render("settings-appearance-dark"));
     state.set_page(super::model::SENSORS_PAGE as i32);
     render("settings-sensors-dark");
@@ -504,7 +504,7 @@ fn render_settings_pages() {
     assert_eq!(floating.map(|f| f.width as f32), Some(width));
     state.set_mode(0);
 
-    // A colour is saved as soon as it is valid; one left incomplete is not shown again.
+    // A color is saved as soon as it is valid; one left incomplete is not shown again.
     nav(popups);
     let popup_background = t("settings.popups.background");
     retype(&popup_background, "#20b7ff");
@@ -516,7 +516,7 @@ fn render_settings_pages() {
     assert_eq!(state.get_popup_background(), "#20B7FF");
     assert_eq!(background().as_deref(), Some("#20B7FF"));
     state.invoke_reset("popups.background".into());
-    // Leaving the colour box and clicking the slider without changing them keep the theme
+    // Leaving the color box and clicking the slider without changing them keep the theme
     // defaults.
     nav(general);
     nav(popups);
@@ -606,7 +606,7 @@ fn render_settings_pages() {
     retype(&t("settings.apps.taskManager"), "procexp64.exe");
     assert_eq!(app.store.get().settings.apps.task_manager, "procexp64.exe");
 
-    // Properties: the logo's, then with a custom colour; a new Text sensor's.
+    // Properties: the logo's, then with a custom color; a new Text sensor's.
     super::properties::open_form(&app, &logo, false);
     render("settings-properties-image");
     state.invoke_prop_color_mode("color".into(), 1, "#20B7FF".into());
@@ -620,11 +620,11 @@ fn render_settings_pages() {
             .map(|r| r.label.to_string());
         found.unwrap_or_else(|| panic!("a row {key:?}"))
     };
-    // An incomplete colour shows its error on the row and disables Save.
+    // An incomplete color shows its error on the row and disables Save.
     retype(&row("color"), "#12345");
     assert!(!state.get_props_valid());
     render("settings-properties-invalid");
-    // A typed path and colour are what Save stores.
+    // A typed path and color are what Save stores.
     retype(&row("color"), "#123abc");
     assert!(state.get_props_valid());
     retype(&row("image"), r"C:\Pictures\logo.png");
@@ -732,7 +732,7 @@ fn render_settings_pages() {
     super::properties::batteries_changed(crate::providers::battery_names(&status));
     render_sized("settings-properties-battery", 900);
     state.invoke_props_cancel();
-    // Folder Menu: the folder, title, image, colour, opacity and hidden files (its list size
+    // Folder Menu: the folder, title, image, color, opacity and hidden files (its list size
     // is not shown).
     let folder = app
         .add_sensor(
@@ -750,7 +750,7 @@ fn render_settings_pages() {
     assert!(state.get_props_valid());
     render("settings-properties-folder-menu-set");
     state.invoke_props_cancel();
-    // Start Menu: title, image, colour and opacity; no folder.
+    // Start Menu: title, image, color and opacity; no folder.
     let start_menu = app
         .add_sensor(
             "start-menu",

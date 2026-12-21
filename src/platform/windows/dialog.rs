@@ -1,5 +1,5 @@
 //! Native dialogs: confirmations, questions and messages with `TaskDialogIndirect`
-//! (common controls 6, enabled by the application manifest), and the colour dialog
+//! (common controls 6, enabled by the application manifest), and the color dialog
 //! (`ChooseColorW`).
 
 use std::mem::size_of;
@@ -19,10 +19,10 @@ use crate::platform::{Choice, Color, Message, MessageKind};
 /// The id of the first of our own buttons.
 const FIRST: i32 = 100;
 
-/// The colour dialog's 16 custom colours, kept while the app runs; white until mixed.
+/// The color dialog's 16 custom colors, kept while the app runs; white until mixed.
 static CUSTOM_COLORS: Mutex<[COLORREF; 16]> = Mutex::new([COLORREF(0x00FF_FFFF); 16]);
 
-/// Windows' colour dialog, opened on `initial` with its colour mixer shown: the colour chosen
+/// Windows' color dialog, opened on `initial` with its color mixer shown: the color chosen
 /// with OK, `None` for Cancel. Runs a modal loop.
 pub fn pick_color(owner: Option<HWND>, initial: Color) -> Option<Color> {
     // A copy, so no lock is held across the modal loop.
@@ -39,7 +39,7 @@ pub fn pick_color(owner: Option<HWND>, initial: Color) -> Option<Color> {
         Flags: CC_RGBINIT | CC_FULLOPEN,
         ..Default::default()
     };
-    // SAFETY: the struct and the custom colours it points to outlive the call.
+    // SAFETY: the struct and the custom colors it points to outlive the call.
     let chosen = unsafe { ChooseColorW(&mut dialog) }.as_bool();
     *CUSTOM_COLORS.lock().unwrap_or_else(PoisonError::into_inner) = custom;
     chosen.then(|| {
@@ -48,7 +48,7 @@ pub fn pick_color(owner: Option<HWND>, initial: Color) -> Option<Color> {
     })
 }
 
-/// Asks `message` with a button labelled `action` and Cancel; returns whether `action` was
+/// Asks `message` with a button labeled `action` and Cancel; returns whether `action` was
 /// chosen. Runs a modal loop.
 pub(super) fn confirm(owner: HWND, title: &str, message: &str, action: &str) -> bool {
     let choice = Choice {

@@ -1,6 +1,6 @@
 //! Bitmaps: decoded images as premultiplied RGBA in memory. They are plain data, so
 //! worker threads can decode them (icons, images) and hand them to the bar thread. Raster files
-//! are decoded by the platform (WIC on Windows); SVG is rasterised with `resvg` on every OS.
+//! are decoded by the platform (WIC on Windows); SVG is rasterized with `resvg` on every OS.
 
 use std::fmt;
 use std::path::Path;
@@ -64,7 +64,7 @@ impl Bitmap {
     }
 
     /// Wraps the BGRA pixels of a shell icon (`Platform::shell_icon`). The shell hands out
-    /// premultiplied alpha, but some icons come straight (a colour above its alpha gives them
+    /// premultiplied alpha, but some icons come straight (a color above its alpha gives them
     /// away) and old ones without alpha (all 0), which are opaque.
     pub fn from_shell_bgra(width: u32, height: u32, mut bgra: Vec<u8>) -> Option<Self> {
         let pixels = bgra.as_chunks_mut::<4>().0;
@@ -135,7 +135,7 @@ impl Bitmap {
     }
 
     /// The bitmap tinted with `tint`: each pixel becomes its luminance
-    /// `L = (0.299 R + 0.587 G + 0.114 B) / 255` times the tint colour; alpha is kept. Because
+    /// `L = (0.299 R + 0.587 G + 0.114 B) / 255` times the tint color; alpha is kept. Because
     /// the formula is linear in R, G and B, it applies to premultiplied pixels unchanged.
     pub fn tinted(&self, tint: Color) -> Self {
         let mut pixels = self.pixels.to_vec();
@@ -172,7 +172,7 @@ pub enum ImageFormat {
 }
 
 impl ImageFormat {
-    /// Recognises a format by its first bytes. Only these formats reach a decoder, so codecs
+    /// Recognizes a format by its first bytes. Only these formats reach a decoder, so codecs
     /// installed by other software never see Infodock's files.
     pub fn sniff(bytes: &[u8]) -> Option<Self> {
         const BOM: &[u8] = b"\xEF\xBB\xBF";
@@ -206,7 +206,7 @@ pub fn load_image(path: &Path, height: Option<u32>) -> Result<Bitmap, ImageError
 }
 
 /// Decodes PNG, JPEG, GIF (first frame), BMP, ICO or SVG. With `height`, the result is scaled
-/// to that many physical px keeping its aspect ratio (SVG is rasterised at that size; an icon
+/// to that many physical px keeping its aspect ratio (SVG is rasterized at that size; an icon
 /// file picks its closest frame); without, it has the image's own size.
 pub fn decode_image(bytes: &[u8], height: Option<u32>) -> Result<Bitmap, ImageError> {
     if height == Some(0) {
@@ -344,7 +344,7 @@ mod tests {
         // BGRA, premultiplied: kept as it is (in RGBA order).
         let pre = Bitmap::from_shell_bgra(2, 1, vec![0, 64, 128, 128, 0, 0, 0, 0]).expect("ok");
         assert_eq!(pixel(&pre, 0, 0), [128, 64, 0, 128]);
-        // A colour above its alpha: straight, so it is premultiplied here.
+        // A color above its alpha: straight, so it is premultiplied here.
         let straight = Bitmap::from_shell_bgra(1, 1, vec![0, 0, 255, 128]).expect("ok");
         assert_eq!(pixel(&straight, 0, 0), [128, 0, 0, 128]);
         // No alpha at all: an old opaque icon.
@@ -408,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn rasterises_svg_at_the_requested_height() {
+    fn rasterizes_svg_at_the_requested_height() {
         let own = decode_image(SQUARE.as_bytes(), None).expect("decoded");
         assert_eq!((own.width(), own.height()), (16, 8));
         assert_eq!(pixel(&own, 2, 2), [255, 0, 0, 255]);
