@@ -3,7 +3,8 @@ name: CI
 on:
   push:
     branches: [master]
-    # Only changes that can affect the build, lints or tests; docs-only commits skip CI.
+    # Only changes that can affect the build, lints or tests: of the docs, only the README, which
+    # a test reads.
     paths:
       - "src/**"
       - "ui/**"
@@ -14,6 +15,7 @@ on:
       - "tests/**"
       - "examples/**"
       - "layouts/**"
+      - "README.md"
       - "build.rs"
       - "publish.sh"
       - ".gitattributes"
@@ -33,6 +35,7 @@ on:
       - "tests/**"
       - "examples/**"
       - "layouts/**"
+      - "README.md"
       - "build.rs"
       - "publish.sh"
       - ".gitattributes"

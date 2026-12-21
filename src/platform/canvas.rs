@@ -170,7 +170,7 @@ pub struct GradientStop {
 pub enum Brush {
     Solid(Color),
     /// Colors change along the line from `start` to `end`; beyond its ends the end colors
-    /// continue. Only the canvas specimen (CI's screenshots of the renderer) draws with it.
+    /// continue. Only CI's screenshots draw with it.
     #[cfg_attr(not(test), allow(dead_code))]
     Linear {
         start: PointF,

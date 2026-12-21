@@ -836,15 +836,17 @@ mod tests {
 
     /// Renders the bar with the real renderer to `target/screenshots/bar-*.png` (CI uploads
     /// them): plain bars per theme and every built-in skin, the canvas specimen, the first-run
-    /// layout, the General sensors, every system sensor with made-up samples, the launchers and
-    /// the ready-made layouts (`bar-layout-<name>`), at 100 % and 150 %.
+    /// layout (`bar-first-run` over a desktop-like backdrop, for the README), the General
+    /// sensors, every system sensor with made-up samples, the launchers and the ready-made
+    /// layouts (`bar-layout-<name>`), at 100 % and 150 %.
     #[cfg(windows)]
     #[test]
     #[ignore = "writes PNGs to target/screenshots; run with --ignored"]
     fn render_bar() {
         use crate::bar::sensors::BarSensors;
         use crate::config::model::{Layout, SensorInstance};
-        use crate::platform::{render_offscreen, text_engine};
+        use crate::platform::canvas::GradientStop;
+        use crate::platform::{Brush, PointF, Shape, render_offscreen, text_engine};
         use crate::sensors::LayoutCtx;
         use crate::test_util::{screenshot_path, write_png};
 
@@ -1303,6 +1305,23 @@ mod tests {
             };
             sensor_bars.push((name.as_str(), layout, Settings::modern(), dark, bar_width));
         }
+        // A desktop's colors behind the README's bar, blurred as Acrylic shows them; opaque, so
+        // the bar looks the same on a light and on a dark page.
+        let desktop = |size: SizeF| {
+            let stop = |offset: f32, r: u8, g: u8, b: u8| GradientStop {
+                offset,
+                color: Color::rgba(r, g, b, 1.0),
+            };
+            Brush::Linear {
+                start: PointF::new(0.0, 0.0),
+                end: PointF::new(size.width, 0.0),
+                stops: vec![
+                    stop(0.0, 0x0F, 0x3D, 0x73),
+                    stop(0.5, 0x1F, 0x7A, 0xC4),
+                    stop(1.0, 0x12, 0x46, 0x82),
+                ],
+            }
+        };
         for (name, layout, settings, os, bar_width) in sensor_bars {
             let theme = Theme::resolve(&settings, os);
             for (suffix, scale) in [("", 1.0), ("@1.5x", 1.5)] {
@@ -1344,6 +1363,9 @@ mod tests {
                 sensors.update_layout(&cx, size.width);
                 let skin = skin_of(&theme, size, scale, Edge::Bottom);
                 let bitmap = render_offscreen(width, height, scale, &mut |canvas| {
+                    if name == "bar-first-run" {
+                        canvas.fill(&Shape::Rect(RectF::from_size(size)), &desktop(size));
+                    }
                     let skin = skin.as_ref().map(|s| &s.bar);
                     paint_bar(canvas, size, &theme, Edge::Bottom, 0.0, skin);
                     sensors.draw(canvas, &theme, size.height);

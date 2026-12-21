@@ -52,7 +52,7 @@ Cloud sessions run on Linux. `check-win` compiles every `#[cfg(windows)]` path w
 
 ## Gate before every commit
 
-`cargo fmt --check`, `cargo lint`, `cargo test` and `cargo check-win`. A docs-only commit needs none.
+`cargo fmt --check`, `cargo lint`, `cargo test` and `cargo check-win`. A docs-only commit needs none, but one that changes the README needs `cargo test`: a test checks that it lists every file in `layouts/`.
 
 ## Workflow
 
@@ -60,14 +60,14 @@ Cloud sessions run on Linux. `check-win` compiles every `#[cfg(windows)]` path w
 - **A fix to a commit that isn't on `master` yet**: a fix to code is a commit of its own, its code, tests and docs together; a fix only to docs or comments is a fixup of the commit whose code they describe, `git commit --fixup=<sha>`, so that no commit is docs alone. A message to correct gets an `amend!` commit: `git commit --allow-empty -m "amend! <the commit's subject>" -m "<the whole new message>"`. Don't rewrite the pushed branch before it's done.
 - **When the branch is done**, fold the fixups into their commits, `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash --committer-date-is-author-date <the commit the branch started from>`, check that the tree didn't change (`git diff <the branch before> HEAD` is empty), force-push the branch (`git push --force-with-lease origin <branch>`) and fast-forward `master` to it (`git push origin <branch>:master`). The user then deletes the branch, so only `master` stays; never delete one yourself. Nothing else moves `master`: no merge commits, no rebases of it, no force-push. So each commit on `master` has its code, tests and docs together, and none is docs alone for code another commit changed.
 - A fix to a commit already on `master` is a commit of its own, on a branch of its own like any change.
-- Check CI once per batch of commits; if it is red, fixing it comes before anything else. CI runs on pushes to `master` and on pull requests, not on other branches, and only when build inputs change (paths in `ci.yml`); docs-only commits do not trigger it.
+- Check CI once per batch of commits; if it is red, fixing it comes before anything else. CI runs on pushes to `master` and on pull requests, not on other branches, and only when an input of the build or the tests changes (paths in `ci.yml`); of the docs, only the README is one.
 - End commit messages with the `Co-Authored-By` trailer the session provides.
 - Never tag, release or change the version in `Cargo.toml` (it stays `0.0.0`): the user releases by running the Publish workflow (`INTERNALS.md`, Building and releasing).
 
 ## Docs
 
 - **`INTERNALS.md` changes with the code.** A commit that changes the code updates, in the same commit, every place it makes untrue in `INTERNALS.md`, the README, `docs/`, this file and the code comments: not only the section about what it changes, but every one that names or describes the code it touches (a module list, a table of topics, a budget, a CI step). Fix one that is already wrong when you find it.
-- **The pictures in the README and `docs/` are CI's screenshots** (`docs/images/`). Once a change to what they show is on `master` and its CI run has passed, refresh them with `docs/screenshots.sh`, on a branch of its own like any change.
+- **The pictures in the README and `docs/` are CI's screenshots** (`docs/images/`). Once a change to what they show is on `master` and its CI run has passed, refresh them with `docs/screenshots.sh`, on a branch of its own like any change; or, before that, from a CI run started by hand on the change's branch (`docs/screenshots.sh <run-id>`), in the same commit.
 - **Current state only.** `INTERNALS.md` says how the code is, never how it came to be: no decisions, alternatives, dates, history or plans. It names no work tracked elsewhere.
 - **Sections by name.** Code cites it by section name (`INTERNALS.md, Data flow`), and only where a comment needs it.
 

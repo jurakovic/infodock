@@ -399,6 +399,18 @@ mod tests {
         }
     }
 
+    /// The README lists every ready-made layout, with a link to its file.
+    #[test]
+    fn the_readme_lists_the_ready_made_layouts() {
+        let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))
+            .expect("the README");
+        for (name, path) in ready_made_layouts() {
+            let file = path.file_name().unwrap_or_default().to_string_lossy();
+            let link = format!("[{name}](layouts/{file})");
+            assert!(readme.contains(&link), "README.md lacks {link}");
+        }
+    }
+
     /// The showcase layout has one sensor of every type but Folder Menu, whose folder would be
     /// the user's.
     #[test]
