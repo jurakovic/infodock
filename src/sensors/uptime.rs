@@ -228,8 +228,8 @@ impl Sensor for Uptime {
         let color = cx.theme.sensor_text;
         let y = canvas.snap(r.top + (r.height() - layout.height()) / 2.0);
         if self.props.shadow {
-            let shadow = shadow_color(color).with_alpha(color.a);
-            canvas.draw_text(layout, PointF::new(r.left + 1.0, y + 1.0), shadow);
+            let below = PointF::new(r.left + 1.0, y + 1.0);
+            canvas.draw_text(layout, below, shadow_color(color));
         }
         canvas.draw_text(layout, PointF::new(r.left, y), color);
     }

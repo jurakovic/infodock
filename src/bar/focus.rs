@@ -91,12 +91,8 @@ pub(super) fn inner_line(ring: RectF, accent: Color, background: Color) -> Optio
     if accent.contrast(background) >= RING_CONTRAST {
         return None;
     }
-    let color = if Color::WHITE.contrast(background) >= Color::BLACK.contrast(background) {
-        Color::WHITE
-    } else {
-        Color::BLACK
-    };
-    Some((ring.inset((RING_WIDTH + INNER_WIDTH) / 2.0), color))
+    let line = ring.inset((RING_WIDTH + INNER_WIDTH) / 2.0);
+    Some((line, background.black_or_white()))
 }
 
 #[cfg(test)]

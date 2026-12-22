@@ -148,14 +148,10 @@ impl Text {
     }
 }
 
-/// The shadow color for text in `color`: black under light text, white under dark.
+/// The shadow under text in `color`: black or white, whichever contrasts more with the text, so
+/// that the text's edges stand out over any background, and as opaque as the text.
 pub(super) fn shadow_color(color: Color) -> Color {
-    let gray = 255.0 * (0.2 * color.r + 0.5 * color.g + 0.3 * color.b);
-    if gray >= 128.0 {
-        Color::BLACK
-    } else {
-        Color::WHITE
-    }
+    color.black_or_white().with_alpha(color.a)
 }
 
 impl Sensor for Text {
@@ -186,8 +182,8 @@ impl Sensor for Text {
         let color = cx.theme.sensor_text;
         let y = canvas.snap(r.top + (r.height() - layout.height()) / 2.0);
         if self.props.shadow {
-            let shadow = shadow_color(color).with_alpha(color.a);
-            canvas.draw_text(layout, PointF::new(r.left + 1.0, y + 1.0), shadow);
+            let below = PointF::new(r.left + 1.0, y + 1.0);
+            canvas.draw_text(layout, below, shadow_color(color));
         }
         canvas.draw_text(layout, PointF::new(r.left, y), color);
     }
@@ -288,11 +284,10 @@ mod tests {
     #[test]
     fn shadow_contrasts_with_the_text() {
         assert_eq!(shadow_color(Color::WHITE), Color::BLACK);
-        assert_eq!(
-            shadow_color(Color::rgba(0x1A, 0x1A, 0x1A, 1.0)),
-            Color::WHITE
-        );
-        // Pure green: gray = 0.5 × 255 = 127.5 < 128.
-        assert_eq!(shadow_color(Color::rgba(0, 255, 0, 1.0)), Color::WHITE);
+        let dark = Color::rgba(0x1A, 0x1A, 0x1A, 1.0);
+        assert_eq!(shadow_color(dark), Color::WHITE);
+        // A saturated color that looks light: 15:1 against black, 1.4:1 against white.
+        let green = Color::rgba(0, 255, 0, 0.5);
+        assert_eq!(shadow_color(green), Color::BLACK.with_alpha(0.5));
     }
 }

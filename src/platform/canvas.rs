@@ -86,6 +86,15 @@ impl Color {
         let (a, b) = (self.luminance(), other.luminance());
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
+
+    /// Black or white, whichever has the higher contrast with the color.
+    pub fn black_or_white(self) -> Self {
+        if self.contrast(Self::BLACK) >= self.contrast(Self::WHITE) {
+            Self::BLACK
+        } else {
+            Self::WHITE
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -243,6 +252,20 @@ mod tests {
         // #777777 on white is just under 4.5:1 (4.48).
         assert!((gray.contrast(Color::WHITE) - 4.48).abs() < 0.01);
         assert_eq!(gray.luminance(), gray.with_alpha(0.2).luminance());
+    }
+
+    #[test]
+    fn black_or_white_is_the_one_that_contrasts_more() {
+        let of = |r, g, b| Color::rgba(r, g, b, 1.0).black_or_white();
+        assert_eq!(of(255, 255, 255), Color::BLACK);
+        assert_eq!(of(0, 0, 0), Color::WHITE);
+        // Where both give 4.58:1, between #757575 and #767676.
+        assert_eq!(of(0x75, 0x75, 0x75), Color::WHITE);
+        assert_eq!(of(0x76, 0x76, 0x76), Color::BLACK);
+        // Saturated colors by how light they look: red and green take black, blue white.
+        assert_eq!(of(255, 0, 0), Color::BLACK);
+        assert_eq!(of(0, 255, 0), Color::BLACK);
+        assert_eq!(of(0, 0, 255), Color::WHITE);
     }
 
     #[test]

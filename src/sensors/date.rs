@@ -387,8 +387,8 @@ impl Sensor for DateSensor {
         for (layout, x, y) in std::iter::once(big).chain(small) {
             let at = PointF::new(canvas.snap(x), canvas.snap(y));
             if self.props.shadow {
-                let shadow = shadow_color(color).with_alpha(color.a);
-                canvas.draw_text(layout, PointF::new(at.x + 1.0, at.y + 1.0), shadow);
+                let below = PointF::new(at.x + 1.0, at.y + 1.0);
+                canvas.draw_text(layout, below, shadow_color(color));
             }
             canvas.draw_text(layout, at, color);
         }
