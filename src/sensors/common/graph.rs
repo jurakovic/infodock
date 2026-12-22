@@ -87,10 +87,6 @@ macro_rules! legacy_keys {
 }
 pub(crate) use legacy_keys;
 
-/// What Standard means for a graph's background; for its grid and columns the theme says
-/// (`Theme::graph`).
-const STANDARD_BACKGROUND: Color = Color::BLACK;
-
 /// A plot's look, as stored: its width, background and grid. Single-series
 /// graphs add their column color ([`GraphStyle`]); dual graphs one per series.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -138,9 +134,10 @@ impl PlotStyle {
         (self.width.clamp(50, 150) / 5 * 5) as f32
     }
 
+    /// The background and grid; Standard is what the theme gives them (`Theme::graph`).
     pub fn backdrop(&self, theme: &Theme) -> Backdrop {
         Backdrop {
-            background: color::fixed(&self.bk_color, STANDARD_BACKGROUND)
+            background: color::fixed(&self.bk_color, theme.graph.background)
                 .with_alpha(opacity(self.bk_opacity)),
             grid: color::fixed(&self.grid_color, theme.graph.grid)
                 .with_alpha(opacity(self.grid_opacity)),

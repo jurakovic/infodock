@@ -574,6 +574,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::config::model::Settings;
+    use crate::look::theme::Theme;
+    use crate::platform::OsAppearance;
     use crate::sensors::test_support::{Harness, created};
 
     fn cpu(total: f32) -> Sample {
@@ -639,6 +642,23 @@ mod tests {
         );
         assert!(dump.contains("fill rect 5,2 1×24 #FFFFFF\n"), "{dump}");
         assert!(dump.contains("fill rect 49,2 1×24 #FF99A4/55%"), "{dump}");
+    }
+
+    #[test]
+    fn a_light_bars_graph_has_a_white_background_under_dark_columns() {
+        let mut h = Harness::new();
+        let os = OsAppearance {
+            dark: false,
+            ..OsAppearance::default()
+        };
+        h.theme = Theme::resolve(&Settings::modern(), os);
+        let shown = json!({ "bkOpacity": 100, "gridOpacity": 20 });
+        let mut graph = created(&CpuGraphType, shown);
+        graph.on_sample(&Topic::Cpu, &cpu(100.0), &h.ctx());
+        let (_, dump) = h.drawn(graph.as_mut());
+        assert!(dump.starts_with("fill rect 0,2 50×24 #FFFFFF\n"), "{dump}");
+        assert!(dump.contains("fill rect 5,2 1×24 #1A1A1A/20%\n"), "{dump}");
+        assert!(dump.contains("fill rect 49,2 1×24 #004076/55%"), "{dump}");
     }
 
     #[test]

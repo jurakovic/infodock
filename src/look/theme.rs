@@ -69,6 +69,9 @@ pub struct GraphColors {
     pub second: Color,
     /// The grid: the sensor text color, neutral behind either series.
     pub grid: Color,
+    /// The background, when it shows: black under light sensor text, white under dark, so that
+    /// the other colors show on it as they do on a bar the text suits.
+    pub background: Color,
 }
 
 impl GraphColors {
@@ -78,6 +81,7 @@ impl GraphColors {
             first: accent.standing_out(bar, opacity, GRAPHICS_CONTRAST),
             second: text,
             grid: text,
+            background: text.black_or_white(),
         }
     }
 }
@@ -495,8 +499,8 @@ mod tests {
     }
 
     /// WCAG's 3:1 for graphics at the opacity graphs have by default, over the themes' own bar
-    /// colors, opaque, whatever accent color Windows has: some of those it offers, and black
-    /// and white.
+    /// colors, opaque, and with their own background on, faint or opaque, whatever accent color
+    /// Windows has: some of those it offers, and black and white.
     #[test]
     fn graphs_show_on_dark_and_light_bars_in_any_accent_color() {
         let bars = [
@@ -515,10 +519,25 @@ mod tests {
                 };
                 let t = Theme::resolve(&settings, os);
                 let bar = t.bar_background.with_alpha(1.0);
-                for color in [t.graph.first, t.graph.second] {
-                    let drawn = color.with_alpha(GRAPH_OPACITY as f32 / 100.0).over(bar);
-                    let contrast = drawn.contrast(bar);
-                    assert!(contrast >= 3.0, "{accent} on {bar:?}: {color:?} {contrast}");
+                for behind in [0.0, 0.4, 1.0] {
+                    let under = t.graph.background.with_alpha(behind).over(bar);
+                    for color in [t.graph.first, t.graph.second] {
+                        let drawn = color.with_alpha(GRAPH_OPACITY as f32 / 100.0).over(under);
+                        let contrast = drawn.contrast(under);
+                        assert!(
+                            contrast >= 3.0,
+                            "{accent} on {under:?}: {color:?} {contrast}"
+                        );
+                    }
+                    let StatusColors {
+                        good,
+                        caution,
+                        critical,
+                    } = t.status;
+                    for color in [good, caution, critical] {
+                        let contrast = color.contrast(under);
+                        assert!(contrast >= 3.0, "{color:?} on {under:?}: {contrast}");
+                    }
                 }
                 assert_eq!(
                     (t.graph.second, t.graph.grid),
