@@ -17,6 +17,40 @@ pub enum Inactive {
     Colorize(Color),
 }
 
+/// The colors that say how something is doing: how much charge a battery has left, how close to
+/// full a Dynamic meter is. They are Fluent's status colors (success, caution, critical) for a
+/// dark and for a light background, the light caution a little darker, so that each has a
+/// contrast of 3:1 or more with the themes' own bar colors, opaque, also through the empty part
+/// of the Battery's icon. Over a translucent bar it depends on what is behind it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StatusColors {
+    pub good: Color,
+    pub caution: Color,
+    pub critical: Color,
+}
+
+impl StatusColors {
+    pub const ON_DARK: Self = Self {
+        good: Color::rgba(0x6C, 0xCB, 0x5F, 1.0),
+        caution: Color::rgba(0xFC, 0xE1, 0x00, 1.0),
+        critical: Color::rgba(0xFF, 0x99, 0xA4, 1.0),
+    };
+    pub const ON_LIGHT: Self = Self {
+        good: Color::rgba(0x0F, 0x7B, 0x0F, 1.0),
+        caution: Color::rgba(0x9A, 0x5A, 0x00, 1.0),
+        critical: Color::rgba(0xC4, 0x2B, 0x1C, 1.0),
+    };
+
+    /// The set to use beside text in `text`: light text means a dark bar.
+    pub fn beside(text: Color) -> Self {
+        if text.black_or_white() == Color::BLACK {
+            Self::ON_DARK
+        } else {
+            Self::ON_LIGHT
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
     pub id: ThemeId,
@@ -38,6 +72,8 @@ pub struct Theme {
     pub pad: f32,
     pub gap: f32,
     pub sensor_text: Color,
+    /// The status colors that suit the sensor text.
+    pub status: StatusColors,
     pub sensor_font: Font,
     pub small_size: f32,
     pub medium_size: f32,
@@ -136,6 +172,7 @@ impl Theme {
             pad: 7.0,
             gap: s.sensor_spacing as f32,
             sensor_text,
+            status: StatusColors::beside(sensor_text),
             sensor_font: Font::new(
                 s.sensors.font.as_deref().unwrap_or(&d.sensor_font),
                 s.sensors.font_style.unwrap_or(d.sensor_font_style),
@@ -375,6 +412,21 @@ mod tests {
         s.bar.sensor_padding = 6;
         let t = Theme::resolve(&s, DARK);
         assert_eq!((t.sensor_top, t.sensor_height), (5.0, 12));
+    }
+
+    #[test]
+    fn status_colors_suit_the_sensor_text() {
+        assert_eq!(
+            Theme::resolve(&Settings::modern(), DARK).status,
+            StatusColors::ON_DARK
+        );
+        assert_eq!(
+            Theme::resolve(&Settings::modern(), LIGHT).status,
+            StatusColors::ON_LIGHT
+        );
+        let mut s = Settings::default();
+        s.sensors.text_color = "#202020".into();
+        assert_eq!(Theme::resolve(&s, DARK).status, StatusColors::ON_LIGHT);
     }
 
     #[test]

@@ -297,7 +297,8 @@ impl Sensor for UsageMeter {
             return;
         };
         let fraction = self.reading.as_ref().map_or(0.0, |r| r.load / 100.0);
-        let fill = color::resolve(&self.props.color, Meter::standard_fill(cx.theme), fraction);
+        let standard = Meter::standard_fill(cx.theme);
+        let fill = color::resolve(&self.props.color, standard, fraction, cx.theme.status);
         meter.draw(
             canvas,
             cx,

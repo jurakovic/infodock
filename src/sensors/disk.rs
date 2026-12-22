@@ -272,7 +272,8 @@ impl Sensor for DiskMeter {
             .as_ref()
             .filter(|s| s.present)
             .map_or(0.0, used_fraction);
-        let fill = color::resolve(&self.props.color, Meter::standard_fill(cx.theme), fraction);
+        let standard = Meter::standard_fill(cx.theme);
+        let fill = color::resolve(&self.props.color, standard, fraction, cx.theme.status);
         let inactive = self.absent().then_some(cx.theme.inactive);
         meter.draw(canvas, cx, fraction, fill, inactive);
     }

@@ -277,7 +277,8 @@ impl Sensor for CpuMeter {
             return;
         };
         let fraction = self.sample.as_ref().map_or(0.0, |s| s.total / 100.0);
-        let fill = color::resolve(&self.props.color, Meter::standard_fill(cx.theme), fraction);
+        let standard = Meter::standard_fill(cx.theme);
+        let fill = color::resolve(&self.props.color, standard, fraction, cx.theme.status);
         meter.draw(canvas, cx, fraction, fill, None);
     }
 
@@ -635,7 +636,7 @@ mod tests {
             "{dump}"
         );
         assert!(dump.contains("#A0FF9B"), "{dump}");
-        assert!(dump.contains("fill rect 49,2 1×24 #FF0000/55%"), "{dump}");
+        assert!(dump.contains("fill rect 49,2 1×24 #FF99A4/55%"), "{dump}");
     }
 
     #[test]

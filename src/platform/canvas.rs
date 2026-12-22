@@ -69,15 +69,7 @@ impl Color {
     /// The relative luminance of the color (WCAG 2): 0 for black to 1 for white; alpha is
     /// ignored.
     pub fn luminance(self) -> f32 {
-        let linear = |c: f32| {
-            let c = c.clamp(0.0, 1.0);
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
+        0.2126 * to_linear(self.r) + 0.7152 * to_linear(self.g) + 0.0722 * to_linear(self.b)
     }
 
     /// The contrast ratio between two colors (WCAG 2): 1 for the same luminance to 21 for
@@ -94,6 +86,64 @@ impl Color {
         } else {
             Self::WHITE
         }
+    }
+
+    /// The color `share` (0–1) of the way to `other`, as they are at the ends. It is mixed in
+    /// OKLab, where equal steps look equally far apart, so what lies between two colors is
+    /// neither muddy nor darker than both. (OKLab is a linear map of the cube roots below, so
+    /// mixing those is the same.)
+    pub fn mix(self, other: Self, share: f32) -> Self {
+        let share = share.clamp(0.0, 1.0);
+        if share == 0.0 {
+            return self;
+        }
+        if share == 1.0 {
+            return other;
+        }
+        let cones = |c: Self| {
+            let [r, g, b] = [c.r, c.g, c.b].map(to_linear);
+            [
+                0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b,
+                0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b,
+                0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b,
+            ]
+            .map(f32::cbrt)
+        };
+        let between = |from: f32, to: f32| from + (to - from) * share;
+        let (from, to) = (cones(self), cones(other));
+        let [l, m, s] = [0, 1, 2].map(|i| between(from[i], to[i]).powi(3));
+        let [r, g, b] = [
+            4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
+            -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
+            -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
+        ]
+        .map(from_linear);
+        Self {
+            r,
+            g,
+            b,
+            a: between(self.a, other.a),
+        }
+    }
+}
+
+/// An sRGB channel (0–1) as linear light.
+fn to_linear(c: f32) -> f32 {
+    let c = c.clamp(0.0, 1.0);
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Linear light as an sRGB channel, clamped to 0–1.
+fn from_linear(c: f32) -> f32 {
+    let c = c.clamp(0.0, 1.0);
+    if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
     }
 }
 
@@ -266,6 +316,26 @@ mod tests {
         assert_eq!(of(255, 0, 0), Color::BLACK);
         assert_eq!(of(0, 255, 0), Color::BLACK);
         assert_eq!(of(0, 0, 255), Color::WHITE);
+    }
+
+    #[test]
+    fn mixing_keeps_the_ends_and_looks_even_between_them() {
+        let (green, yellow) = (
+            Color::rgba(0x6C, 0xCB, 0x5F, 1.0),
+            Color::rgba(0xFC, 0xE1, 0x00, 0.5),
+        );
+        assert_eq!(green.mix(yellow, 0.0), green);
+        assert_eq!(green.mix(yellow, 1.0), yellow);
+        assert_eq!(green.mix(yellow, 0.5).a, 0.75);
+        // OKLab's middle gray: a lightness of 0.5 is a luminance of 0.5³.
+        let gray = Color::BLACK.mix(Color::WHITE, 0.5);
+        assert!((gray.luminance() - 0.125).abs() < 1e-3);
+        assert_eq!(gray.to_hex(), "#636363");
+        // Blue lightens to a lighter blue, not to violet: green stays well above red.
+        assert_eq!(
+            Color::rgba(0, 0, 255, 1.0).mix(Color::WHITE, 0.5).to_hex(),
+            "#74A3FF"
+        );
     }
 
     #[test]

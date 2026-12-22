@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use super::history::History;
 use super::two_line::{self, Align, TwoLine};
-use crate::look::theme::Theme;
+use crate::look::theme::{StatusColors, Theme};
 use crate::platform::{Canvas, Color, RectF, TextEngine};
 use crate::sensors::color;
 use crate::sensors::schema::{FieldKind, Lit, PropField};
@@ -122,8 +122,8 @@ fn opacity(percent: u32) -> f32 {
 pub fn columns(choice: &ColorChoice, opacity_percent: u32, theme: &Theme) -> Columns {
     let alpha = opacity(opacity_percent);
     match choice.mode {
-        ColorModeKind::Dynamic => Columns::Dynamic(alpha),
-        _ => Columns::Solid(color::resolve(choice, theme.sensor_text, 0.0).with_alpha(alpha)),
+        ColorModeKind::Dynamic => Columns::Dynamic(theme.status, alpha),
+        _ => Columns::Solid(color::fixed(choice, theme.sensor_text).with_alpha(alpha)),
     }
 }
 
@@ -135,9 +135,9 @@ impl PlotStyle {
 
     pub fn backdrop(&self) -> Backdrop {
         Backdrop {
-            background: color::resolve(&self.bk_color, STANDARD_BACKGROUND, 0.0)
+            background: color::fixed(&self.bk_color, STANDARD_BACKGROUND)
                 .with_alpha(opacity(self.bk_opacity)),
-            grid: color::resolve(&self.grid_color, STANDARD_GRID, 0.0)
+            grid: color::fixed(&self.grid_color, STANDARD_GRID)
                 .with_alpha(opacity(self.grid_opacity)),
         }
     }
@@ -167,9 +167,9 @@ const GRID_CELL: f32 = 5.0;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Columns {
     Solid(Color),
-    /// Each column takes the dynamic gradient's color of its own value, at this
-    /// opacity.
-    Dynamic(f32),
+    /// Each column takes the dynamic ramp's color for its own value, from these status colors
+    /// and at this opacity.
+    Dynamic(StatusColors, f32),
 }
 
 /// The layers under the columns; transparent ones are not drawn.
@@ -277,7 +277,7 @@ pub fn draw_columns(
         }
         let color = match columns {
             Columns::Solid(color) => color,
-            Columns::Dynamic(opacity) => color::gradient(f).with_alpha(opacity),
+            Columns::Dynamic(status, opacity) => color::ramp(f, status).with_alpha(opacity),
         };
         canvas.fill_rect(rect, color);
     }
@@ -361,17 +361,18 @@ mod tests {
         let mut canvas = RecordingCanvas::new(1.0);
         let area = RectF::new(0.0, 0.0, 10.0, 10.0);
         let h = history(&[1.0, 0.5], 10);
+        // Half full is still good; full is critical.
         draw_columns(
             &mut canvas,
             area,
             &h,
             1.0,
-            Columns::Dynamic(0.86),
+            Columns::Dynamic(StatusColors::ON_DARK, 0.86),
             Growth::Down,
         );
         assert_eq!(
             canvas.dump(),
-            "fill rect 9,0 1×5 #FFFF00/86%\nfill rect 8,0 1×10 #FF0000/86%\n"
+            "fill rect 9,0 1×5 #6CCB5F/86%\nfill rect 8,0 1×10 #FF99A4/86%\n"
         );
     }
 

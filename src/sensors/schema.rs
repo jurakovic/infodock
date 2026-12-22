@@ -85,7 +85,7 @@ pub enum FieldKind {
     /// type, which validation, the legacy import and the form (a Slint row code) handle.
     #[cfg_attr(not(test), allow(dead_code))]
     Color,
-    /// `{ mode, color }`; `dynamic` allows the dynamic gradient.
+    /// `{ mode, color }`; `dynamic` allows the dynamic ramp.
     ColorMode {
         dynamic: bool,
     },

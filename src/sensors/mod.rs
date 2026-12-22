@@ -88,7 +88,7 @@ pub enum ColorModeKind {
     /// The sensor text color.
     Standard,
     Custom,
-    /// Green → yellow → red by value.
+    /// The dynamic ramp's color for the value, from good to critical ([`color::ramp`]).
     Dynamic,
 }
 

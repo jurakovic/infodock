@@ -23,7 +23,7 @@ use super::{
     SensorType, State, typed,
 };
 use crate::i18n::{t, t_args};
-use crate::look::theme::Inactive;
+use crate::look::theme::{Inactive, StatusColors};
 use crate::platform::{BatteryState, Bitmap, Canvas, Color, RectF};
 use crate::sampler::{BATTERY_EVERY, BatterySample, Sample, Topic, TopicRequest};
 
@@ -40,20 +40,6 @@ const ASPECT: f32 = 19.0 / 23.0;
 const LOW: f32 = 10.0;
 /// Down to this one it soon will be: a notice as long as the low stretch itself.
 const SOON: f32 = 2.0 * LOW;
-/// The level's colors: enough charge, soon low, low. They are Fluent's status colors (success,
-/// caution, critical) for a dark and for a light background, the light caution a little darker,
-/// so that each has a contrast of 3:1 or more against the empty part of the icon over the
-/// themes' own bar colors, opaque. Over a translucent bar it depends on what is behind it.
-const LEVEL_ON_DARK: [Color; 3] = [
-    Color::rgba(0x6C, 0xCB, 0x5F, 1.0),
-    Color::rgba(0xFC, 0xE1, 0x00, 1.0),
-    Color::rgba(0xFF, 0x99, 0xA4, 1.0),
-];
-const LEVEL_ON_LIGHT: [Color; 3] = [
-    Color::rgba(0x0F, 0x7B, 0x0F, 1.0),
-    Color::rgba(0x9A, 0x5A, 0x00, 1.0),
-    Color::rgba(0xC4, 0x2B, 0x1C, 1.0),
-];
 /// The times worked out here follow this last while: long enough for a charging battery that
 /// reports whole percentages to pass several of them, and for the bursts of a draining one
 /// to even out.
@@ -368,17 +354,12 @@ fn level_rows(percent: f32, rows: f32) -> f32 {
     }
 }
 
-/// The level's color for `percent`, beside text in `text`: light text means a dark bar.
-fn level_color(percent: f32, text: Color) -> Color {
-    let [enough, soon, low] = if text.contrast(Color::BLACK) >= text.contrast(Color::WHITE) {
-        LEVEL_ON_DARK
-    } else {
-        LEVEL_ON_LIGHT
-    };
+/// The level's color for `percent`: enough charge, soon low or low.
+fn level_color(percent: f32, colors: StatusColors) -> Color {
     match percent.round() {
-        p if p <= LOW => low,
-        p if p <= SOON => soon,
-        _ => enough,
+        p if p <= LOW => colors.critical,
+        p if p <= SOON => colors.caution,
+        _ => colors.good,
     }
 }
 
@@ -751,9 +732,9 @@ impl BatterySensor {
         Some(lines.join("\n"))
     }
 
-    /// The icon's layers for the current status, `px` physical px tall, tinted with `tint`
-    /// beside text in `text`.
-    fn icon(&self, px: u32, text: Color, tint: Color, opacity: f32) -> BatteryIcon {
+    /// The icon's layers for the current status, `px` physical px tall, tinted with `tint`,
+    /// the level in one of `colors`.
+    fn icon(&self, px: u32, colors: StatusColors, tint: Color, opacity: f32) -> BatteryIcon {
         let overlay = match self.status() {
             Some(Status::Charging) => Some(BATTERY_CHARGING),
             Some(Status::Full) => Some(BATTERY_CHARGED),
@@ -764,7 +745,7 @@ impl BatterySensor {
             .sample
             .as_ref()
             .filter(|s| s.present && s.percent.round() > 0.0)
-            .map(|s| (s.percent, level_color(s.percent, text)));
+            .map(|s| (s.percent, level_color(s.percent, colors)));
         BatteryIcon {
             opacity,
             ..BatteryIcon::new(px, overlay, tint, level)
@@ -782,7 +763,7 @@ impl Sensor for BatterySensor {
             Some(Inactive::Colorize(color)) => (color, 1.0),
             None => (cx.theme.sensor_text, 1.0),
         };
-        let icon = self.icon(px, cx.theme.sensor_text, tint, opacity);
+        let icon = self.icon(px, cx.theme.status, tint, opacity);
         // Whole px, as the text after it is placed.
         let logical_w = icon
             .back
@@ -973,12 +954,11 @@ mod tests {
 
     #[test]
     fn the_level_is_colored_when_the_charge_runs_out() {
-        let dark_bar = |p| level_color(p, Color::WHITE);
-        assert_eq!([100.0, 21.0].map(dark_bar), [LEVEL_ON_DARK[0]; 2]);
-        assert_eq!([20.4, 11.0].map(dark_bar), [LEVEL_ON_DARK[1]; 2]);
-        assert_eq!([10.4, 1.0].map(dark_bar), [LEVEL_ON_DARK[2]; 2]);
-        let dark_text = Color::rgba(0x1A, 0x1A, 0x1A, 1.0);
-        assert_eq!(level_color(50.0, dark_text), LEVEL_ON_LIGHT[0]);
+        let colors = StatusColors::ON_DARK;
+        let color = |p| level_color(p, colors);
+        assert_eq!([100.0, 21.0].map(color), [colors.good; 2]);
+        assert_eq!([20.4, 11.0].map(color), [colors.caution; 2]);
+        assert_eq!([10.4, 1.0].map(color), [colors.critical; 2]);
     }
 
     /// WCAG's 3:1 for graphics, over the themes' own bar colors, opaque: each level against the
@@ -992,12 +972,13 @@ mod tests {
         let at = (area.top as u32 * back.width() + area.left as u32) * 4 + 3;
         let share = f32::from(back.pixels()[at as usize]) / 255.0;
         let hex = |s| Color::from_hex(s).expect("a color");
-        for (bar, text, colors) in [
-            ("#1C1C1F", "#FFFFFF", LEVEL_ON_DARK),
-            ("#2A2A2E", "#FFFFFF", LEVEL_ON_DARK),
-            ("#F3F3F3", "#1A1A1A", LEVEL_ON_LIGHT),
+        for (bar, text) in [
+            ("#1C1C1F", "#FFFFFF"),
+            ("#2A2A2E", "#FFFFFF"),
+            ("#F3F3F3", "#1A1A1A"),
         ] {
             let text = hex(text);
+            let colors = StatusColors::beside(text);
             let under = hex(bar);
             let mix = |over: f32, under: f32| over * share + under * (1.0 - share);
             let empty = Color {
@@ -1006,7 +987,7 @@ mod tests {
                 b: mix(text.b, under.b),
                 a: 1.0,
             };
-            for color in colors {
+            for color in [colors.good, colors.caution, colors.critical] {
                 let level = color.contrast(empty);
                 assert!(level >= 3.0, "{bar}: {color:?} {level}");
                 let mark = color.contrast(text).max(color.contrast(Color::BLACK));
