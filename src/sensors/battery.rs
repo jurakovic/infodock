@@ -35,10 +35,25 @@ const LEVELS: [(u32, RectF); 3] = [
 ];
 /// The icon's width to its height, should its drawing not decode.
 const ASPECT: f32 = 19.0 / 23.0;
-/// Below this percentage the battery is low.
-const LOW: f32 = 15.0;
-/// The level cap is hidden above this share of the level area.
-const CAP_UNTIL: f32 = 0.88;
+/// Down to this percentage the battery is low: where Windows warns of a low battery unless its
+/// power plan says otherwise.
+const LOW: f32 = 10.0;
+/// Down to this one it soon will be: a notice as long as the low stretch itself.
+const SOON: f32 = 2.0 * LOW;
+/// The level's colors: enough charge, soon low, low. They are Fluent's status colors (success,
+/// caution, critical) for a dark and for a light background, the light caution a little darker,
+/// so that each has a contrast of 3:1 or more against the empty part of the icon over the
+/// themes' own bar colors, opaque. Over a translucent bar it depends on what is behind it.
+const LEVEL_ON_DARK: [Color; 3] = [
+    Color::rgba(0x6C, 0xCB, 0x5F, 1.0),
+    Color::rgba(0xFC, 0xE1, 0x00, 1.0),
+    Color::rgba(0xFF, 0x99, 0xA4, 1.0),
+];
+const LEVEL_ON_LIGHT: [Color; 3] = [
+    Color::rgba(0x0F, 0x7B, 0x0F, 1.0),
+    Color::rgba(0x9A, 0x5A, 0x00, 1.0),
+    Color::rgba(0xC4, 0x2B, 0x1C, 1.0),
+];
 /// The times worked out here follow this last while: long enough for a charging battery that
 /// reports whole percentages to pass several of them, and for the bursts of a draining one
 /// to even out.
@@ -308,7 +323,7 @@ pub fn status(sample: &BatterySample, assume: Option<f32>) -> Status {
     if !sample.ac_online {
         return Status::Draining {
             // Whole percentages, as shown.
-            low: sample.percent.round() < LOW,
+            low: sample.percent.round() <= LOW,
         };
     }
     let charging = match assume {
@@ -322,27 +337,29 @@ pub fn status(sample: &BatterySample, assume: Option<f32>) -> Status {
     }
 }
 
-/// The share of the level area shown for `percent`, piecewise for visibility:
-/// 0–15 % → 0–30 %, 15–40 % → 30–70 %, 40–100 % → 70–100 %.
-fn level_share(percent: f32) -> f32 {
-    let p = percent.clamp(0.0, 100.0);
-    if p < 15.0 {
-        p / 15.0 * 0.30
-    } else if p < 40.0 {
-        0.30 + (p - 15.0) / 25.0 * 0.40
+/// How tall the level is for the whole `percent` shown, in an area `rows` px of the icon's
+/// drawing tall: its share of them, but at least 2 px, since the color of a thinner line is
+/// hard to see, and at most a px short of the top, so that only a full battery looks full.
+fn level_rows(percent: f32, rows: f32) -> f32 {
+    let p = percent.round().clamp(0.0, 100.0);
+    if p == 0.0 || p == 100.0 {
+        p / 100.0 * rows
     } else {
-        0.70 + (p - 40.0) / 60.0 * 0.30
+        (p / 100.0 * rows).clamp(2.0, rows - 1.0)
     }
 }
 
-/// The level's color: red through yellow to green, `#FF{g}00` below 50 % and
-/// `#{r}FF00` from 50 %.
-fn level_color(percent: f32) -> Color {
-    let p = percent.clamp(0.0, 100.0).round();
-    if p < 50.0 {
-        Color::rgba(255, (p * 5.1).round() as u8, 0, 1.0)
+/// The level's color for `percent`, beside text in `text`: light text means a dark bar.
+fn level_color(percent: f32, text: Color) -> Color {
+    let [enough, soon, low] = if text.contrast(Color::BLACK) >= text.contrast(Color::WHITE) {
+        LEVEL_ON_DARK
     } else {
-        Color::rgba(((100.0 - p) * 5.1).round() as u8, 255, 0, 1.0)
+        LEVEL_ON_LIGHT
+    };
+    match percent.round() {
+        p if p <= LOW => low,
+        p if p <= SOON => soon,
+        _ => enough,
     }
 }
 
@@ -497,20 +514,17 @@ struct BatteryIcon {
     back: Option<Bitmap>,
     front: Option<Bitmap>,
     overlay: Option<Bitmap>,
-    /// The level's area in the layers, physical px from their top left, and how many physical
-    /// px one px of their drawing takes.
-    area: RectF,
-    unit: f32,
-    /// The level's share of its area and color; `None` at 0 % and without a battery.
-    level: Option<(f32, Color)>,
+    /// The level's place in the layers, physical px from their top left, and its color; `None`
+    /// at 0 % and without a battery.
+    level: Option<(RectF, Color)>,
     opacity: f32,
 }
 
 impl BatteryIcon {
-    /// The layers for the current status, `px` physical px tall: the drawings of one grid, at
-    /// the height that grid is drawn at (`BuiltIn::fit`). Without a drawing, the level takes
-    /// the tallest grid's area, scaled to `px`.
-    fn new(px: u32, overlay: Option<BuiltIn>, tint: Color) -> Self {
+    /// The layers for the current status with a level of a percentage and color, `px` physical
+    /// px tall: the drawings of one grid, at the height that grid is drawn at (`BuiltIn::fit`).
+    /// Without a drawing, the level takes the tallest grid's area, scaled to `px`.
+    fn new(px: u32, overlay: Option<BuiltIn>, tint: Color, level: Option<(f32, Color)>) -> Self {
         let layer = |icon: BuiltIn| icon.render(px).map(|b| b.tinted(tint));
         let (tallest, tallest_area) = LEVELS[LEVELS.len() - 1];
         let (grid, height) = BATTERY_BACK
@@ -525,20 +539,22 @@ impl BatteryIcon {
             back: layer(BATTERY_BACK),
             front: layer(BATTERY_FRONT),
             overlay: overlay.and_then(layer),
-            area: RectF::new(
-                area.left * unit,
-                area.top * unit,
-                area.right * unit,
-                area.bottom * unit,
-            ),
-            unit,
-            level: None,
+            level: level.map(|(percent, color)| {
+                let top = area.bottom - level_rows(percent, area.height());
+                let level = RectF::new(
+                    area.left * unit,
+                    top * unit,
+                    area.right * unit,
+                    area.bottom * unit,
+                );
+                (level, color)
+            }),
             opacity: 1.0,
         }
     }
 
     /// Draws the layers at the left of `rect`, centered vertically, at their own size: back,
-    /// level, level cap, front, overlay. `height` is the icon's, logical px.
+    /// level, front, overlay. `height` is the icon's, logical px.
     fn draw(&self, canvas: &mut dyn Canvas, rect: RectF, height: f32) {
         let scale = canvas.scale();
         let left = canvas.snap(rect.left);
@@ -550,26 +566,14 @@ impl BatteryIcon {
         if let Some(back) = &self.back {
             canvas.draw_bitmap(back, at(back), self.opacity);
         }
-        if let Some((share, color)) = self.level {
-            let area = RectF::new(
-                canvas.snap(left + self.area.left / scale),
-                top + self.area.top / scale,
-                canvas.snap(left + self.area.right / scale),
-                top + self.area.bottom / scale,
+        if let Some((level, color)) = self.level {
+            let level = RectF::new(
+                canvas.snap(left + level.left / scale),
+                canvas.snap(top + level.top / scale),
+                canvas.snap(left + level.right / scale),
+                canvas.snap(top + level.bottom / scale),
             );
-            let level_top = canvas.snap(area.bottom - share * area.height());
-            let bottom = canvas.snap(area.bottom);
-            let color = color.with_alpha(color.a * self.opacity);
-            canvas.fill_rect(RectF::new(area.left, level_top, area.right, bottom), color);
-            if share <= CAP_UNTIL {
-                // The level cap: a lighter edge on top of the level, a px of the drawing.
-                let cap = Color::WHITE.with_alpha(0.55 * self.opacity);
-                let cap_bottom = canvas.snap(level_top + self.unit / scale);
-                canvas.fill_rect(
-                    RectF::new(area.left, level_top, area.right, cap_bottom),
-                    cap,
-                );
-            }
+            canvas.fill_rect(level, color.with_alpha(color.a * self.opacity));
         }
         for layer in [&self.front, &self.overlay].into_iter().flatten() {
             canvas.draw_bitmap(layer, at(layer), self.opacity);
@@ -722,8 +726,9 @@ impl BatterySensor {
         Some(lines.join("\n"))
     }
 
-    /// The icon's layers for the current status, `px` physical px tall.
-    fn icon(&self, px: u32, tint: Color, opacity: f32) -> BatteryIcon {
+    /// The icon's layers for the current status, `px` physical px tall, tinted with `tint`
+    /// beside text in `text`.
+    fn icon(&self, px: u32, text: Color, tint: Color, opacity: f32) -> BatteryIcon {
         let overlay = match self.status() {
             Some(Status::Charging) => Some(BATTERY_CHARGING),
             Some(Status::Full) => Some(BATTERY_CHARGED),
@@ -734,11 +739,10 @@ impl BatterySensor {
             .sample
             .as_ref()
             .filter(|s| s.present && s.percent.round() > 0.0)
-            .map(|s| (level_share(s.percent), level_color(s.percent)));
+            .map(|s| (s.percent, level_color(s.percent, text)));
         BatteryIcon {
-            level,
             opacity,
-            ..BatteryIcon::new(px, overlay, tint)
+            ..BatteryIcon::new(px, overlay, tint, level)
         }
     }
 }
@@ -753,7 +757,7 @@ impl Sensor for BatterySensor {
             Some(Inactive::Colorize(color)) => (color, 1.0),
             None => (cx.theme.sensor_text, 1.0),
         };
-        let icon = self.icon(px, tint, opacity);
+        let icon = self.icon(px, cx.theme.sensor_text, tint, opacity);
         // Whole px, as the text after it is placed.
         let logical_w = icon
             .back
@@ -904,7 +908,9 @@ mod tests {
     fn states_follow_the_power_line_and_assumed_charge() {
         let on_battery = sample(73.0, false, BatteryState::Discharging);
         assert_eq!(status(&on_battery, None), Status::Draining { low: false });
-        let low = sample(14.0, false, BatteryState::Discharging);
+        let above = sample(10.6, false, BatteryState::Discharging);
+        assert_eq!(status(&above, None), Status::Draining { low: false });
+        let low = sample(10.4, false, BatteryState::Discharging);
         assert_eq!(status(&low, None), Status::Draining { low: true });
         let charging = sample(73.0, true, BatteryState::Charging);
         assert_eq!(status(&charging, None), Status::Charging);
@@ -922,22 +928,66 @@ mod tests {
         assert_eq!(status(&gone, None), Status::NoBattery);
     }
 
+    /// In proportion on every grid; only 0 % is empty and only 100 % full.
     #[test]
-    fn the_level_is_piecewise_and_colored_by_charge() {
-        let close = |a: f32, b: f32| (a - b).abs() < 1e-5;
-        for (percent, share) in [
-            (0.0, 0.0),
-            (15.0, 0.30),
-            (27.5, 0.50),
-            (40.0, 0.70),
-            (100.0, 1.0),
-        ] {
-            assert!(close(level_share(percent), share), "{percent}");
+    fn the_level_is_the_share_of_the_charge() {
+        for (_, area) in LEVELS {
+            let rows = area.height();
+            assert_eq!(level_rows(50.0, rows), rows / 2.0);
+            assert_eq!(level_rows(25.0, rows), rows / 4.0);
+            assert_eq!(level_rows(0.4, rows), 0.0, "shown as 0%");
+            assert_eq!(level_rows(1.0, rows), 2.0);
+            assert_eq!(level_rows(99.4, rows), rows - 1.0);
+            assert_eq!(level_rows(99.6, rows), rows, "shown as 100%");
+            for p in 1..=100 {
+                let p = p as f32;
+                assert!(level_rows(p, rows) >= level_rows(p - 1.0, rows), "{p}");
+            }
         }
-        assert_eq!(level_color(0.0), Color::rgba(255, 0, 0, 1.0));
-        assert_eq!(level_color(25.0), Color::rgba(255, 128, 0, 1.0));
-        assert_eq!(level_color(50.0), Color::rgba(255, 255, 0, 1.0));
-        assert_eq!(level_color(100.0), Color::rgba(0, 255, 0, 1.0));
+    }
+
+    #[test]
+    fn the_level_is_colored_when_the_charge_runs_out() {
+        let dark_bar = |p| level_color(p, Color::WHITE);
+        assert_eq!([100.0, 21.0].map(dark_bar), [LEVEL_ON_DARK[0]; 2]);
+        assert_eq!([20.4, 11.0].map(dark_bar), [LEVEL_ON_DARK[1]; 2]);
+        assert_eq!([10.4, 1.0].map(dark_bar), [LEVEL_ON_DARK[2]; 2]);
+        let dark_text = Color::rgba(0x1A, 0x1A, 0x1A, 1.0);
+        assert_eq!(level_color(50.0, dark_text), LEVEL_ON_LIGHT[0]);
+    }
+
+    /// WCAG's 3:1 for graphics, over the themes' own bar colors, opaque: each level against the
+    /// empty part above it (the back layer over the bar), and the charging and charged marks
+    /// (white or dark, with a black edge) on it.
+    #[test]
+    fn the_level_stands_out_on_dark_and_light_bars() {
+        use crate::platform::decode_image;
+        let back = decode_image(BATTERY_BACK.drawings[0].svg, None).expect("decoded");
+        let (_, area) = LEVELS[0];
+        let at = (area.top as u32 * back.width() + area.left as u32) * 4 + 3;
+        let share = f32::from(back.pixels()[at as usize]) / 255.0;
+        let hex = |s| Color::from_hex(s).expect("a color");
+        for (bar, text, colors) in [
+            ("#1C1C1F", "#FFFFFF", LEVEL_ON_DARK),
+            ("#2A2A2E", "#FFFFFF", LEVEL_ON_DARK),
+            ("#F3F3F3", "#1A1A1A", LEVEL_ON_LIGHT),
+        ] {
+            let text = hex(text);
+            let under = hex(bar);
+            let mix = |over: f32, under: f32| over * share + under * (1.0 - share);
+            let empty = Color {
+                r: mix(text.r, under.r),
+                g: mix(text.g, under.g),
+                b: mix(text.b, under.b),
+                a: 1.0,
+            };
+            for color in colors {
+                let level = color.contrast(empty);
+                assert!(level >= 3.0, "{bar}: {color:?} {level}");
+                let mark = color.contrast(text).max(color.contrast(Color::BLACK));
+                assert!(mark >= 3.0, "{bar}: a mark on {color:?} {mark}");
+            }
+        }
     }
 
     /// At 150 % the 23 px drawing is scaled to 35 px, 29 wide; every layer is drawn at that
@@ -1069,16 +1119,14 @@ mod tests {
         let lines: Vec<&str> = dump.lines().collect();
         // Centered: 2.5 px from the top, on whole px.
         assert_eq!(lines[0], "bitmap 19×23 into 7,3 19×23 opacity 1", "{dump}");
-        // The level: 70 % + 33/60 × 30 % of the 13 px area, on whole px, in its color; then
-        // the cap, a px of the drawing.
-        assert_eq!(lines[1], "fill rect 12,11 9×11 #8AFF00", "{dump}");
-        assert_eq!(lines[2], "fill rect 12,11 9×1 #FFFFFF/55%", "{dump}");
+        // The level: 73 % of the 13 px area, on whole px, in its color.
+        assert_eq!(lines[1], "fill rect 12,13 9×9 #6CCB5F", "{dump}");
         assert_eq!(
-            lines[3], "bitmap 19×23 into 7,3 19×23 opacity 1",
+            lines[2], "bitmap 19×23 into 7,3 19×23 opacity 1",
             "front: {dump}"
         );
         assert!(
-            lines[4].contains("\"In Use\"") && lines[4].contains(" at 29,"),
+            lines[3].contains("\"In Use\"") && lines[3].contains(" at 29,"),
             "{dump}"
         );
 
