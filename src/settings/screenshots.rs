@@ -836,9 +836,15 @@ fn render_settings_pages() {
     let first_run_done = || app.store.get().meta.first_run_done;
     show_welcome();
     assert_eq!(state.get_page(), super::welcome::PAGE);
-    render_sized("settings-welcome", 900);
+    // The whole page and nothing below it, since the README shows it: down to *Get started*, its
+    // last row, and the padding every page ends with (`content` in `SettingsWindow`). Measured
+    // in a window taller than the page, where the button is in view.
+    window.set_size(PhysicalSize::new(760, 1500));
+    settle();
+    let (_, top, _, line) = bounds(&ui, AccessibleRole::Button, &t("welcome.done"));
+    let whole = (top + line + 24.0).ceil() as u32;
+    render_sized("settings-welcome", whole);
     // A click on a theme's tile chooses it.
-    window.set_size(PhysicalSize::new(760, 900));
     click(
         AccessibleRole::ListItem,
         &t("settings.appearance.theme.classic"),
@@ -848,7 +854,7 @@ fn render_settings_pages() {
         crate::config::model::ThemeId::Classic
     );
     refill();
-    render_sized("settings-welcome-classic", 900);
+    render_sized("settings-welcome-classic", whole);
     click(
         AccessibleRole::ListItem,
         &t("settings.appearance.theme.modern"),
