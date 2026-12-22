@@ -452,7 +452,7 @@ impl Sensor for UsageGraph {
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let style = &self.props.style;
         let plot = graph::plot_rect(cx.rect, style.plot_width());
-        let mut backdrop = style.backdrop();
+        let mut backdrop = style.backdrop(cx.theme);
         let mut columns = style.columns(cx.theme);
         if let Some(how) = dimmed(self.reading.as_ref(), cx) {
             backdrop.background = color::inactive(backdrop.background, how);
@@ -556,7 +556,7 @@ mod tests {
         assert_eq!(width, 50.0 + 5.0 + 45.0);
         let lines: Vec<&str> = dump.lines().collect();
         // 16.3 % of the 24 px plot.
-        assert_eq!(lines[0], "fill rect 49,22 1×4 #00FF00/55%");
+        assert_eq!(lines[0], "fill rect 49,22 1×4 #70A9E6/55%");
         assert!(lines[1].starts_with("text \"RAM\""), "{dump}");
         assert!(lines[2].starts_with("text \"5.2 GiB\""), "{dump}");
 

@@ -1124,7 +1124,7 @@ mod tests {
             entry(
                 "g",
                 "image",
-                serde_json::json!({ "color": { "mode": "custom", "color": "#20B7FF" } }),
+                serde_json::json!({ "color": { "mode": "custom", "color": "#FF8040" } }),
             ),
             entry("h", "image", serde_json::json!({ "opacity": 40 })),
         ];
@@ -1203,7 +1203,7 @@ mod tests {
                     "shortcut",
                     serde_json::json!({
                         "target": "C:\\Windows\\explorer.exe",
-                        "color": { "mode": "custom", "color": "#20B7FF" }
+                        "color": { "mode": "custom", "color": "#FF8040" }
                     }),
                 ),
                 entry(

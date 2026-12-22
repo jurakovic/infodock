@@ -73,8 +73,8 @@ mod tests {
     fn top_grows_up_and_bottom_down_unless_unflipped() {
         let plot = RectF::new(0.0, 0.0, 10.0, 21.0);
         let (receive, send) = (history(1.0), history(0.5));
-        let blue = Columns::Solid(Color::rgba(0x20, 0xB7, 0xFF, 0.86));
-        let orange = Columns::Solid(Color::rgba(0xFF, 0xAD, 0x5B, 0.86));
+        let blue = Columns::Solid(Color::rgba(0x40, 0x80, 0xC0, 0.86));
+        let white = Columns::Solid(Color::WHITE.with_alpha(0.86));
         let top = Series {
             history: &receive,
             max: 1.0,
@@ -83,18 +83,18 @@ mod tests {
         let bottom = Series {
             history: &send,
             max: 1.0,
-            columns: orange,
+            columns: white,
         };
         let mut canvas = RecordingCanvas::new(1.0);
         draw(&mut canvas, plot, &top, &bottom, true);
         assert_eq!(
             canvas.dump(),
-            "fill rect 9,0 1×10 #20B7FF/86%\nfill rect 9,11 1×5 #FFAD5B/86%\n"
+            "fill rect 9,0 1×10 #4080C0/86%\nfill rect 9,11 1×5 #FFFFFF/86%\n"
         );
         let mut canvas = RecordingCanvas::new(1.0);
         draw(&mut canvas, plot, &top, &bottom, false);
         assert!(
-            canvas.dump().ends_with("fill rect 9,16 1×5 #FFAD5B/86%\n"),
+            canvas.dump().ends_with("fill rect 9,16 1×5 #FFFFFF/86%\n"),
             "{}",
             canvas.dump()
         );

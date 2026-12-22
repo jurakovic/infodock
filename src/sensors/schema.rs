@@ -529,7 +529,7 @@ mod tests {
             "shadow": "yes",
             "width": 500,
             "mode": 30,
-            "color": { "mode": "custom", "color": "#a0ff9b" },
+            "color": { "mode": "custom", "color": "#ff8040" },
             "opacity": 5.4,
         }));
         let (p, ignored) = resolve(SCHEMA, &stored, &Props::new());
@@ -538,7 +538,7 @@ mod tests {
         assert_eq!(p["shadow"], false);
         assert_eq!(p["width"], 145);
         assert_eq!(p["mode"], 30);
-        assert_eq!(p["color"], json!({ "mode": "custom", "color": "#A0FF9B" }));
+        assert_eq!(p["color"], json!({ "mode": "custom", "color": "#FF8040" }));
         assert_eq!(p["opacity"], 20);
         assert_eq!(p["use24h"], true, "static fallback without a machine value");
         assert_eq!(

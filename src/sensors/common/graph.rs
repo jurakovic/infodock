@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use super::history::History;
 use super::two_line::{self, Align, TwoLine};
-use crate::look::theme::{StatusColors, Theme};
+use crate::look::theme::{self, StatusColors, Theme};
 use crate::platform::{Canvas, Color, RectF, TextEngine};
 use crate::sensors::color;
 use crate::sensors::schema::{FieldKind, Lit, PropField};
@@ -49,7 +49,7 @@ pub const GRID_COLOR: PropField = PropField::new(
     "gridColor",
     FieldKind::ColorMode { dynamic: false },
     "sensor.graph.field.gridColor",
-    Lit::ColorMode("standard", "#A0FF9B"),
+    Lit::ColorMode("standard", "#FFFFFF"),
 );
 pub const GRID_OPACITY: PropField = PropField::new(
     "gridOpacity",
@@ -61,13 +61,13 @@ pub const GRAPH_COLOR: PropField = PropField::new(
     "graphColor",
     FieldKind::ColorMode { dynamic: true },
     "sensor.graph.field.graphColor",
-    Lit::ColorMode("custom", "#00FF00"),
+    Lit::ColorMode("standard", "#FFFFFF"),
 );
 pub const GRAPH_OPACITY: PropField = PropField::new(
     "graphOpacity",
     FieldKind::Opacity { min: 20 },
     "sensor.graph.field.graphOpacity",
-    Lit::Int(55),
+    Lit::Int(theme::GRAPH_OPACITY as i64),
 );
 
 /// The XML keys of a graph's interval, width, background and grid, then `$more`,
@@ -87,9 +87,9 @@ macro_rules! legacy_keys {
 }
 pub(crate) use legacy_keys;
 
-/// The standard colors of a graph's background and grid.
+/// What Standard means for a graph's background; for its grid and columns the theme says
+/// (`Theme::graph`).
 const STANDARD_BACKGROUND: Color = Color::BLACK;
-const STANDARD_GRID: Color = Color::rgba(0xA0, 0xFF, 0x9B, 1.0);
 
 /// A plot's look, as stored: its width, background and grid. Single-series
 /// graphs add their column color ([`GraphStyle`]); dual graphs one per series.
@@ -117,13 +117,18 @@ fn opacity(percent: u32) -> f32 {
     percent.min(100) as f32 / 100.0
 }
 
-/// How a series' columns are colored from its stored color mode and opacity; Standard is the
-/// sensor text color.
-pub fn columns(choice: &ColorChoice, opacity_percent: u32, theme: &Theme) -> Columns {
+/// How a series' columns are colored from its stored color mode and opacity; `standard` is what
+/// Standard means for the series, one of the theme's `graph` colors.
+pub fn columns(
+    choice: &ColorChoice,
+    opacity_percent: u32,
+    standard: Color,
+    theme: &Theme,
+) -> Columns {
     let alpha = opacity(opacity_percent);
     match choice.mode {
         ColorModeKind::Dynamic => Columns::Dynamic(theme.status, alpha),
-        _ => Columns::Solid(color::fixed(choice, theme.sensor_text).with_alpha(alpha)),
+        _ => Columns::Solid(color::fixed(choice, standard).with_alpha(alpha)),
     }
 }
 
@@ -133,11 +138,11 @@ impl PlotStyle {
         (self.width.clamp(50, 150) / 5 * 5) as f32
     }
 
-    pub fn backdrop(&self) -> Backdrop {
+    pub fn backdrop(&self, theme: &Theme) -> Backdrop {
         Backdrop {
             background: color::fixed(&self.bk_color, STANDARD_BACKGROUND)
                 .with_alpha(opacity(self.bk_opacity)),
-            grid: color::fixed(&self.grid_color, STANDARD_GRID)
+            grid: color::fixed(&self.grid_color, theme.graph.grid)
                 .with_alpha(opacity(self.grid_opacity)),
         }
     }
@@ -148,13 +153,18 @@ impl GraphStyle {
         self.plot.plot_width()
     }
 
-    pub fn backdrop(&self) -> Backdrop {
-        self.plot.backdrop()
+    pub fn backdrop(&self, theme: &Theme) -> Backdrop {
+        self.plot.backdrop(theme)
     }
 
     /// The columns' color.
     pub fn columns(&self, theme: &Theme) -> Columns {
-        columns(&self.graph_color, self.graph_opacity, theme)
+        columns(
+            &self.graph_color,
+            self.graph_opacity,
+            theme.graph.first,
+            theme,
+        )
     }
 }
 
@@ -340,19 +350,19 @@ mod tests {
         let mut canvas = RecordingCanvas::new(1.0);
         let plot = plot_rect(RectF::new(10.0, 0.0, 60.0, 28.0), 50.0);
         assert_eq!(plot, RectF::new(10.0, 2.0, 60.0, 26.0));
-        let green = Color::rgba(0, 255, 0, 0.55);
+        let blue = Color::rgba(0x40, 0x80, 0xC0, 0.55);
         let h = history(&[100.0, 0.0, 50.0], 50);
         draw_columns(
             &mut canvas,
             plot,
             &h,
             100.0,
-            Columns::Solid(green),
+            Columns::Solid(blue),
             Growth::Up,
         );
         assert_eq!(
             canvas.dump(),
-            "fill rect 59,14 1×12 #00FF00/55%\nfill rect 57,2 1×24 #00FF00/55%\n"
+            "fill rect 59,14 1×12 #4080C0/55%\nfill rect 57,2 1×24 #4080C0/55%\n"
         );
     }
 
@@ -416,7 +426,7 @@ mod tests {
     fn backdrop_and_grid() {
         let mut canvas = RecordingCanvas::new(1.0);
         let plot = RectF::new(0.0, 2.0, 12.0, 14.0);
-        let grid = Color::rgba(0xA0, 0xFF, 0x9B, 0.5);
+        let grid = Color::WHITE.with_alpha(0.5);
         let backdrop = Backdrop {
             background: Color::BLACK,
             grid,
@@ -425,10 +435,10 @@ mod tests {
         assert_eq!(
             canvas.dump(),
             "fill rect 0,2 12×12 #000000\n\
-             fill rect 5,2 1×12 #A0FF9B/50%\n\
-             fill rect 10,2 1×12 #A0FF9B/50%\n\
-             fill rect 0,9 12×1 #A0FF9B/50%\n\
-             fill rect 0,4 12×1 #A0FF9B/50%\n"
+             fill rect 5,2 1×12 #FFFFFF/50%\n\
+             fill rect 10,2 1×12 #FFFFFF/50%\n\
+             fill rect 0,9 12×1 #FFFFFF/50%\n\
+             fill rect 0,4 12×1 #FFFFFF/50%\n"
         );
         // Transparent layers draw nothing (by default the background and the grid are).
         let mut canvas = RecordingCanvas::new(1.0);

@@ -708,6 +708,7 @@ mod tests {
                         "interval": 3,
                         "gridColor": { "mode": "custom", "color": "#FFFFFF" },
                         "gridOpacity": 20,
+                        "topColor": { "mode": "custom", "color": "#3399CC" },
                         "bottomColor": { "mode": "dynamic", "color": "#000000" },
                         "bottomOpacity": 88,
                         "flipBottom": false
@@ -734,7 +735,12 @@ mod tests {
                 ),
                 (
                     "network-graph".into(),
-                    json!({ "bandwidth": "12500000", "width": 150 })
+                    json!({
+                        "bandwidth": "12500000",
+                        "width": 150,
+                        "topColor": { "mode": "custom", "color": "#3399CC" },
+                        "bottomColor": { "mode": "custom", "color": "#CC9933" }
+                    })
                 ),
             ]
         );

@@ -88,6 +88,30 @@ impl Color {
         }
     }
 
+    /// The opaque color it makes, drawn with its alpha over an opaque `under`.
+    pub fn over(self, under: Self) -> Self {
+        let blend = |over: f32, under: f32| over * self.a + under * (1.0 - self.a);
+        Self {
+            r: blend(self.r, under.r),
+            g: blend(self.g, under.g),
+            b: blend(self.b, under.b),
+            a: 1.0,
+        }
+    }
+
+    /// The color as one that stands out from an opaque `background` by a contrast of `ratio`
+    /// when drawn over it at `opacity`: itself if it does, otherwise lighter or darker by the
+    /// least whole percent of the way to white or black that is enough. White or black where
+    /// even that is not.
+    pub fn standing_out(self, background: Self, opacity: f32, ratio: f32) -> Self {
+        let far = background.black_or_white();
+        let drawn = |color: Self| color.with_alpha(opacity).over(background);
+        (0..=100)
+            .map(|percent| self.mix(far, percent as f32 / 100.0))
+            .find(|color| drawn(*color).contrast(background) >= ratio)
+            .unwrap_or(far)
+    }
+
     /// The color `share` (0–1) of the way to `other`, as they are at the ends. It is mixed in
     /// OKLab, where equal steps look equally far apart, so what lies between two colors is
     /// neither muddy nor darker than both. (OKLab is a linear map of the cube roots below, so
@@ -336,6 +360,28 @@ mod tests {
             Color::rgba(0, 0, 255, 1.0).mix(Color::WHITE, 0.5).to_hex(),
             "#74A3FF"
         );
+    }
+
+    #[test]
+    fn a_color_stands_out_after_the_least_change_that_is_enough() {
+        let blue = Color::rgba(0x00, 0x78, 0xD4, 1.0);
+        assert_eq!(blue.standing_out(Color::BLACK, 1.0, 4.5), blue, "4.64:1");
+        let dark = Color::rgba(0x20, 0x20, 0x24, 1.0);
+        let lighter = blue.standing_out(dark, 1.0, 4.5);
+        assert_eq!(lighter.to_hex(), "#3A8ADB", "3.7:1 as it was");
+        assert!((4.5..4.6).contains(&lighter.contrast(dark)));
+        // Fainter columns need a lighter color to show as well.
+        let faint = blue.standing_out(dark, 0.5, 4.5);
+        assert!(faint.luminance() > lighter.luminance());
+        let drawn = faint.with_alpha(0.5).over(dark);
+        assert_eq!(drawn.a, 1.0);
+        assert!((4.5..4.7).contains(&drawn.contrast(dark)));
+        // Darker on a light background; no color reaches 7:1 on a middle gray.
+        let light = Color::rgba(0xF3, 0xF3, 0xF3, 1.0);
+        let darker = blue.standing_out(light, 1.0, 4.5);
+        assert!(darker.luminance() < blue.luminance());
+        let gray = Color::rgba(0x80, 0x80, 0x80, 1.0);
+        assert_eq!(blue.standing_out(gray, 1.0, 7.0), Color::BLACK);
     }
 
     #[test]

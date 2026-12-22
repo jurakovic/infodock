@@ -42,7 +42,7 @@
     <property name="bk-opacity">0</property>
     <property name="grid-color">col:#FFFFFF</property>
     <property name="grid-opacity">51</property>
-    <property name="graph-top-color">col:#20B7FF</property>
+    <property name="graph-top-color">col:#3399CC</property>
     <property name="graph-top-opacity">219</property>
     <property name="graph-bottom-color">dyn:#000000</property>
     <property name="graph-bottom-opacity">225</property>
@@ -81,9 +81,9 @@
     <property name="bk-opacity">0</property>
     <property name="grid-color">off:#000000</property>
     <property name="grid-opacity">0</property>
-    <property name="graph-top-color">col:#20B7FF</property>
+    <property name="graph-top-color">col:#3399CC</property>
     <property name="graph-top-opacity">219</property>
-    <property name="graph-bottom-color">col:#FFAD5B</property>
+    <property name="graph-bottom-color">col:#CC9933</property>
     <property name="graph-bottom-opacity">219</property>
     <property name="graph-bottom-flip">yes</property>
   </sensor>

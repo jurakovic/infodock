@@ -91,7 +91,7 @@ const DUAL_SCHEMA: &[PropField] = &[
         "topColor",
         FieldKind::ColorMode { dynamic: true },
         "sensor.dual.field.topColor",
-        Lit::ColorMode("custom", "#20B7FF"),
+        Lit::ColorMode("standard", "#FFFFFF"),
     ),
     PropField::new(
         "topOpacity",
@@ -103,7 +103,7 @@ const DUAL_SCHEMA: &[PropField] = &[
         "bottomColor",
         FieldKind::ColorMode { dynamic: true },
         "sensor.dual.field.bottomColor",
-        Lit::ColorMode("custom", "#FFAD5B"),
+        Lit::ColorMode("standard", "#FFFFFF"),
     ),
     PropField::new(
         "bottomOpacity",
@@ -387,7 +387,7 @@ impl Sensor for CpuGraph {
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let style = &self.props.style;
         let plot = graph::plot_rect(cx.rect, style.plot_width());
-        graph::draw_backdrop(canvas, plot, style.backdrop());
+        graph::draw_backdrop(canvas, plot, style.backdrop(cx.theme));
         let columns = style.columns(cx.theme);
         graph::draw_columns(canvas, plot, &self.history, 100.0, columns, Growth::Up);
         if let Some(text) = &self.text {
@@ -519,16 +519,17 @@ impl Sensor for CpuDual {
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let p = &self.props;
         let plot = graph::plot_rect(cx.rect, p.plot.plot_width());
-        graph::draw_backdrop(canvas, plot, p.plot.backdrop());
+        graph::draw_backdrop(canvas, plot, p.plot.backdrop(cx.theme));
+        let colors = cx.theme.graph;
         let top = Series {
             history: &self.top,
             max: 100.0,
-            columns: graph::columns(&p.top_color, p.top_opacity, cx.theme),
+            columns: graph::columns(&p.top_color, p.top_opacity, colors.first, cx.theme),
         };
         let bottom = Series {
             history: &self.bottom,
             max: 100.0,
-            columns: graph::columns(&p.bottom_color, p.bottom_opacity, cx.theme),
+            columns: graph::columns(&p.bottom_color, p.bottom_opacity, colors.second, cx.theme),
         };
         dual_graph::draw(canvas, plot, &top, &bottom, p.flip_bottom);
         if let Some(text) = &self.text {
@@ -611,9 +612,10 @@ mod tests {
         // A 55 px plot (57 rounds down), the gap, and a column for "100%".
         assert_eq!(width, 55.0 + 5.0 + 20.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // Transparent background and grid; the default custom green at 55 %.
-        assert_eq!(lines[0], "fill rect 54,14 1×12 #00FF00/55%");
-        assert_eq!(lines[1], "fill rect 53,2 1×24 #00FF00/55%");
+        // Transparent background and grid; the columns in the accent color, made lighter for a
+        // dark bar, at 55 %.
+        assert_eq!(lines[0], "fill rect 54,14 1×12 #70A9E6/55%");
+        assert_eq!(lines[1], "fill rect 53,2 1×24 #70A9E6/55%");
         assert!(lines[2].starts_with("text \"CPU\""), "{dump}");
         assert!(lines[3].starts_with("text \"50%\""), "{dump}");
     }
@@ -624,7 +626,7 @@ mod tests {
         let mut graph = created(
             &CpuGraphType,
             json!({
-                "graphColor": { "mode": "dynamic", "color": "#00FF00" },
+                "graphColor": { "mode": "dynamic", "color": "#FFFFFF" },
                 "bkOpacity": 50,
                 "gridOpacity": 100,
             }),
@@ -635,7 +637,7 @@ mod tests {
             dump.starts_with("fill rect 0,2 50×24 #000000/50%\n"),
             "{dump}"
         );
-        assert!(dump.contains("#A0FF9B"), "{dump}");
+        assert!(dump.contains("fill rect 5,2 1×24 #FFFFFF\n"), "{dump}");
         assert!(dump.contains("fill rect 49,2 1×24 #FF99A4/55%"), "{dump}");
     }
 
@@ -656,8 +658,8 @@ mod tests {
         // Halves of 11 px (2..13 and 15..26): core0 at 100 % fills the top one up from the
         // middle; core7 does not exist here, so the bottom shows the total (30 %, 3.3 px) down
         // from the middle.
-        assert_eq!(lines[0], "fill rect 49,2 1×11 #20B7FF/86%");
-        assert_eq!(lines[1], "fill rect 49,15 1×3 #FFAD5B/86%");
+        assert_eq!(lines[0], "fill rect 49,2 1×11 #70A9E6/86%");
+        assert_eq!(lines[1], "fill rect 49,15 1×3 #FFFFFF/86%");
         assert!(lines[2].starts_with("text \"CPUs\""), "{dump}");
         let user = CpuSample {
             user: 7.0,

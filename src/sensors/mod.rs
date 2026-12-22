@@ -85,7 +85,7 @@ pub struct ColorChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ColorModeKind {
-    /// The sensor text color.
+    /// What the theme gives the part: the sensor text color, or one of a graph's colors.
     Standard,
     Custom,
     /// The dynamic ramp's color for the value, from good to critical ([`color::ramp`]).

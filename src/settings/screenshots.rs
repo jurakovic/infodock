@@ -507,14 +507,14 @@ fn render_settings_pages() {
     // A color is saved as soon as it is valid; one left incomplete is not shown again.
     nav(popups);
     let popup_background = t("settings.popups.background");
-    retype(&popup_background, "#20b7ff");
+    retype(&popup_background, "#ff8040");
     let background = || app.store.get().settings.popups.background;
-    assert_eq!(background().as_deref(), Some("#20B7FF"));
+    assert_eq!(background().as_deref(), Some("#FF8040"));
     key("f".into());
     nav(general);
     nav(popups);
-    assert_eq!(state.get_popup_background(), "#20B7FF");
-    assert_eq!(background().as_deref(), Some("#20B7FF"));
+    assert_eq!(state.get_popup_background(), "#FF8040");
+    assert_eq!(background().as_deref(), Some("#FF8040"));
     state.invoke_reset("popups.background".into());
     // Leaving the color box and clicking the slider without changing them keep the theme
     // defaults.
@@ -609,7 +609,7 @@ fn render_settings_pages() {
     // Properties: the logo's, then with a custom color; a new Text sensor's.
     super::properties::open_form(&app, &logo, false);
     render("settings-properties-image");
-    state.invoke_prop_color_mode("color".into(), 1, "#20B7FF".into());
+    state.invoke_prop_color_mode("color".into(), 1, "#FF8040".into());
     render("settings-properties-image-custom");
     // The form's boxes are named by their rows.
     let row = |key: &str| -> String {

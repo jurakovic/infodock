@@ -55,7 +55,7 @@ const SCHEMA: &[PropField] = &[
         "topColor",
         FieldKind::ColorMode { dynamic: true },
         "sensor.network.field.topColor",
-        Lit::ColorMode("custom", "#20B7FF"),
+        Lit::ColorMode("standard", "#FFFFFF"),
     ),
     PropField::new(
         "topOpacity",
@@ -67,7 +67,7 @@ const SCHEMA: &[PropField] = &[
         "bottomColor",
         FieldKind::ColorMode { dynamic: true },
         "sensor.network.field.bottomColor",
-        Lit::ColorMode("custom", "#FFAD5B"),
+        Lit::ColorMode("standard", "#FFFFFF"),
     ),
     PropField::new(
         "bottomOpacity",
@@ -284,17 +284,18 @@ impl Sensor for NetworkGraph {
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let p = &self.props;
         let plot = graph::plot_rect(cx.rect, p.plot.plot_width());
-        graph::draw_backdrop(canvas, plot, p.plot.backdrop());
+        graph::draw_backdrop(canvas, plot, p.plot.backdrop(cx.theme));
         let (rx_scale, tx_scale) = self.scales();
+        let colors = cx.theme.graph;
         let top = Series {
             history: &self.rx,
             max: rx_scale,
-            columns: graph::columns(&p.top_color, p.top_opacity, cx.theme),
+            columns: graph::columns(&p.top_color, p.top_opacity, colors.first, cx.theme),
         };
         let bottom = Series {
             history: &self.tx,
             max: tx_scale,
-            columns: graph::columns(&p.bottom_color, p.bottom_opacity, cx.theme),
+            columns: graph::columns(&p.bottom_color, p.bottom_opacity, colors.second, cx.theme),
         };
         dual_graph::draw(canvas, plot, &top, &bottom, p.flip_bottom);
         if let Some(text) = &self.text {
@@ -426,9 +427,9 @@ mod tests {
         let lines: Vec<&str> = dump.lines().collect();
         // Halves of 11 px. Receive is scaled to its 2 MiB/s peak, so the newest 1 MiB/s is half
         // of the upper half; send to 200 KiB/s, so the newest fills the lower half.
-        assert_eq!(lines[0], "fill rect 49,8 1×5 #20B7FF/86%");
-        assert_eq!(lines[1], "fill rect 48,2 1×11 #20B7FF/86%");
-        assert_eq!(lines[2], "fill rect 49,15 1×11 #FFAD5B/86%");
+        assert_eq!(lines[0], "fill rect 49,8 1×5 #70A9E6/86%");
+        assert_eq!(lines[1], "fill rect 48,2 1×11 #70A9E6/86%");
+        assert_eq!(lines[2], "fill rect 49,15 1×11 #FFFFFF/86%");
         assert!(lines[4].starts_with("text \"1.0 MiB/s\""), "{dump}");
         assert!(lines[5].starts_with("text \"200.0 KiB/s\""), "{dump}");
         assert!(

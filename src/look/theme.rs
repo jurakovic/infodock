@@ -51,6 +51,36 @@ impl StatusColors {
     }
 }
 
+/// How opaque a graph's columns are unless its settings say otherwise, percent: those of a graph
+/// with one series, the faintest there are.
+pub const GRAPH_OPACITY: u32 = 55;
+/// The contrast WCAG asks of graphics.
+const GRAPHICS_CONTRAST: f32 = 3.0;
+
+/// What Standard means for the parts of a graph.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GraphColors {
+    /// The columns of a graph's only series, or of a dual graph's top one: the accent color,
+    /// made lighter or darker where it would not show on the bar at [`GRAPH_OPACITY`].
+    pub first: Color,
+    /// The columns of a dual graph's bottom series: the sensor text color, which shows on the
+    /// bar because the text does, and from which most accent colors differ in lightness too.
+    pub second: Color,
+    /// The grid: the sensor text color, neutral behind either series.
+    pub grid: Color,
+}
+
+impl GraphColors {
+    fn of(accent: Color, text: Color, bar: Color) -> Self {
+        let opacity = GRAPH_OPACITY as f32 / 100.0;
+        Self {
+            first: accent.standing_out(bar, opacity, GRAPHICS_CONTRAST),
+            second: text,
+            grid: text,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
     pub id: ThemeId,
@@ -74,6 +104,7 @@ pub struct Theme {
     pub sensor_text: Color,
     /// The status colors that suit the sensor text.
     pub status: StatusColors,
+    pub graph: GraphColors,
     pub sensor_font: Font,
     pub small_size: f32,
     pub medium_size: f32,
@@ -173,6 +204,7 @@ impl Theme {
             gap: s.sensor_spacing as f32,
             sensor_text,
             status: StatusColors::beside(sensor_text),
+            graph: GraphColors::of(os.accent, sensor_text, background),
             sensor_font: Font::new(
                 s.sensors.font.as_deref().unwrap_or(&d.sensor_font),
                 s.sensors.font_style.unwrap_or(d.sensor_font_style),
@@ -429,6 +461,40 @@ mod tests {
         assert_eq!(Theme::resolve(&s, DARK).status, StatusColors::ON_LIGHT);
     }
 
+    /// WCAG's 3:1 for graphics at the opacity graphs have by default, over the themes' own bar
+    /// colors, opaque, whatever accent color Windows has: some of those it offers, and black
+    /// and white.
+    #[test]
+    fn graphs_show_on_dark_and_light_bars_in_any_accent_color() {
+        let bars = [
+            (Settings::modern(), DARK),
+            (Settings::modern(), LIGHT),
+            (Settings::default(), DARK),
+        ];
+        for (settings, os) in bars {
+            for accent in [
+                "#0078D4", "#FFB900", "#E81123", "#107C10", "#744DA9", "#00B7C3", "#4A5459",
+                "#000000", "#FFFFFF",
+            ] {
+                let os = OsAppearance {
+                    accent: hex(accent),
+                    ..os
+                };
+                let t = Theme::resolve(&settings, os);
+                let bar = t.bar_background.with_alpha(1.0);
+                for color in [t.graph.first, t.graph.second] {
+                    let drawn = color.with_alpha(GRAPH_OPACITY as f32 / 100.0).over(bar);
+                    let contrast = drawn.contrast(bar);
+                    assert!(contrast >= 3.0, "{accent} on {bar:?}: {color:?} {contrast}");
+                }
+                assert_eq!(
+                    (t.graph.second, t.graph.grid),
+                    (t.sensor_text, t.sensor_text)
+                );
+            }
+        }
+    }
+
     #[test]
     fn dark_backdrop_follows_the_background() {
         assert!(Theme::resolve(&Settings::modern(), DARK).dark_backdrop());
@@ -453,13 +519,17 @@ mod tests {
     #[test]
     fn follows_the_accent_color() {
         let os = OsAppearance {
-            accent: hex("#E81123"),
+            accent: hex("#FFB900"),
             ..DARK
         };
-        assert_eq!(
-            Theme::resolve(&Settings::default(), os).accent,
-            hex("#E81123")
-        );
+        let t = Theme::resolve(&Settings::default(), os);
+        assert_eq!(t.accent, hex("#FFB900"));
+        assert_eq!(t.graph.first, hex("#FFB900"), "light enough as it is");
+        // The default blue is not: a graph takes it lighter on a dark bar, darker on a light one.
+        let first = |s: &Settings, os| Theme::resolve(s, os).graph.first.to_hex();
+        assert_eq!(first(&Settings::default(), DARK), "#82B3EA");
+        assert_eq!(first(&Settings::modern(), DARK), "#70A9E6");
+        assert_eq!(first(&Settings::modern(), LIGHT), "#004076");
     }
 
     #[test]
