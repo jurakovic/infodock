@@ -8,14 +8,14 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use super::eject;
-use super::folder_browser::{centered, highlight};
+use super::folder_browser::centered;
 use super::icon;
 use super::icon_set::DRIVE;
 use crate::i18n::t;
 use crate::look::theme::Theme;
 use crate::platform::{
-    AccessiblePopup, AccessibleRow, Bitmap, Canvas, Color, Key, Launch, PointF, PointerButton,
-    PopupInput, RectF, Shape, SizeF, TextLayout, TextStyle, Volume,
+    AccessiblePopup, AccessibleRow, Bitmap, Canvas, Key, Launch, PointF, PointerButton, PopupInput,
+    RectF, Shape, SizeF, TextLayout, TextStyle, Volume,
 };
 use crate::sampler::{Change, ChangeSink};
 use crate::sensors::format::{self, Numbers};
@@ -85,25 +85,13 @@ struct RowView {
     ejecting: bool,
 }
 
+#[derive(Default)]
 struct View {
     size: SizeF,
     rows: Vec<RowView>,
     /// *Nothing to eject*.
     message: Option<TextLayout>,
     footer: Option<TextLayout>,
-    highlight: Color,
-}
-
-impl Default for View {
-    fn default() -> Self {
-        Self {
-            size: SizeF::default(),
-            rows: Vec::new(),
-            message: None,
-            footer: None,
-            highlight: Color::TRANSPARENT,
-        }
-    }
 }
 
 pub struct EjectList {
@@ -399,7 +387,6 @@ impl Popup for EjectList {
             cx.text
                 .layout(&t("sensor.ejectUsb.safelyRemove"), &footer_style),
         );
-        self.view.highlight = highlight(cx.theme.popup_background);
         self.view.size
     }
 
@@ -440,7 +427,7 @@ impl Popup for EjectList {
             let marked =
                 matches!(&self.current, Some(Target::Eject(root)) if *root == self.volumes[i].root);
             if marked {
-                canvas.fill(&shape, &view.highlight.into());
+                canvas.fill(&shape, &theme.popup_highlight.into());
             }
             let outline = text.with_alpha(text.a * if row.ejecting { 0.2 } else { 0.4 });
             canvas.stroke(&shape, &outline.into(), 1.0);
@@ -467,7 +454,7 @@ impl Popup for EjectList {
         if self.current == Some(Target::Footer) {
             canvas.fill_rect(
                 RectF::new(origin.x, footer, origin.x + width, footer + ROW),
-                view.highlight,
+                theme.popup_highlight,
             );
         }
         if let Some(label) = &view.footer {
@@ -797,7 +784,7 @@ mod tests {
         list.input(&key(Key::Down), &h.ctx());
         assert_eq!(list.current, Some(Target::Footer));
         let dump = drawn(&list);
-        assert!(dump.contains("fill rect 0,37 300×28 #A9DFFF/40%"), "{dump}");
+        assert!(dump.contains("fill rect 0,37 300×28 #FFFFFF/34%"), "{dump}");
         assert_eq!(list.input(&key(Key::Enter), &h.ctx()), PopupReply::Close);
         assert_eq!(
             h.platform.log(),

@@ -54,8 +54,9 @@ impl StatusColors {
 /// How opaque a graph's columns are unless its settings say otherwise, percent: those of a graph
 /// with one series, the faintest there are.
 pub const GRAPH_OPACITY: u32 = 55;
-/// The contrast WCAG asks of graphics.
+/// The contrast WCAG asks of graphics, and of text.
 const GRAPHICS_CONTRAST: f32 = 3.0;
+const TEXT_CONTRAST: f32 = 4.5;
 
 /// What Standard means for the parts of a graph.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,6 +80,24 @@ impl GraphColors {
             grid: text,
         }
     }
+}
+
+/// The band behind a popup's current row: its text color, faint, over its `background`, opaque.
+/// Only the band says where the keyboard is, so it is as strong as gives it a contrast of 3:1
+/// with the other rows; less where the text on it would fall under 4.5:1, but never too faint
+/// to see.
+fn row_highlight(text: Color, background: Color) -> Color {
+    const FAINTEST: u32 = 15;
+    let band = |percent: u32| text.with_alpha(percent as f32 / 100.0);
+    let readable = |percent: &u32| text.contrast(band(*percent).over(background)) >= TEXT_CONTRAST;
+    let mut percent = FAINTEST;
+    for stronger in (FAINTEST..=100).take_while(readable) {
+        percent = stronger;
+        if band(percent).over(background).contrast(background) >= GRAPHICS_CONTRAST {
+            break;
+        }
+    }
+    band(percent)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -113,6 +132,8 @@ pub struct Theme {
     pub popup_background: Color,
     pub popup_text: Color,
     pub popup_strong_text: Color,
+    /// Behind the row the pointer or the keyboard is on.
+    pub popup_highlight: Color,
     pub popup_font: Font,
     pub popup_font_size: f32,
     pub popup_radius: f32,
@@ -167,11 +188,14 @@ impl Theme {
         } else {
             Material::None
         };
-        let popup_background = s
-            .popups
-            .background
-            .as_deref()
-            .unwrap_or(&d.popup_background);
+        let popup_background = color(
+            s.popups
+                .background
+                .as_deref()
+                .unwrap_or(&d.popup_background),
+            Color::BLACK,
+        );
+        let popup_text = color(&s.popups.text_color, white);
 
         let skin = (!modern).then(|| SkinSpec {
             id: s.classic.skin.clone(),
@@ -212,9 +236,10 @@ impl Theme {
             small_size: if modern { 10.0 } else { 9.0 },
             medium_size: 11.0,
             large_size: 15.0,
-            popup_background: color(popup_background, Color::BLACK)
+            popup_background: popup_background
                 .with_alpha(percent(s.popups.opacity.unwrap_or(d.popup_opacity))),
-            popup_text: color(&s.popups.text_color, white),
+            popup_text,
+            popup_highlight: row_highlight(popup_text, popup_background),
             popup_strong_text: color(&s.popups.strong_text_color, white),
             popup_font: Font::new(
                 s.popups.font.as_deref().unwrap_or(&d.popup_font),
@@ -493,6 +518,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Over an opaque popup: the band stands out from the other rows, and its text reads.
+    #[test]
+    fn the_current_row_stands_out_and_its_text_reads() {
+        let of = |s: &Settings| {
+            let t = Theme::resolve(s, DARK);
+            let background = t.popup_background.with_alpha(1.0);
+            let band = t.popup_highlight.over(background);
+            let (rows, text) = (band.contrast(background), t.popup_text.contrast(band));
+            (t.popup_highlight.to_hex(), rows, text)
+        };
+        let popup = |text: &str, background: &str| {
+            let mut s = Settings::modern();
+            s.popups.text_color = text.into();
+            s.popups.background = Some(background.into());
+            s
+        };
+        let (band, rows, text) = of(&Settings::modern());
+        assert_eq!(band, "#FFFFFF/34%");
+        assert!(rows >= 3.0 && text >= 4.5, "{rows} {text}");
+        let (band, rows, text) = of(&Settings::default());
+        assert_eq!(band, "#FFFFFF/35%", "the classic theme's black");
+        assert!(rows >= 3.0 && text >= 4.5, "{rows} {text}");
+        let (band, rows, text) = of(&popup("#1A1A1A", "#F3F3F3"));
+        assert_eq!(band, "#1A1A1A/48%", "dark text on a light popup");
+        assert!(rows >= 3.0 && text >= 4.5, "{rows} {text}");
+        // Colors with less contrast between them: the text stays readable.
+        let (_, rows, text) = of(&popup("#FFCC00", "#202024"));
+        assert!((2.0..3.0).contains(&rows) && text >= 4.5, "{rows} {text}");
+        assert_eq!(of(&popup("#FFFFFF", "#777777")).0, "#FFFFFF/15%");
     }
 
     #[test]

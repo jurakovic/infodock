@@ -329,6 +329,7 @@ struct Glide {
 }
 
 /// The laid-out content.
+#[derive(Default)]
 struct View {
     size: SizeF,
     header: Option<TextLayout>,
@@ -338,22 +339,6 @@ struct View {
     /// *no items*, *Loading…* or that the folder cannot be read.
     message: Option<TextLayout>,
     list_height: f32,
-    /// The row highlight.
-    highlight: Color,
-}
-
-impl Default for View {
-    fn default() -> Self {
-        Self {
-            size: SizeF::default(),
-            header: None,
-            back: None,
-            rows: Vec::new(),
-            message: None,
-            list_height: 0.0,
-            highlight: Color::TRANSPARENT,
-        }
-    }
 }
 
 pub struct FolderBrowser {
@@ -700,17 +685,6 @@ impl FolderBrowser {
     }
 }
 
-/// The row highlight on a popup background: light blue on dark backgrounds, dark
-/// blue on light ones.
-pub fn highlight(background: Color) -> Color {
-    let luminance = 0.299 * background.r + 0.587 * background.g + 0.114 * background.b;
-    if luminance < 0.5 {
-        Color::rgba(0xA9, 0xDF, 0xFF, 0.40)
-    } else {
-        Color::rgba(0x00, 0x64, 0x9E, 0.55)
-    }
-}
-
 /// Text `text` centered vertically in a band `height` tall from `top`, on whole px.
 pub fn centered(canvas: &dyn Canvas, top: f32, height: f32, text: &TextLayout) -> f32 {
     canvas.snap(top + (height - text.height()) / 2.0)
@@ -819,7 +793,6 @@ impl Popup for FolderBrowser {
         );
         self.level_mut().loading = loading;
         self.view.message = self.message().map(|key| cx.text.layout(&t(key), &style));
-        self.view.highlight = highlight(cx.theme.popup_background);
         self.view.size
     }
 
@@ -834,10 +807,13 @@ impl Popup for FolderBrowser {
             |left: f32, right: f32| RectF::new(left, origin.y, right, origin.y + HEADER);
         match current {
             Some(Target::Header) => {
-                canvas.fill_rect(header_band(origin.x, header_right), view.highlight);
+                canvas.fill_rect(header_band(origin.x, header_right), theme.popup_highlight);
             }
             Some(Target::Back) if back => {
-                canvas.fill_rect(header_band(back_left, origin.x + width), view.highlight);
+                canvas.fill_rect(
+                    header_band(back_left, origin.x + width),
+                    theme.popup_highlight,
+                );
             }
             _ => {}
         }
@@ -879,7 +855,7 @@ impl Popup for FolderBrowser {
             }
             None => (0.0, 0.0),
         };
-        let colors = (view.highlight, theme.popup_text);
+        let colors = (theme.popup_highlight, theme.popup_text);
         if let Some(slide) = &self.slide {
             draw_rows(
                 canvas,
@@ -1518,7 +1494,7 @@ pub(crate) mod tests {
             PopupReply::Redraw
         );
         let dump = drawn(&b);
-        assert!(dump.contains("fill rect 0,48 240×20 #A9DFFF/40%"), "{dump}");
+        assert!(dump.contains("fill rect 0,48 240×20 #FFFFFF/34%"), "{dump}");
         let path = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
         assert_eq!(click(&mut b, &h, row(3), false), PopupReply::Close);
         assert_eq!(click(&mut b, &h, row(4), true), PopupReply::Close);
@@ -1751,17 +1727,5 @@ pub(crate) mod tests {
         assert_eq!(b.poll(&h.ctx()), PopupReply::Relayout);
         b.layout(&h.ctx());
         assert_eq!(texts(&drawn(&b)), ["Data", "a"]);
-    }
-
-    #[test]
-    fn highlights_suit_the_background() {
-        assert_eq!(
-            highlight(Color::rgba(0x20, 0x20, 0x24, 0.92)),
-            Color::rgba(0xA9, 0xDF, 0xFF, 0.40)
-        );
-        assert_eq!(
-            highlight(Color::rgba(0xF3, 0xF3, 0xF3, 1.0)),
-            Color::rgba(0x00, 0x64, 0x9E, 0.55)
-        );
     }
 }
