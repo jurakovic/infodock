@@ -349,7 +349,7 @@
   "sensor.battery.show.percent": "Percentage",
   "sensor.battery.show.timeToFull": "Time until full",
   "sensor.battery.field.smoothTimeToEmpty": "Smooth the time left",
-  "sensor.battery.field.smoothTimeToEmpty.help": "Averages the battery's estimate, which jumps with the load.",
+  "sensor.battery.field.smoothTimeToEmpty.help": "Goes by the average use of the last 10 minutes. The battery's own estimate jumps with the load.",
   "sensor.battery.field.chargingShow": "While charging, show",
   "sensor.battery.field.timeToFullSource": "Time until full",
   "sensor.battery.field.timeToFullSource.help": "Some batteries report no time until full, or an unsteady one.",

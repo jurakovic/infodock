@@ -39,13 +39,12 @@ const ASPECT: f32 = 19.0 / 23.0;
 const LOW: f32 = 15.0;
 /// The level cap is hidden above this share of the level area.
 const CAP_UNTIL: f32 = 0.88;
-/// Smoothing of the time to empty (a moving average).
-const EMPTY_ALPHA: f32 = 0.1;
-/// The calculated time to full follows the charging of this last while: long enough for a
-/// battery that reports whole percentages to pass several of them.
+/// The times worked out here follow this last while: long enough for a charging battery that
+/// reports whole percentages to pass several of them, and for the bursts of a draining one
+/// to even out.
 const WINDOW: Duration = Duration::from_secs(10 * 60);
-/// The window holds at least this much growth, in percentage points, reaching further back
-/// while a battery charges slowly, as it does near full.
+/// A charge's window holds at least this much growth, in percentage points, reaching further
+/// back while a battery charges slowly, as it does near full.
 const GROWTH: f32 = 2.0;
 /// How far back it reaches at most; a battery that grows less in that time has no estimate.
 const LONGEST: Duration = Duration::from_secs(60 * 60);
@@ -403,19 +402,62 @@ impl Charge {
     }
 }
 
-/// What the sensor gathers from sample to sample: the charge in progress, when the computer
-/// went on battery, the smoothed time to empty, and whether this charge was announced.
+/// How fast the battery drained in the last while, oldest first: when, and the percentage
+/// points a minute its estimate of the time left stood for.
+#[derive(Debug, Default)]
+struct Drain {
+    readings: VecDeque<(Instant, f32)>,
+}
+
+impl Drain {
+    /// Adds the battery's estimate, if it has one, and drops the readings the window left.
+    fn add(&mut self, now: Instant, percent: f32, left: Option<Duration>) {
+        if let Some(left) = left.filter(|left| !left.is_zero()) {
+            self.readings.push_back((now, percent / minutes(left)));
+        }
+        while let Some((at, _)) = self.readings.front()
+            && now.saturating_duration_since(*at) > WINDOW
+        {
+            self.readings.pop_front();
+        }
+    }
+
+    /// Minutes until `percent` is used up at the mean speed of the window. Every stretch
+    /// between two readings counts for as long as it lasted, however often the battery was
+    /// read. The speeds are averaged, not the times left they stand for: in those the idle
+    /// moments, each hours long, would outweigh the busy ones.
+    fn time_left(&self, percent: f32) -> Option<f32> {
+        let (first, last) = (self.readings.front()?, self.readings.back()?);
+        let span = minutes(last.0.saturating_duration_since(first.0));
+        let mean = if span > 0.0 {
+            let used: f32 = self
+                .readings
+                .iter()
+                .zip(self.readings.iter().skip(1))
+                .map(|((from, a), (to, b))| {
+                    minutes(to.saturating_duration_since(*from)) * (a + b) / 2.0
+                })
+                .sum();
+            used / span
+        } else {
+            last.1
+        };
+        (mean > 0.0).then(|| percent / mean)
+    }
+}
+
+/// What the sensor gathers from sample to sample: the charge or drain in progress, when the
+/// computer went on battery, and whether this charge was announced.
 #[derive(Debug, Default)]
 struct Tracker {
     charge: Charge,
+    drain: Drain,
     /// Whether the last sample was on AC power.
     on_ac: Option<bool>,
     /// When it went on battery; only known when it was seen.
     unplugged: Option<Instant>,
     /// The time on battery at the last sample.
     in_use: Option<Duration>,
-    /// Minutes.
-    smoothed_empty: Option<f32>,
     alerted: bool,
 }
 
@@ -442,14 +484,10 @@ impl Tracker {
             self.alerted = false;
         }
 
-        match (status, s.time_to_empty) {
-            (Status::Draining { .. }, Some(t)) => {
-                let m = minutes(t);
-                self.smoothed_empty =
-                    Some(self.smoothed_empty.map_or(m, |v| v + EMPTY_ALPHA * (m - v)));
-            }
-            (Status::Draining { .. }, None) => {}
-            _ => self.smoothed_empty = None,
+        if matches!(status, Status::Draining { .. }) {
+            self.drain.add(now, s.percent, s.time_to_empty);
+        } else {
+            self.drain = Drain::default();
         }
     }
 }
@@ -574,12 +612,14 @@ impl BatterySensor {
             .map(|s| status(s, self.props.assume_charged_at()))
     }
 
-    /// The time to empty shown, minutes: the battery's estimate, smoothed if asked.
+    /// The time to empty shown, minutes: the battery's estimate, or at the mean speed of the
+    /// last while if it is to be smoothed.
     fn time_to_empty(&self) -> Option<f32> {
+        let sample = self.sample.as_ref()?;
         if self.props.smooth_time_to_empty {
-            self.track.smoothed_empty
+            self.track.drain.time_left(sample.percent)
         } else {
-            self.sample.as_ref()?.time_to_empty.map(minutes)
+            sample.time_to_empty.map(minutes)
         }
     }
 
@@ -1207,18 +1247,71 @@ mod tests {
         assert_eq!(battery.value(), "1:40");
     }
 
+    /// A drain of readings `(second, percent, minutes left)`.
+    fn drained(readings: impl IntoIterator<Item = (u64, f32, Option<f32>)>) -> Drain {
+        let start = Instant::now();
+        let mut drain = Drain::default();
+        for (second, percent, left) in readings {
+            let left = left.map(|m| Duration::from_secs_f32(m * 60.0));
+            drain.add(start + Duration::from_secs(second), percent, left);
+        }
+        drain
+    }
+
     #[test]
-    fn the_time_to_empty_can_be_smoothed() {
-        let mut track = Tracker::default();
-        let now = Instant::now();
+    fn the_time_left_at_the_mean_speed_of_the_window() {
+        // The first reading alone is the battery's own estimate.
+        assert!(close(
+            drained([(0, 60.0, Some(120.0))]).time_left(60.0),
+            120.0,
+            0.1
+        ));
+        // Half a percent a minute for five minutes, then two: 1.25 on average, 48 minutes.
+        // The mean of the times, 120 and 30 minutes, would be 75.
+        let half = |t: u64| Some(if t < 300 { 120.0 } else { 30.0 });
+        for every in [10, 60] {
+            let steps = (0..=600 / every).map(|i| i * every);
+            let drain = drained(steps.map(|t| (t, 60.0, half(t))));
+            // The change falls between two readings, so within one of them.
+            assert!(close(drain.time_left(60.0), 48.0, 3.0), "every {every} s");
+        }
+        // A burst of extra readings at one moment does not weigh more.
+        let burst = (0..=600).step_by(10).map(|t| (t, 60.0, Some(120.0)));
+        let burst = burst.chain((0..50).map(|_| (600, 60.0, Some(12.0))));
+        assert!(close(drained(burst).time_left(60.0), 120.0, 1.0));
+    }
+
+    #[test]
+    fn the_smoothed_time_left_forgets_what_the_window_left() {
+        // After a gap longer than the window, e.g. asleep, only the new reading counts.
+        let woken = drained([(0, 60.0, Some(120.0)), (3600, 50.0, Some(50.0))]);
+        assert!(close(woken.time_left(50.0), 50.0, 0.1));
+        // Without estimates, the last ones hold until the window has passed them.
+        let silent = |second| drained([(0, 60.0, Some(120.0)), (second, 60.0, None)]);
+        assert!(silent(590).time_left(60.0).is_some());
+        assert_eq!(silent(610).time_left(60.0), None);
+        assert_eq!(drained([(0, 0.0, Some(0.0))]).time_left(0.0), None);
+    }
+
+    /// *Smooth the time left* shows the mean of the window, the rest the battery's estimate;
+    /// plugging in ends the drain.
+    #[test]
+    fn the_time_left_can_be_smoothed() {
+        let h = Harness::new();
+        let smooth = json!({ "onBatteryShow": "time", "smoothTimeToEmpty": true });
+        let mut battery = create(smooth);
         let left = |m: u64| BatterySample {
             time_to_empty: Some(Duration::from_secs(m * 60)),
             ..sample(60.0, false, BatteryState::Discharging)
         };
-        let draining = Status::Draining { low: false };
-        track.update(&left(100), draining, now);
-        track.update(&left(200), draining, now);
-        assert_eq!(track.smoothed_empty, Some(110.0));
+        feed(&h, &mut battery, left(30));
+        assert_eq!(battery.value(), "~ 0:30");
+        battery.track.drain = drained((0..=60).map(|i| (i * 10, 60.0, Some(100.0))));
+        assert_eq!(battery.value(), "~ 1:40");
+        battery.props.smooth_time_to_empty = false;
+        assert_eq!(battery.value(), "~ 0:30");
+        feed(&h, &mut battery, sample(60.0, true, BatteryState::Charging));
+        assert!(battery.track.drain.readings.is_empty());
     }
 
     #[test]

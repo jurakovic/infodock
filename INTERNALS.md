@@ -345,7 +345,7 @@ Formatting (`sensors/format.rs`): sizes and rates in base 1024 with automatic di
 
 A type whose capabilities this machine lacks, and an entry of a type this version does not know, are drawn by `placeholder.rs`: a dimmed, outlined label with a hint that says why; the entry stays in the config unchanged. The picker hides types whose capabilities are missing.
 
-The Battery keeps the readings of a charge in progress for its *Calculated* time until full: the least-squares line through the last ten minutes of them, or through as many more, up to an hour, as it takes to see the charge grow by two percentage points, says when it is full. The time is unknown until the readings span five minutes and those two points, and a charge that pauses starts them anew.
+The Battery keeps the readings of a charge in progress for its *Calculated* time until full: the least-squares line through the last ten minutes of them, or through as many more, up to an hour, as it takes to see the charge grow by two percentage points, says when it is full. The time is unknown until the readings span five minutes and those two points, and a charge that pauses starts them anew. For *Smooth the time left* it keeps how fast each of the battery's estimates of the last ten minutes says it drains, and divides the charge by their mean over that time, so the result does not depend on how often the battery was read.
 
 ## Config
 
