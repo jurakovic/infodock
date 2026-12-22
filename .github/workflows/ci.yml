@@ -153,6 +153,11 @@ jobs:
           path: target/screenshots
           if-no-files-found: ignore
           retention-days: 14
+      # The exe imports only DLLs that are part of Windows, so it starts on a PC without the
+      # Visual C++ runtime, portable or installed; enforced.
+      - name: Imports check
+        shell: pwsh
+        run: .github/scripts/check-imports.ps1 -Exe target/release/infodock.exe
       # Memory, idle CPU and time budgets (INTERNALS.md, Budgets), enforced.
       - name: Memory, CPU and time check
         shell: pwsh

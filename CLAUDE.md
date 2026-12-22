@@ -23,7 +23,7 @@ layouts/             ready-made layouts for Import layout… (`<name>.infodock.j
 docs/                `skins.md` (making a skin pack), `images/` (CI's screenshots the README and `docs/` show) and `screenshots.sh`, which refreshes them
 assets/              artwork embedded in the binary (logo, icons)
 resources/           Windows application manifest
-.github/scripts/     CI helpers (memory, hotkey, Show desktop, drive release and installer checks)
+.github/scripts/     CI helpers (imports, memory, hotkey, Show desktop, drive release and installer checks)
 tests/fixtures/      shared test fixtures (legacy XML, skin packs)
 INTERNALS.md         how the code is built, as it is now
 ```
@@ -48,7 +48,7 @@ INTERNALS.md         how the code is built, as it is now
 | The next release's version, from the tags | `./publish.sh version` |
 | Refresh the docs' screenshots in `docs/images/` from CI's latest successful `master` run, or the run given (needs `gh`; commit the results) | `docs/screenshots.sh [run-id]` |
 
-Cloud sessions run on Linux. `check-win` compiles every `#[cfg(windows)]` path without linking; it needs the `x86_64-pc-windows-msvc` target and `llvm-rc` (installed by the SessionStart hook, together with `libfontconfig-dev` for Slint on Linux). To look at UI changes, render the Settings pages and open the PNGs; the bar renders only on Windows, so look at it in CI's `Infodock_v<version>_screenshots` artifact (the GitHub tools give a download link). Drawing code is tested on Linux against the recording canvas (`platform/recording.rs`). Real Windows behavior is verified by CI (`.github/workflows/ci.yml`: clippy, tests, `--ignored` integration tests, Settings and bar screenshots, NSIS installer and portable exe, budget tests and the memory and time check, the hotkey, Show desktop and drive release checks, a silent install and uninstall).
+Cloud sessions run on Linux. `check-win` compiles every `#[cfg(windows)]` path without linking; it needs the `x86_64-pc-windows-msvc` target and `llvm-rc` (installed by the SessionStart hook, together with `libfontconfig-dev` for Slint on Linux). To look at UI changes, render the Settings pages and open the PNGs; the bar renders only on Windows, so look at it in CI's `Infodock_v<version>_screenshots` artifact (the GitHub tools give a download link). Drawing code is tested on Linux against the recording canvas (`platform/recording.rs`). Real Windows behavior is verified by CI (`.github/workflows/ci.yml`: clippy, tests, `--ignored` integration tests, Settings and bar screenshots, NSIS installer and portable exe, the check of the exe's imports, budget tests and the memory and time check, the hotkey, Show desktop and drive release checks, a silent install and uninstall).
 
 ## Gate before every commit
 

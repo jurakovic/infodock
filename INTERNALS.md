@@ -28,7 +28,7 @@ Infodock is one Rust crate (`infodock`, lib `infodock_lib`). The bar, its hints 
 | Serialization | `serde`, `serde_json`; `quick-xml` for the legacy layout import |
 | Logging | `tracing`, `tracing-appender` (daily files) |
 | Windows resources | `embed-resource`: the exe icon, the application manifest, version information |
-| Packaging | `cargo-packager`: an NSIS per-user installer; the portable exe needs nothing else |
+| Packaging | `cargo-packager`: an NSIS per-user installer; the portable exe needs nothing else, since the C runtime is linked into it (see [Building and releasing](#building-and-releasing)) |
 
 `Cargo.toml` lists the `windows` crate's features and says what each dependency is for.
 
@@ -47,8 +47,8 @@ docs/                skins.md (making a skin pack), images/ (CI's screenshots th
 resources/           the Windows application manifest
 tests/fixtures/      legacy XML layouts (legacy/), a skin pack (skins/)
 .github/workflows/   ci.yml, publish.yml
-.github/scripts/     CI's memory, time, hotkey, Show desktop, drive release and installer checks; the third-party list
-.cargo/config.toml   the `lint` and `check-win` aliases
+.github/scripts/     CI's imports, memory, time, hotkey, Show desktop, drive release and installer checks; the third-party list
+.cargo/config.toml   the `lint` and `check-win` aliases; the C runtime linked statically on Windows
 build.rs             compiles the Slint UI and the Windows resources
 publish.sh           versions, builds, packages and releases
 ```
@@ -529,6 +529,8 @@ Building needs Rust (stable), and on Linux `libfontconfig-dev` for Slint. `cargo
 
 `build.rs` compiles the Slint UI and, for Windows, the resources: the exe icon, the manifest, and the version information from `Cargo.toml`'s version (file version `x.y.z.0`, product version the whole version).
 
+Builds for Windows link the C runtime statically (`+crt-static` in `.cargo/config.toml`), so the exe imports only DLLs that are part of Windows and starts on a PC without the Visual C++ redistributable and its `VCRUNTIME140.dll`. The `RUSTFLAGS` environment variable replaces that file's flags, so a build with it set has to pass the feature itself.
+
 **Versions** follow Semantic Versioning and come from the git tags `v<major>.<minor>.<patch>` (`publish.sh version`): from `master` the next release (`1.0.0` while there is none, then the latest tag of the major stream with its patch, minor or major raised); on another branch the next preview (`1.0.1-preview.1`, then `-preview.2`). While a preview is ahead of the latest release, a bump past it starts a new version and a bump it covers continues it. The stream is the major of the latest release or preview tag; *Base Ver* (`publish.sh -M`) picks an older one. Local builds are `0.0.0`, the version in `Cargo.toml`; CI builds are `<next>-build.<run>`. `publish.sh build` writes the version into `Cargo.toml` for the build and puts the file back after; the app shows it (About, the logo's hint, the log, `meta.lastWrittenWith`).
 
 **Packaging** (`[package.metadata.packager]` in `Cargo.toml`, cargo-packager 0.11.8's NSIS template, pinned in CI): a per-user installer to `%LOCALAPPDATA%\Infodock` without elevation (`asInvoker`), listed under `HKCU` only, with the Start Menu shortcut `Infodock` (AppUserModelID `app.infodock.desktop`) and a desktop shortcut on the finish page's option. For deployments, `/S` installs silently and `/R` starts the app once installed. `/AUTOSTART` writes the `Run` value for the installed exe and clears Task Manager's mark; the app's first run takes it into its setting. An entry naming an exe that is not in place when the installer ends is removed. The installer, before it copies the files, and the uninstaller close a running Infodock, asking first with the template's question unless the run is silent (or a passive install), where Cancel stops them: a section of Infodock's own before the template's (`-CloseRunning`, `-un.CloseRunning`) sends the bar window `WM_CLOSE` and waits up to 10 s for the process to end, so the app quits as on any close request and writes its config, and the template's own check then finds it gone. One that has not quit by then is terminated by the template (`nsis_tauri_utils::KillProcess`), after the question again in an interactive run, and cleans up nothing: Windows removes its AppBar with its window, the tray icon stays until the pointer passes over it, and a config change not yet written (at most 2 s old) is lost. An upgrade that removes the old version first (the reinstall page's choice) runs that version's uninstaller. The uninstaller removes the files, shortcuts, registration, the sign-in entry when it names the installed exe, the install location under `HKCU\Software\jurakovic\Infodock` and the AppUserModelID's registration; an upgrade keeps all but the last. The config, skins and logs stay. The portable build is the bare `infodock.exe` of the same release build, using the same per-user folders.
@@ -545,7 +547,7 @@ Releases are made by hand with the Publish workflow (`.github/workflows/publish.
 | Windows integration | providers on a real machine, locale data, folder listings, links, shell icons, skin packs, the drive watch and the Recycle Bin read drive by drive; the Direct2D renderer drawing the bar, each sensor type and the ready-made layouts to PNG | `cargo test -- --ignored` on Windows; the bar's renders with `cargo test render_bar -- --ignored` |
 | Settings | every page rendered offscreen to PNG and driven with clicks and keys that find their controls by accessible role and name; the accessible names and Tab order; where a dropdown's list opens and how the mouse and keys choose in it; the contract with the window | `cargo test`, the renders with `cargo test render_settings_pages -- --ignored` |
 | Budgets | see [Budgets](#budgets) | `cargo test budget_ -- --ignored --test-threads=1` on Windows; `measure-memory.ps1` |
-| CI checks | the hotkey, Show desktop, releasing a drive Windows locks and watching it again after the unlock, the installer, quitting when `taskkill` or Restart Manager asks | `.github/scripts/` (see [CI](#ci)) |
+| CI checks | the DLLs the exe imports, the hotkey, Show desktop, releasing a drive Windows locks and watching it again after the unlock, the installer, quitting when `taskkill` or Restart Manager asks | `.github/scripts/` (see [CI](#ci)) |
 
 Test support:
 
@@ -560,6 +562,7 @@ Test support:
 
 - **Linux**: `cargo fmt --check`, clippy with warnings as errors, `cargo test`.
 - **Windows**: the version (`publish.sh version`, as `<next>-build.<run>`); clippy; `cargo test`; the integration tests with `--ignored` (the Settings, bar and icon renders included); the budget tests one at a time; the release build and the installer (`publish.sh build`); then on that build:
+  - `check-imports.ps1`: the DLLs the exe imports, as `dumpbin` lists them, each of which must be part of Windows: an API set, or a file in System32 whose version information names Windows as its product. The Visual C++ runtime, which the runner has there too, names Visual Studio, so an exe that imports it fails. The installer carries the same exe.
   - `measure-memory.ps1`: memory, idle CPU and the start times, with the budget tests' records and the app's own log lines, in the job summary; fails above a budget, when a measurement is missing or when the app has to be killed. Its first run opens the welcome page and ends the first run, so the measured run starts with the bar alone. Restart Manager closes the first run, as an installer that uses it would, and `taskkill` without `/f` the measured run; each must quit within 10 s, and one that has to be killed lists its windows in z-order.
   - `check-hotkey.ps1`: a hotkey another app holds, pressed while Settings records one, with the keyboard hook's trace.
   - `check-show-desktop.ps1`: a bar kept behind the windows beside a maximized window, through Win+D, clicks on the bar, a window back from the taskbar, every window minimized and restored, and the taskbar's far corner; each step records what is at the bar, its topmost flag, the foreground window and a screenshot, and the clicks check that the z-order did not change.

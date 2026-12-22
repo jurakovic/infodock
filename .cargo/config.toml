@@ -2,3 +2,8 @@
 [alias]
 lint = "clippy --all-targets -- -D warnings"
 check-win = "clippy --target x86_64-pc-windows-msvc --all-targets -- -D warnings"
+
+# Windows builds link the C runtime into the exe instead of importing VCRUNTIME140.dll, which
+# Windows itself does not have: it comes with the Visual C++ redistributable.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]
