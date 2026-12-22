@@ -354,7 +354,7 @@
   "sensor.battery.field.timeToFullSource": "Time until full",
   "sensor.battery.field.timeToFullSource.help": "Some batteries report no time until full, or an unsteady one.",
   "sensor.battery.timeToFull.os": "As the battery reports it",
-  "sensor.battery.timeToFull.calculated": "Calculated from the charging so far",
+  "sensor.battery.timeToFull.calculated": "Calculated from the last minutes of charging",
   "sensor.battery.field.assumeChargedAt": "Charged at",
   "sensor.battery.field.assumeChargedAt.help": "For batteries that stop charging early, e.g. with a charge limit.",
   "sensor.battery.assume.os": "As Windows reports it",

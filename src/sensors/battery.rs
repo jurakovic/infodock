@@ -3,6 +3,7 @@
 //! the current state and saves it; while charging it can calculate the time to full itself and
 //! tell, once per charge, that the charger can come off.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -38,9 +39,18 @@ const ASPECT: f32 = 19.0 / 23.0;
 const LOW: f32 = 15.0;
 /// The level cap is hidden above this share of the level area.
 const CAP_UNTIL: f32 = 0.88;
-/// Smoothing of the time to empty (a moving average) and of the calculated time to full.
+/// Smoothing of the time to empty (a moving average).
 const EMPTY_ALPHA: f32 = 0.1;
-const FULL_STEPS: f32 = 30.0;
+/// The calculated time to full follows the charging of this last while: long enough for a
+/// battery that reports whole percentages to pass several of them.
+const WINDOW: Duration = Duration::from_secs(10 * 60);
+/// The window holds at least this much growth, in percentage points, reaching further back
+/// while a battery charges slowly, as it does near full.
+const GROWTH: f32 = 2.0;
+/// How far back it reaches at most; a battery that grows less in that time has no estimate.
+const LONGEST: Duration = Duration::from_secs(60 * 60);
+/// The readings an estimate needs span at least this much time.
+const SHORTEST: Duration = Duration::from_secs(5 * 60);
 
 /// Select options: `$head`s, then percentages labeled `80%` and so on.
 macro_rules! levels {
@@ -342,21 +352,62 @@ fn minutes(d: Duration) -> f32 {
     d.as_secs_f32() / 60.0
 }
 
-/// A charge in progress: since when, from which whole percentage, and the calculated time to
-/// full.
-#[derive(Debug, Clone, PartialEq)]
+/// The latest readings of a charge in progress, oldest first: when, and the percentage as the
+/// battery gave it.
+#[derive(Debug, Default)]
 struct Charge {
-    since: Instant,
-    from: f32,
-    /// Minutes; `None` until the charge has grown.
-    estimate: Option<f32>,
+    readings: VecDeque<(Instant, f32)>,
+}
+
+impl Charge {
+    /// Adds a reading and drops the oldest ones no estimate needs: those the window reaches
+    /// without, and those older than it may reach.
+    fn add(&mut self, now: Instant, percent: f32) {
+        self.readings.push_back((now, percent));
+        let age = |at: Instant| now.saturating_duration_since(at);
+        while let (Some(oldest), Some(next)) = (self.readings.front(), self.readings.get(1)) {
+            let enough_without = age(next.0) >= WINDOW && percent - next.1 >= GROWTH;
+            if !enough_without && age(oldest.0) <= LONGEST {
+                break;
+            }
+            self.readings.pop_front();
+        }
+    }
+
+    /// Minutes from the last reading until the charge reaches `target` percent, along the
+    /// line that fits the readings best (least squares), so that the steps of a battery that
+    /// reports whole percentages even out. `None` while the readings say too little.
+    fn time_to(&self, target: f32) -> Option<f32> {
+        let (first, last) = (self.readings.front()?, self.readings.back()?);
+        if last.0.saturating_duration_since(first.0) < SHORTEST || last.1 - first.1 < GROWTH {
+            return None;
+        }
+        let points = || {
+            self.readings
+                .iter()
+                .map(|(at, p)| (minutes(at.saturating_duration_since(first.0)), *p))
+        };
+        let n = self.readings.len() as f32;
+        let (sum_t, sum_p) = points().fold((0.0, 0.0), |(t, p), (dt, dp)| (t + dt, p + dp));
+        let (mean_t, mean_p) = (sum_t / n, sum_p / n);
+        let (spread, common) = points().fold((0.0, 0.0), |(s, c), (t, p)| {
+            let from_mean = t - mean_t;
+            (s + from_mean * from_mean, c + from_mean * (p - mean_p))
+        });
+        let slope = common / spread;
+        if slope <= 0.0 {
+            return None;
+        }
+        let reached = mean_t + (target - mean_p) / slope;
+        Some((reached - minutes(last.0.saturating_duration_since(first.0))).max(0.0))
+    }
 }
 
 /// What the sensor gathers from sample to sample: the charge in progress, when the computer
 /// went on battery, the smoothed time to empty, and whether this charge was announced.
 #[derive(Debug, Default)]
 struct Tracker {
-    charge: Option<Charge>,
+    charge: Charge,
     /// Whether the last sample was on AC power.
     on_ac: Option<bool>,
     /// When it went on battery; only known when it was seen.
@@ -369,8 +420,8 @@ struct Tracker {
 }
 
 impl Tracker {
-    /// Takes a sample at `now` with the status it has, charging up to `target` percent.
-    fn update(&mut self, s: &BatterySample, status: Status, target: f32, now: Instant) {
+    /// Takes a sample at `now` with the status it has.
+    fn update(&mut self, s: &BatterySample, status: Status, now: Instant) {
         if self.on_ac == Some(true) && !s.ac_online {
             self.unplugged = Some(now);
         }
@@ -380,28 +431,14 @@ impl Tracker {
         self.on_ac = Some(s.ac_online);
         self.in_use = self.unplugged.map(|at| now.saturating_duration_since(at));
 
+        // A charge that pauses (full, or Windows holding near full) starts its readings anew.
+        // The alert is not repeated until the charger was unplugged.
         if status == Status::Charging {
-            let p = s.percent.round();
-            let os = s.time_to_full.map(minutes);
-            let charge = self.charge.get_or_insert(Charge {
-                since: now,
-                from: p,
-                estimate: None,
-            });
-            // The time per percent so far, for what is left: the first estimate
-            // errs long, later ones move a thirtieth of the way.
-            if p > charge.from {
-                let elapsed = now.saturating_duration_since(charge.since).as_secs_f32();
-                let estimate = elapsed / (p - charge.from) * (target - p).max(0.0) / 60.0;
-                charge.estimate = Some(match charge.estimate {
-                    None => os.map_or(estimate, |os| os.max(estimate)),
-                    Some(t) => t + (estimate - t) / FULL_STEPS,
-                });
-            }
-        } else if !s.ac_online {
-            // Unplugged: the next charge is a new one. On AC a charge that pauses (full, or
-            // Windows holding near full) goes on, so the alert is not repeated.
-            self.charge = None;
+            self.charge.add(now, s.percent);
+        } else {
+            self.charge = Charge::default();
+        }
+        if !s.ac_online {
             self.alerted = false;
         }
 
@@ -546,11 +583,15 @@ impl BatterySensor {
         }
     }
 
-    /// The time to full shown, minutes: the battery's estimate or the calculated one.
+    /// The time to full shown, minutes: the battery's estimate or the calculated one, up to
+    /// the percentage at which the battery counts as charged.
     fn time_to_full(&self) -> Option<f32> {
         match self.props.time_to_full_source {
             Source::Os => self.sample.as_ref()?.time_to_full.map(minutes),
-            Source::Calculated => self.track.charge.as_ref()?.estimate,
+            Source::Calculated => {
+                let target = self.props.assume_charged_at().unwrap_or(100.0);
+                self.track.charge.time_to(target)
+            }
         }
     }
 
@@ -768,10 +809,8 @@ impl Sensor for BatterySensor {
             return false;
         };
         let before = (self.label(), self.value(), self.hint_text());
-        let assume = self.props.assume_charged_at();
-        let status = status(sample, assume);
-        let target = assume.unwrap_or(100.0);
-        self.track.update(sample, status, target, Instant::now());
+        let status = status(sample, self.props.assume_charged_at());
+        self.track.update(sample, status, Instant::now());
         self.sample = Some(sample.clone());
         // Once per charge: the charger can come off.
         if status == Status::Charging
@@ -1075,41 +1114,97 @@ mod tests {
         );
     }
 
+    /// A charge read every 10 s for `length` minutes, `percent` its charge at a minute.
+    fn charged(length: u32, percent: impl Fn(f32) -> f32) -> Charge {
+        let start = Instant::now();
+        let mut charge = Charge::default();
+        for tick in 0..=length * 6 {
+            let at = Duration::from_secs(u64::from(tick) * 10);
+            charge.add(start + at, percent(minutes(at)));
+        }
+        charge
+    }
+
+    fn close(estimate: Option<f32>, expected: f32, within: f32) -> bool {
+        estimate.is_some_and(|m| (m - expected).abs() <= within)
+    }
+
     #[test]
-    fn the_time_to_full_can_be_calculated() {
+    fn the_time_to_full_follows_the_charging() {
+        // Half a percent a minute from 40 %: 45 % after ten minutes, 110 minutes to go, 90 up
+        // to 90 %.
+        let steady = charged(10, |m| 40.0 + m * 0.5);
+        assert!(close(steady.time_to(100.0), 110.0, 0.1));
+        assert!(close(steady.time_to(90.0), 90.0, 0.1));
+        assert!(close(steady.time_to(45.0), 0.0, 0.1), "never less than 0");
+        // As whole percentages the same charge is a staircase, which the line evens out.
+        let whole = charged(10, |m| (40.0 + m * 0.5).round());
+        assert!(close(whole.time_to(100.0), 110.0, 8.0), "{whole:?}");
+        // The charge slows: once the window has passed, only the new speed counts.
+        let slower = charged(40, |m| {
+            40.0 + if m < 20.0 { m } else { 20.0 + (m - 20.0) / 4.0 }
+        });
+        assert!(close(slower.time_to(100.0), 140.0, 0.1), "{slower:?}");
+    }
+
+    #[test]
+    fn the_time_to_full_needs_time_and_growth() {
+        let fast = |m: f32| 40.0 + m * 2.0;
+        assert_eq!(charged(0, fast).time_to(100.0), None, "a single reading");
+        assert_eq!(charged(4, fast).time_to(100.0), None, "8 % but 4 minutes");
+        assert!(charged(5, fast).time_to(100.0).is_some());
+        // 0.1 % a minute: 2 % after 20 minutes, further back than the window usually reaches.
+        let slow = |m: f32| 95.0 + m * 0.1;
+        assert_eq!(charged(19, slow).time_to(100.0), None);
+        assert!(close(charged(21, slow).time_to(100.0), 29.0, 0.5));
+        // A battery that stands still has none, and its readings do not pile up.
+        let still = charged(3 * 60, |_| 80.0);
+        assert_eq!(still.time_to(100.0), None);
+        assert_eq!(still.readings.len(), 361, "an hour of them");
+    }
+
+    #[test]
+    fn a_charge_ends_when_it_pauses_or_the_charger_goes() {
         let mut track = Tracker::default();
         let t0 = Instant::now();
-        let at = |p: f32, os: Option<u64>| BatterySample {
-            time_to_full: os.map(|m| Duration::from_secs(m * 60)),
-            ..sample(p, true, BatteryState::Charging)
-        };
         let min = |m: u64| t0 + Duration::from_secs(m * 60);
-        track.update(&at(50.0, Some(20)), Status::Charging, 100.0, t0);
-        assert_eq!(track.charge.as_ref().and_then(|c| c.estimate), None);
-        // 2 % in 4 minutes: 2 minutes per percent, 48 % to go: 96 minutes, longer than the
-        // OS's 20.
-        track.update(&at(52.0, Some(20)), Status::Charging, 100.0, min(4));
-        assert_eq!(track.charge.as_ref().and_then(|c| c.estimate), Some(96.0));
-        // Then a thirtieth of the way to each new estimate: 3 % in 9 minutes, 47 % to go is
-        // 141 minutes; 96 + 45/30 = 97.5.
-        track.update(&at(53.0, None), Status::Charging, 100.0, min(9));
-        assert_eq!(track.charge.as_ref().and_then(|c| c.estimate), Some(97.5));
-        // Unplugged: the charge is over.
+        let charging = sample(50.0, true, BatteryState::Charging);
+        track.update(&charging, Status::Charging, t0);
+        track.alerted = true;
         track.update(
-            &sample(53.0, false, BatteryState::Discharging),
-            Status::Draining { low: false },
-            100.0,
-            min(10),
+            &sample(80.0, true, BatteryState::Full),
+            Status::Full,
+            min(1),
         );
-        assert!(track.charge.is_none());
+        assert!(track.charge.readings.is_empty(), "paused");
+        assert!(track.alerted, "still the same charge for the alert");
+        track.update(&charging, Status::Charging, min(2));
+        assert_eq!(track.charge.readings.len(), 1);
+        let draining = Status::Draining { low: false };
+        let on_battery = sample(53.0, false, BatteryState::Discharging);
+        track.update(&on_battery, draining, min(10));
+        assert!(track.charge.readings.is_empty() && !track.alerted);
         assert_eq!(track.in_use, Some(Duration::ZERO), "seen going on battery");
-        track.update(
-            &sample(52.0, false, BatteryState::Discharging),
-            Status::Draining { low: false },
-            100.0,
-            min(82),
-        );
+        track.update(&on_battery, draining, min(82));
         assert_eq!(track.in_use, Some(Duration::from_secs(72 * 60)));
+    }
+
+    /// *Calculated* shows its own estimate, up to *Charged at*, and `*` until it has one.
+    #[test]
+    fn the_calculated_time_to_full_is_shown() {
+        let h = Harness::new();
+        let mut battery = create(json!({
+            "chargingShow": "time", "timeToFullSource": "calculated", "assumeChargedAt": 95
+        }));
+        let charging = BatterySample {
+            time_to_full: Some(Duration::from_secs(20 * 60)),
+            ..sample(45.0, true, BatteryState::Charging)
+        };
+        feed(&h, &mut battery, charging);
+        assert_eq!(battery.value(), "*", "not the battery's own");
+        // 45 % after ten minutes at half a percent each: 100 minutes to 95 %.
+        battery.track.charge = charged(10, |m| 40.0 + m * 0.5);
+        assert_eq!(battery.value(), "1:40");
     }
 
     #[test]
@@ -1121,8 +1216,8 @@ mod tests {
             ..sample(60.0, false, BatteryState::Discharging)
         };
         let draining = Status::Draining { low: false };
-        track.update(&left(100), draining, 100.0, now);
-        track.update(&left(200), draining, 100.0, now);
+        track.update(&left(100), draining, now);
+        track.update(&left(200), draining, now);
         assert_eq!(track.smoothed_empty, Some(110.0));
     }
 
@@ -1206,7 +1301,7 @@ mod tests {
         // The saved props come back: taken in place, keeping the history.
         let saved = props(json!({ "onBatteryShow": "time", "chargingShow": "time" }));
         assert!(battery.reconfigure(&saved));
-        assert!(battery.track.charge.is_some());
+        assert_eq!(battery.track.charge.readings.len(), 1);
         assert!(
             !battery.reconfigure(&props(json!({ "battery": 1 }))),
             "another battery"
