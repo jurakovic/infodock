@@ -66,7 +66,8 @@ const LONGEST: Duration = Duration::from_secs(60 * 60);
 /// The readings an estimate needs span at least this much time.
 const SHORTEST: Duration = Duration::from_secs(5 * 60);
 
-/// Select options: `$head`s, then percentages labeled `80%` and so on.
+/// Select options: `$head`s, then percentages labeled `80%` and so on. The levels go up in
+/// fives, as laptops' charge limits do, from 60 %, the lowest of the usual ones.
 macro_rules! levels {
     ($($head:expr,)* ; $($value:literal),*) => {
         &[$($head,)* $(SelectOption {
@@ -152,7 +153,7 @@ const SCHEMA: &[PropField] = &[
                     label: "sensor.battery.assume.os",
                 },
                 ;
-                95, 96, 97, 98, 99, 100
+                60, 65, 70, 75, 80, 85, 90, 95, 100
             ),
         },
         "sensor.battery.field.assumeChargedAt",
@@ -168,7 +169,7 @@ const SCHEMA: &[PropField] = &[
                     label: "sensor.battery.alert.never",
                 },
                 ;
-                80, 85, 90, 91, 92, 93, 94, 95
+                60, 65, 70, 75, 80, 85, 90, 95
             ),
         },
         "sensor.battery.field.alertAbove",
@@ -177,7 +178,9 @@ const SCHEMA: &[PropField] = &[
     .describe("sensor.battery.field.alertAbove.help"),
 ];
 
-/// The Battery's legacy XML keys; `-1` is the OS's own value or never.
+/// The Battery's legacy XML keys; `-1` is the OS's own value or never. A percentage between
+/// two levels takes the lower one: a battery that rests there still counts as charged, and the
+/// alert does not come too late.
 const LEGACY_KEYS: &[LegacyKey] = &[
     LegacyKey::new("battery", "battery"),
     LegacyKey::options(
@@ -199,9 +202,25 @@ const LEGACY_KEYS: &[LegacyKey] = &[
     LegacyKey::options(
         "assume-charged",
         "assumeChargedAt",
-        &[("-1", Lit::Str("os"))],
+        &[
+            ("-1", Lit::Str("os")),
+            ("96", Lit::Int(95)),
+            ("97", Lit::Int(95)),
+            ("98", Lit::Int(95)),
+            ("99", Lit::Int(95)),
+        ],
     ),
-    LegacyKey::options("alert-level", "alertAbove", &[("-1", Lit::Str("never"))]),
+    LegacyKey::options(
+        "alert-level",
+        "alertAbove",
+        &[
+            ("-1", Lit::Str("never")),
+            ("91", Lit::Int(90)),
+            ("92", Lit::Int(90)),
+            ("93", Lit::Int(90)),
+            ("94", Lit::Int(90)),
+        ],
+    ),
 ];
 
 pub struct BatteryType;
@@ -1473,6 +1492,28 @@ mod tests {
         );
         feed(&h, &mut battery, sample(92.0, true, BatteryState::Charging));
         assert_eq!(h.platform.log().len(), 2);
+    }
+
+    #[test]
+    fn imports_every_legacy_percentage() {
+        let imported = |assume: &str, alert: &str| {
+            let (props, _, warnings) = crate::sensors::test_support::convert_legacy(
+                &BatteryType,
+                &Harness::new().platform,
+                "DockBatteryLife",
+                &[("assume-charged", assume), ("alert-level", alert)],
+            );
+            assert!(warnings.is_empty(), "{assume}, {alert}: {warnings:?}");
+            (
+                props["assumeChargedAt"].clone(),
+                props["alertAbove"].clone(),
+            )
+        };
+        assert_eq!(imported("-1", "-1"), (json!("os"), json!("never")));
+        assert_eq!(imported("95", "80"), (json!(95), json!(80)));
+        assert_eq!(imported("96", "91"), (json!(95), json!(90)));
+        assert_eq!(imported("99", "94"), (json!(95), json!(90)));
+        assert_eq!(imported("100", "95"), (json!(100), json!(95)));
     }
 
     #[test]
