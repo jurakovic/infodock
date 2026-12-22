@@ -170,6 +170,7 @@ mod tests {
             Bitmap, Brush, Canvas, Color, PointF, RectF, Shape, SizeF, TextEngine, TextStyle,
             load_image,
         };
+        use crate::sensors::color;
 
         pub const WIDTH: f32 = 900.0;
 
@@ -252,26 +253,22 @@ mod tests {
             );
             x = column + theme.gap;
 
-            // Graph: one column per px, dynamic colors, grid and background.
+            // Graph: one column per px in the dynamic ramp's colors, over a grid and a background.
             let plot = RectF::new(x, 2.0, x + 60.0, h - 2.0);
-            canvas.fill_rect(plot, Color::BLACK.faded(0.3));
+            canvas.fill_rect(plot, theme.graph.background.with_alpha(0.3));
             let mut gx = plot.left;
             while gx < plot.right {
                 canvas.draw_line(
                     PointF::new(gx + 0.5, plot.top),
                     PointF::new(gx + 0.5, plot.bottom),
-                    &Color::rgba(0xA0, 0xFF, 0x9B, 0.15).into(),
+                    &theme.graph.grid.with_alpha(0.15).into(),
                     1.0,
                 );
                 gx += 5.0;
             }
             for i in 0..60 {
                 let v = 0.5 + 0.45 * (i as f32 / 60.0 * TAU * 1.5).sin();
-                let color = if v < 0.5 {
-                    Color::rgba((v * 510.0).round() as u8, 255, 0, 0.55)
-                } else {
-                    Color::rgba(255, ((1.0 - v) * 510.0).round() as u8, 0, 0.55)
-                };
+                let color = color::ramp(v, theme.status).with_alpha(0.55);
                 let left = plot.left + i as f32;
                 canvas.fill_rect(
                     RectF::new(
