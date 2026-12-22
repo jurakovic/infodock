@@ -435,8 +435,8 @@ impl BarHost for AppHost {
         });
     }
 
-    fn appearance_changed(&self, appearance: crate::platform::OsAppearance) {
-        settings::appearance_changed(appearance);
+    fn appearance_changed(&self, _: crate::platform::OsAppearance) {
+        settings::appearance_changed(&self.0);
     }
 
     fn set_sensor_state(&self, id: &str, state: crate::sensors::State) {

@@ -8,8 +8,9 @@ use crate::config::model::{
 };
 use crate::config::patch::{apply_settings_patch, merge};
 use crate::i18n::t_args;
-use crate::platform::MonitorInfo;
+use crate::look::theme::Theme;
 use crate::platform::geometry::{floating_rect, to_physical};
+use crate::platform::{MonitorInfo, OsAppearance};
 
 /// Settings pages in navigation order; the window's `Pages` global numbers the
 /// last ones and those the navigation does not list.
@@ -219,9 +220,9 @@ pub fn choice_index(settings: &Value, choice: &Choice) -> i32 {
 }
 
 /// The value in effect at a dotted path: the stored one, or the theme's default for a
-/// theme-dependent setting stored as `null`; `None` for an unknown path. `os_dark`: the OS apps
-/// are dark, for the modern bar's light look with `colorScheme: system`.
-pub fn in_effect(settings: &Settings, os_dark: bool, path: &str) -> Option<Value> {
+/// theme-dependent setting stored as `null`; `None` for an unknown path. The OS appearance is
+/// for the modern bar's light look with `colorScheme: system` and the accent color.
+pub fn in_effect(settings: &Settings, os: OsAppearance, path: &str) -> Option<Value> {
     let json = serde_json::to_value(settings).ok()?;
     let stored = value_at(&json, path)?;
     if !stored.is_null() {
@@ -230,7 +231,7 @@ pub fn in_effect(settings: &Settings, os_dark: bool, path: &str) -> Option<Value
     let d = ThemeDefaults::of(settings.theme);
     let default = match path {
         "bar.height" => Value::from(d.bar_height),
-        "background.color" if settings.light_bar(os_dark) => Value::from(LIGHT_BAR_BACKGROUND),
+        "background.color" if settings.light_bar(os.dark) => Value::from(LIGHT_BAR_BACKGROUND),
         "background.color" => Value::from(d.background_color),
         "background.opacity" => Value::from(d.background_opacity),
         "background.material" => serde_json::to_value(d.background_material).ok()?,
@@ -238,6 +239,9 @@ pub fn in_effect(settings: &Settings, os_dark: bool, path: &str) -> Option<Value
         "sensors.fontStyle" => serde_json::to_value(d.sensor_font_style).ok()?,
         "popups.background" => Value::from(d.popup_background),
         "popups.opacity" => Value::from(d.popup_opacity),
+        "popups.strongTextColor" => {
+            Value::from(Theme::resolve(settings, os).popup_strong_text.to_hex())
+        }
         "popups.font" => Value::from(d.popup_font),
         "popups.fontStyle" => serde_json::to_value(d.popup_font_style).ok()?,
         _ => Value::Null,
@@ -249,9 +253,9 @@ pub fn in_effect(settings: &Settings, os_dark: bool, path: &str) -> Option<Value
 /// at the theme's value (a color box losing the focus, a slider clicked without moving) stays
 /// `null` and keeps following the theme. An invalid value counts as a change, so
 /// saving it reports why.
-pub fn changes(settings: &Settings, os_dark: bool, path: &str, value: &Value) -> bool {
+pub fn changes(settings: &Settings, os: OsAppearance, path: &str, value: &Value) -> bool {
     apply_settings_patch(settings, &patch(path, value.clone())).map_or(true, |next| {
-        in_effect(&next, os_dark, path) != in_effect(settings, os_dark, path)
+        in_effect(&next, os, path) != in_effect(settings, os, path)
     })
 }
 
@@ -441,7 +445,19 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::platform::Rect;
+    use crate::platform::{Color, Rect};
+
+    /// The OS apps' two looks, with Windows' default accent color.
+    const DARK: OsAppearance = OsAppearance {
+        dark: true,
+        transparency: true,
+        accent: Color::rgba(0x00, 0x78, 0xD4, 1.0),
+        animations: true,
+    };
+    const LIGHT: OsAppearance = OsAppearance {
+        dark: false,
+        ..DARK
+    };
 
     #[test]
     fn floating_width_keeps_the_place_or_centers() {
@@ -525,20 +541,20 @@ mod tests {
     fn theme_defaults_are_in_effect_until_set() {
         let modern = Settings::modern();
         assert_eq!(
-            in_effect(&modern, true, "popups.background"),
+            in_effect(&modern, DARK, "popups.background"),
             Some(json!("#202024"))
         );
-        assert_eq!(in_effect(&modern, true, "bar.height"), Some(json!(28)));
+        assert_eq!(in_effect(&modern, DARK, "bar.height"), Some(json!(28)));
         assert_eq!(
-            in_effect(&modern, true, "sensors.fontStyle"),
+            in_effect(&modern, DARK, "sensors.fontStyle"),
             Some(json!("semibold"))
         );
         assert_eq!(
-            in_effect(&modern, true, "sensors.textColor"),
+            in_effect(&modern, DARK, "sensors.textColor"),
             Some(json!("#FFFFFF"))
         );
-        assert_eq!(in_effect(&modern, true, "bar.floating"), Some(Value::Null));
-        assert_eq!(in_effect(&modern, true, "bar.nope"), None);
+        assert_eq!(in_effect(&modern, DARK, "bar.floating"), Some(Value::Null));
+        assert_eq!(in_effect(&modern, DARK, "bar.nope"), None);
         let defaults = serde_json::to_value(&modern).expect("serializable");
         for path in [
             "bar.height",
@@ -549,13 +565,14 @@ mod tests {
             "sensors.fontStyle",
             "popups.background",
             "popups.opacity",
+            "popups.strongTextColor",
             "popups.font",
             "popups.fontStyle",
         ] {
             assert_eq!(value_at(&defaults, path), Some(&Value::Null), "{path}");
-            let value = in_effect(&modern, true, path).unwrap_or_default();
+            let value = in_effect(&modern, DARK, path).unwrap_or_default();
             assert!(!value.is_null(), "{path} has no theme default");
-            assert!(!changes(&modern, true, path, &value), "{path}");
+            assert!(!changes(&modern, DARK, path, &value), "{path}");
         }
 
         let mut classic = Settings {
@@ -563,14 +580,31 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(
-            in_effect(&classic, true, "popups.background"),
+            in_effect(&classic, DARK, "popups.background"),
             Some(json!("#000000"))
         );
         classic.popups.background = Some("#202024".into());
         assert_eq!(
-            in_effect(&classic, true, "popups.background"),
+            in_effect(&classic, DARK, "popups.background"),
             Some(json!("#202024"))
         );
+    }
+
+    #[test]
+    fn the_popups_strong_color_follows_the_accent_color_until_set() {
+        let path = "popups.strongTextColor";
+        let mut settings = Settings::modern();
+        assert_eq!(in_effect(&settings, DARK, path), Some(json!("#3A8ADB")));
+        let yellow = OsAppearance {
+            accent: Color::rgba(0xFF, 0xB9, 0x00, 1.0),
+            ..DARK
+        };
+        assert_eq!(in_effect(&settings, yellow, path), Some(json!("#FFB900")));
+        // Leaving the color box keeps following it.
+        assert!(!changes(&settings, yellow, path, &json!("#FFB900")));
+        assert!(changes(&settings, yellow, path, &json!("#3A8ADB")));
+        settings.popups.strong_text_color = Some("#102030".into());
+        assert_eq!(in_effect(&settings, yellow, path), Some(json!("#102030")));
     }
 
     #[test]
@@ -579,18 +613,18 @@ mod tests {
         // OS in light mode: the light look's background is the theme's color, so
         // leaving the color box keeps following it.
         assert_eq!(
-            in_effect(&settings, false, "background.color"),
+            in_effect(&settings, LIGHT, "background.color"),
             Some(json!("#F3F3F3"))
         );
         assert!(!changes(
             &settings,
-            false,
+            LIGHT,
             "background.color",
             &json!("#F3F3F3")
         ));
         assert!(changes(
             &settings,
-            false,
+            LIGHT,
             "background.color",
             &json!("#1C1C1F")
         ));
@@ -600,13 +634,13 @@ mod tests {
             ..Settings::modern()
         };
         assert_eq!(
-            in_effect(&dark, false, "background.color"),
+            in_effect(&dark, LIGHT, "background.color"),
             Some(json!("#1C1C1F"))
         );
         let mut yellow = Settings::modern();
         yellow.sensors.text_color = "#FFCC00".into();
         assert_eq!(
-            in_effect(&yellow, false, "background.color"),
+            in_effect(&yellow, LIGHT, "background.color"),
             Some(json!("#1C1C1F"))
         );
     }
@@ -617,27 +651,27 @@ mod tests {
         // The theme's values: nothing to save, the settings stay `null`.
         assert!(!changes(
             &settings,
-            true,
+            DARK,
             "popups.background",
             &json!("#202024")
         ));
-        assert!(!changes(&settings, true, "popups.opacity", &json!(92)));
-        assert!(!changes(&settings, true, "bar.height", &json!(28)));
+        assert!(!changes(&settings, DARK, "popups.opacity", &json!(92)));
+        assert!(!changes(&settings, DARK, "bar.height", &json!(28)));
         assert!(!changes(
             &settings,
-            true,
+            DARK,
             "sensors.textColor",
             &json!("#FFFFFF")
         ));
         // Anything else is saved.
         assert!(changes(
             &settings,
-            true,
+            DARK,
             "popups.background",
             &json!("#202025")
         ));
-        assert!(changes(&settings, true, "popups.opacity", &json!(91)));
-        assert!(changes(&settings, true, "bar.height", &json!(30)));
+        assert!(changes(&settings, DARK, "popups.opacity", &json!(91)));
+        assert!(changes(&settings, DARK, "bar.height", &json!(30)));
         // A value set explicitly is kept as it is.
         let pinned = Settings {
             popups: crate::config::model::PopupSettings {
@@ -648,13 +682,13 @@ mod tests {
         };
         assert!(!changes(
             &pinned,
-            true,
+            DARK,
             "popups.background",
             &json!("#202024")
         ));
         // Invalid: saving it reports the error.
-        assert!(changes(&settings, true, "popups.opacity", &json!("x")));
-        assert!(changes(&settings, true, "nope", &json!(1)));
+        assert!(changes(&settings, DARK, "popups.opacity", &json!("x")));
+        assert!(changes(&settings, DARK, "nope", &json!(1)));
     }
 
     /// Settings no page shows, which no *Restore defaults* changes.

@@ -570,7 +570,7 @@
   "settings.popups.opacity.default": "The theme default is {value} %.",
   "settings.popups.textColor": "Text color",
   "settings.popups.strongTextColor": "Highlight color",
-  "settings.popups.strongTextColor.help": "For weekends in the calendar and other highlights.",
+  "settings.popups.strongTextColor.help": "For weekends in the calendar and the line under a menu's title. The theme default, from Windows' accent color, is {value}.",
   "settings.popups.fontSize": "Text size",
   "settings.popups.shadow": "Shadow",
   "settings.popups.showDelay": "Delay before a popup shows",

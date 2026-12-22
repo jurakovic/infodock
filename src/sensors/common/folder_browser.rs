@@ -1251,7 +1251,7 @@ pub(crate) mod tests {
         );
         let dump = drawn(&b);
         // The 2 px line below the header, in the strong text color; rows clipped to the list.
-        assert!(dump.contains("fill rect 0,24 240×2 #93ECFF"), "{dump}");
+        assert!(dump.contains("fill rect 0,24 240×2 #3A8ADB"), "{dump}");
         assert!(dump.contains("clip 0,28 240×292"), "{dump}");
         assert_eq!(b.kind(), "folder-browser");
         assert_eq!(b.align(), PopupAlign::LeftEdge);

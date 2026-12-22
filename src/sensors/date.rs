@@ -720,10 +720,10 @@ mod tests {
                 .nth(today - 1)
                 .is_some_and(|l| l.starts_with("fill rounded"))
         );
-        // Weekends in the strong color (#93ECFF by default): Saturday's header, not Monday's.
+        // Weekends in the strong color (the accent color, as text): Saturday's header, not Monday's.
         let lines: Vec<&str> = dump.lines().collect();
         assert!(
-            lines[5].ends_with("#93ECFF") && lines[0].ends_with("#FFFFFF"),
+            lines[5].ends_with("#3A8ADB") && lines[0].ends_with("#FFFFFF"),
             "{dump}"
         );
 

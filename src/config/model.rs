@@ -290,7 +290,8 @@ pub struct PopupSettings {
     pub background: Option<String>,
     /// Percent; `None` = theme default.
     pub opacity: Option<u32>,
-    pub strong_text_color: String,
+    /// `None` = theme default, which the theme makes from the accent color.
+    pub strong_text_color: Option<String>,
     pub text_color: String,
     /// `None` = theme default.
     pub font: Option<String>,
@@ -322,7 +323,7 @@ impl Default for PopupSettings {
         Self {
             background: None,
             opacity: None,
-            strong_text_color: "#93ECFF".into(),
+            strong_text_color: None,
             text_color: "#FFFFFF".into(),
             font: None,
             font_style: None,
@@ -528,9 +529,11 @@ impl Settings {
         self.sensors.inactive_opacity = self.sensors.inactive_opacity.min(100);
         self.popups.background = self.popups.background.take().and_then(normalize_color);
         self.popups.opacity = self.popups.opacity.map(|o| o.min(100));
-        self.popups.strong_text_color =
-            normalize_color(std::mem::take(&mut self.popups.strong_text_color))
-                .unwrap_or(d.popups.strong_text_color);
+        self.popups.strong_text_color = self
+            .popups
+            .strong_text_color
+            .take()
+            .and_then(normalize_color);
         self.popups.text_color = normalize_color(std::mem::take(&mut self.popups.text_color))
             .unwrap_or(d.popups.text_color);
         self.popups.font_size = self.popups.font_size.clamp(9, 15);

@@ -131,6 +131,8 @@ pub struct Theme {
     /// Background with the configured opacity as alpha.
     pub popup_background: Color,
     pub popup_text: Color,
+    /// Weekends in the calendar, the line under a menu's title: the accent color, made lighter
+    /// or darker where text in it would not read on the popup, unless the user set another.
     pub popup_strong_text: Color,
     /// Behind the row the pointer or the keyboard is on.
     pub popup_highlight: Color,
@@ -196,6 +198,12 @@ impl Theme {
             Color::BLACK,
         );
         let popup_text = color(&s.popups.text_color, white);
+        let accent_text = os.accent.standing_out(popup_background, 1.0, TEXT_CONTRAST);
+        let popup_strong_text = s
+            .popups
+            .strong_text_color
+            .as_deref()
+            .map_or(accent_text, |c| color(c, accent_text));
 
         let skin = (!modern).then(|| SkinSpec {
             id: s.classic.skin.clone(),
@@ -240,7 +248,7 @@ impl Theme {
                 .with_alpha(percent(s.popups.opacity.unwrap_or(d.popup_opacity))),
             popup_text,
             popup_highlight: row_highlight(popup_text, popup_background),
-            popup_strong_text: color(&s.popups.strong_text_color, white),
+            popup_strong_text,
             popup_font: Font::new(
                 s.popups.font.as_deref().unwrap_or(&d.popup_font),
                 s.popups.font_style.unwrap_or(d.popup_font_style),
@@ -518,6 +526,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_popups_strong_color_is_the_accent_color_as_text() {
+        let strong = |s: &Settings, accent: &str| {
+            let os = OsAppearance {
+                accent: hex(accent),
+                ..DARK
+            };
+            let t = Theme::resolve(s, os);
+            let contrast = t.popup_strong_text.contrast(t.popup_background);
+            assert!(contrast >= 4.5, "{accent}: {contrast}");
+            t.popup_strong_text.to_hex()
+        };
+        let mut s = Settings::modern();
+        assert_eq!(strong(&s, "#0078D4"), "#3A8ADB", "3.7:1 as it is");
+        assert_eq!(strong(&s, "#FFB900"), "#FFB900");
+        assert_eq!(strong(&Settings::default(), "#0078D4"), "#0078D4");
+        s.popups.background = Some("#F3F3F3".into());
+        assert_eq!(strong(&s, "#FFB900"), "#8F6600", "darker on a light popup");
+        s.popups.strong_text_color = Some("#123456".into());
+        assert_eq!(strong(&s, "#FFB900"), "#123456");
     }
 
     /// Over an opaque popup: the band stands out from the other rows, and its text reads.

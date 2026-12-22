@@ -527,6 +527,19 @@ fn render_settings_pages() {
     let popups_settings = app.store.get().settings.popups;
     assert_eq!(popups_settings.background, None);
     assert_eq!(popups_settings.opacity, None);
+    // The highlight color is the accent color until set, and again after a reset.
+    let strong = || app.store.get().settings.popups.strong_text_color;
+    let from_accent = state.get_popup_strong_color_default();
+    assert_eq!(state.get_popup_strong_color(), from_accent);
+    retype(&t("settings.popups.strongTextColor"), "#ff8040");
+    assert_eq!(strong().as_deref(), Some("#FF8040"));
+    refill();
+    assert!(state.get_popup_strong_color_customized());
+    assert_eq!(state.get_popup_strong_color_default(), from_accent);
+    state.invoke_reset("popups.strongTextColor".into());
+    refill();
+    assert_eq!(strong(), None);
+    assert_eq!(state.get_popup_strong_color(), from_accent);
 
     // Start with Windows is saved at once (nothing starts at sign-in on Linux).
     nav(general);

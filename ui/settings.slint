@@ -253,6 +253,8 @@ export global SettingsState {
     in property <int> popup-opacity-default;
     in-out property <string> popup-text-color;
     in-out property <string> popup-strong-color;
+    in property <bool> popup-strong-color-customized;
+    in property <string> popup-strong-color-default;
     in-out property <int> popup-font;
     in property <[string]> popup-font-styles;
     in-out property <int> popup-font-style;
@@ -1694,12 +1696,18 @@ component PopupsPage inherits VerticalLayout {
 
     Row {
         label: I18n.tr("settings.popups.strongTextColor");
-        help: I18n.tr("settings.popups.strongTextColor.help");
-        ColorField {
-            label: I18n.tr("settings.popups.strongTextColor");
-            value <=> SettingsState.popup-strong-color;
-            accepted(text) => {
-                SettingsState.set-color("popups.strongTextColor", text);
+        help: I18n.tr-with("settings.popups.strongTextColor.help", "value", SettingsState.popup-strong-color-default);
+        WithReset {
+            customized: SettingsState.popup-strong-color-customized;
+            reset => {
+                SettingsState.reset("popups.strongTextColor");
+            }
+            ColorField {
+                label: I18n.tr("settings.popups.strongTextColor");
+                value <=> SettingsState.popup-strong-color;
+                accepted(text) => {
+                    SettingsState.set-color("popups.strongTextColor", text);
+                }
             }
         }
     }

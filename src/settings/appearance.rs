@@ -19,7 +19,7 @@ use crate::i18n::{t, t_args};
 use crate::look::skins::pack::{self, PackEntry};
 use crate::look::skins::{self, BuiltIn, CUSTOM};
 use crate::look::theme::Theme;
-use crate::platform::{Bitmap, OsAppearance};
+use crate::platform::Bitmap;
 use crate::ui;
 
 /// The page index of Appearance in the window.
@@ -246,8 +246,8 @@ pub(super) fn fill(open: &mut Open, app: &App, settings: &Settings) {
         },
         ..settings.clone()
     };
-    let os_dark = app.platform.appearance().dark;
-    let theme_color = model::in_effect(&uncustomized, os_dark, "background.color")
+    let os = app.platform.appearance();
+    let theme_color = model::in_effect(&uncustomized, os, "background.color")
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_else(|| defaults.background_color.clone());
     state.set_background_color(background.color.as_deref().unwrap_or(&theme_color).into());
@@ -270,7 +270,7 @@ pub(super) fn fill(open: &mut Open, app: &App, settings: &Settings) {
     state.set_material(model::material_index(
         background.material.and_then(id).as_deref(),
     ));
-    state.set_material_available(app.platform.appearance().transparency);
+    state.set_material_available(os.transparency);
 
     let classic = &settings.classic;
     state.set_custom_skin(classic.custom_skin.as_str().into());
@@ -362,15 +362,6 @@ fn browse(app: &Arc<App>) {
     if let Some(path) = picked {
         save(app, model::patch("classic.customSkin", Value::String(path)));
     }
-}
-
-/// The OS appearance changed while Settings may be open: *Material* follows transparency
-/// effects at once, as the bar does, without waiting for the page to be shown again.
-pub(super) fn os_changed(appearance: OsAppearance) {
-    with_open(|open| {
-        let state = open.window.global::<ui::SettingsState>();
-        state.set_material_available(appearance.transparency);
-    });
 }
 
 /// The skins folder changed: the bar draws its skin again, the page lists the folder again.

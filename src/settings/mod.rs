@@ -33,9 +33,10 @@ use serde_json::Value;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::app::App;
-use crate::config::model::{Settings, WindowPlace};
+use crate::config::model::{PopupSettings, Settings, WindowPlace};
 use crate::config::patch::apply_settings_patch;
 use crate::config::{Config, ConfigError};
+use crate::look::theme::Theme;
 use crate::platform::geometry::DEFAULT_FLOATING_WIDTH;
 use crate::{hotkey, ui};
 pub use window::dialogs;
@@ -168,10 +169,14 @@ pub fn batteries_changed(names: Vec<String>) {
     }
 }
 
-/// The OS appearance changed (bar thread): the Appearance page shows whether a material can be
-/// chosen now. A switch between light and dark also reaches the window itself.
-pub fn appearance_changed(appearance: crate::platform::OsAppearance) {
-    let queued = slint::invoke_from_event_loop(move || appearance::os_changed(appearance));
+/// The OS appearance changed (bar thread): the open window shows what follows from it at once, as
+/// the bar does: whether a material can be chosen, the theme's colors. A switch between light and
+/// dark also reaches the window itself.
+pub fn appearance_changed(app: &Arc<App>) {
+    let app = Arc::clone(app);
+    let queued = slint::invoke_from_event_loop(move || {
+        with_open_mut(|open| fill(open, &app, &app.store.get().settings));
+    });
     if queued.is_err() {
         tracing::debug!("an appearance change arrived after the event loop ended");
     }
@@ -589,7 +594,19 @@ fn fill(open: &mut Open, app: &App, settings: &Settings) {
     state.set_popup_opacity_customized(popups.opacity.is_some());
     state.set_popup_opacity_default(defaults.popup_opacity as i32);
     state.set_popup_text_color(popups.text_color.as_str().into());
-    state.set_popup_strong_color(popups.strong_text_color.as_str().into());
+    let uncustomized = Settings {
+        popups: PopupSettings {
+            strong_text_color: None,
+            ..popups.clone()
+        },
+        ..settings.clone()
+    };
+    let os = app.platform.appearance();
+    let theme_color = Theme::resolve(&uncustomized, os).popup_strong_text.to_hex();
+    let strong = popups.strong_text_color.as_deref();
+    state.set_popup_strong_color(strong.unwrap_or(&theme_color).into());
+    state.set_popup_strong_color_customized(strong.is_some());
+    state.set_popup_strong_color_default(theme_color.into());
     state.set_popup_font(model::font_index(&open.fonts, popups.font.as_deref()));
     state.set_popup_font_styles(strings(&model::font_style_labels(&style_id(
         defaults.popup_font_style,
@@ -660,8 +677,8 @@ fn report(app: &Arc<App>, result: &Result<Config, SaveError>) {
 /// Saves `value` at `path` if that changes what is in effect, so a color box losing the focus
 /// or a slider clicked without moving leaves a theme default `null`.
 fn save_change(app: &Arc<App>, path: &str, value: Value) {
-    let os_dark = app.platform.appearance().dark;
-    if model::changes(&app.store.get().settings, os_dark, path, &value) {
+    let os = app.platform.appearance();
+    if model::changes(&app.store.get().settings, os, path, &value) {
         save(app, model::patch(path, value));
         return;
     }
