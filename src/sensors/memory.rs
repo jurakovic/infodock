@@ -19,7 +19,7 @@ use super::{
     Category, ClickResult, ColorChoice, DrawCtx, HintContent, LayoutCtx, Props, Sensor, SensorCtx,
     SensorType, State, color, typed,
 };
-use crate::i18n::{t, t_args};
+use crate::i18n::t;
 use crate::look::theme::Inactive;
 use crate::platform::Canvas;
 use crate::sampler::{Sample, Topic, TopicRequest};
@@ -86,7 +86,7 @@ impl Kind {
         if self == Kind::Swap && r.absent() {
             return t("sensor.swap.hint.none");
         }
-        let bytes = |n: u64| format::bytes(n, None, numbers);
+        let bytes = |n: u64| format::bytes(n, numbers);
         let keys = match self {
             Kind::Memory => [
                 "sensor.memory.hint.total",
@@ -405,7 +405,7 @@ impl SensorType for UsageGraphType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 enum Display {
-    /// The used bytes, e.g. `5.21 GB`.
+    /// The used bytes, e.g. `5.2 GiB`.
     Bytes,
     Percent,
 }
@@ -430,7 +430,7 @@ struct UsageGraph {
 impl UsageGraph {
     fn value(&self, numbers: Numbers) -> String {
         match (self.props.display, &self.reading) {
-            (Display::Bytes, Some(r)) if !r.absent() => format::bytes(r.used, None, numbers),
+            (Display::Bytes, Some(r)) if !r.absent() => format::bytes(r.used, numbers),
             (_, reading) => load(reading.as_ref()),
         }
     }
@@ -439,9 +439,8 @@ impl UsageGraph {
 impl Sensor for UsageGraph {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let value = self.value(cx.numbers);
-        // The column fits `9999 MB` in bytes mode.
         let reserve = match self.props.display {
-            Display::Bytes => t_args("format.mb", &[("value", "9999")]),
+            Display::Bytes => format::longest_size(cx.numbers),
             Display::Percent => percent(100.0),
         };
         let text = GraphText::new(cx.text, cx.theme, &self.kind.label(), &value, &reserve);
@@ -553,13 +552,13 @@ mod tests {
         assert_eq!(graph.topics()[0].interval, Duration::from_secs(1));
         graph.on_sample(&Topic::Memory, &memory(5 * GB + GB / 5, 16.3), &h.ctx());
         let (width, dump) = h.drawn(graph.as_mut());
-        // A 50 px plot, the gap and a column for "9999 MB" (7 characters at 5 px).
-        assert_eq!(width, 50.0 + 5.0 + 35.0);
+        // A 50 px plot, the gap and a column for "999.9 MiB" (9 characters at 5 px).
+        assert_eq!(width, 50.0 + 5.0 + 45.0);
         let lines: Vec<&str> = dump.lines().collect();
         // 16.3 % of the 24 px plot.
         assert_eq!(lines[0], "fill rect 49,22 1×4 #00FF00/55%");
         assert!(lines[1].starts_with("text \"RAM\""), "{dump}");
-        assert!(lines[2].starts_with("text \"5.20 GB\""), "{dump}");
+        assert!(lines[2].starts_with("text \"5.2 GiB\""), "{dump}");
 
         let mut graph = created(&MEMORY_GRAPH, json!({ "display": "percent" }));
         graph.on_sample(&Topic::Memory, &memory(5 * GB, 16.3), &h.ctx());
@@ -587,7 +586,7 @@ mod tests {
             },
         );
         assert!(
-            canvas.dump().contains("text \"5,20 GB\""),
+            canvas.dump().contains("text \"5,2 GiB\""),
             "{}",
             canvas.dump()
         );
@@ -621,7 +620,7 @@ mod tests {
         assert_eq!(
             meter.hint(&h.ctx()),
             Some(HintContent::Text(
-                "Total Physical:\t31.7 GB\nAvailable Physical:\t18.2 GB\nMemory Load:\t43%\n\
+                "Total Physical:\t31.7 GiB\nAvailable Physical:\t18.2 GiB\nMemory Load:\t43%\n\
                  Click to open Task Manager"
                     .into()
             ))
@@ -661,7 +660,7 @@ mod tests {
         assert_eq!(
             meter.hint(&h.ctx()),
             Some(HintContent::Text(
-                "Total Virtual:\t8.00 GB\nAvailable Virtual:\t7.40 GB\nSwap Load:\t8%\n\
+                "Total Virtual:\t8.0 GiB\nAvailable Virtual:\t7.4 GiB\nSwap Load:\t8%\n\
                  Click to open Task Manager"
                     .into()
             ))
@@ -669,7 +668,7 @@ mod tests {
         let mut graph = created(&SWAP_GRAPH, json!({}));
         graph.on_sample(&Topic::Swap, &swap, &h.ctx());
         let (_, dump) = h.drawn(graph.as_mut());
-        assert!(dump.contains("text \"614 MB\""), "{dump}");
+        assert!(dump.contains("text \"614.4 MiB\""), "{dump}");
     }
 
     #[test]

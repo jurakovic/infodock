@@ -778,7 +778,7 @@ mod tests {
             [
                 (7.0, 75.0),    // CPU Graph: 50 px plot, 5 px gap, "100%"
                 (83.0, 28.0),   // Memory Meter: the bar, the gap and "100%"
-                (112.0, 100.0), // Network Graph: 50 px plot, 5 px gap, "1023 MB/s"
+                (112.0, 110.0), // Network Graph: 50 px plot, 5 px gap, "999.9 MiB/s"
                 (348.0, 103.0), // logo: round((800 − 104) / 2)
                 (792.0, 0.0),   // date
                 (793.0, 0.0)    // time, ending 7 px from the right

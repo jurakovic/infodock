@@ -243,8 +243,8 @@ impl DiskMeter {
         match self.props.mode {
             Mode::UsedPercent => percent(share(used)),
             Mode::FreePercent => percent(share(s.free)),
-            Mode::UsedBytes => format::bytes(used, None, numbers),
-            Mode::FreeBytes => format::bytes(s.free, None, numbers),
+            Mode::UsedBytes => format::bytes(used, numbers),
+            Mode::FreeBytes => format::bytes(s.free, numbers),
         }
     }
 
@@ -287,7 +287,7 @@ impl Sensor for DiskMeter {
             text.push_str(&t("sensor.disk.hint.absent"));
             return Some(HintContent::Text(text));
         }
-        let bytes = |n: u64| format::bytes(n, None, numbers);
+        let bytes = |n: u64| format::bytes(n, numbers);
         let used = percent(100.0 * f64::from(used_fraction(&s)));
         for (label, value) in [
             ("sensor.disk.hint.total", bytes(s.total)),
@@ -404,13 +404,13 @@ mod tests {
         };
         assert_eq!(value("usedPercent").0, "75%");
         assert_eq!(value("freePercent").0, "25%");
-        assert_eq!(value("usedBytes").0, "712 GB");
+        assert_eq!(value("usedBytes").0, "712.0 GiB");
         let (free, width, dump) = value("freeBytes");
-        assert_eq!(free, "241 GB");
-        // Under the label: "System" and "241 GB" are both 6 characters.
-        assert_eq!(width, 38.0);
+        assert_eq!(free, "241.0 GiB");
+        // Under the label, 9 characters of 5 px.
+        assert_eq!(width, 8.0 + 45.0);
         assert!(
-            dump.contains("text \"241 GB\"") && dump.contains(" at 8,14 "),
+            dump.contains("text \"241.0 GiB\"") && dump.contains(" at 8,14 "),
             "{dump}"
         );
     }
@@ -447,7 +447,7 @@ mod tests {
         assert_eq!(
             meter.hint(&h.ctx()),
             Some(HintContent::Text(
-                "Disk Meter for C:\\\nTotal Space:\t953 GB\nFree Space:\t241 GB\n\
+                "Disk Meter for C:\\\nTotal Space:\t953.0 GiB\nFree Space:\t241.0 GiB\n\
                  Disk Space Used:\t75%"
                     .into()
             ))

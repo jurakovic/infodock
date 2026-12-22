@@ -37,69 +37,65 @@ impl Numbers {
     }
 }
 
-/// Units of 1024ⁿ bytes, from KB.
-const SIZE_UNITS: [&str; 4] = ["format.kb", "format.mb", "format.gb", "format.tb"];
-/// Units of 1024ⁿ bytes per second, from B/s.
-const RATE_UNITS: [&str; 5] = [
-    "format.rate.b",
-    "format.rate.kb",
-    "format.rate.mb",
-    "format.rate.gb",
-    "format.rate.tb",
+/// The units of sizes, each 1024 of the one before. They have their IEC names, so the text says
+/// which kilobyte it counts; the numbers are the ones Windows shows beside KB, MB and GB.
+const SIZE_UNITS: [&str; 5] = [
+    "format.b",
+    "format.kib",
+    "format.mib",
+    "format.gib",
+    "format.tib",
 ];
+/// The units of rates. The smallest is KiB/s, so that the trickle of an idle connection does
+/// not switch units from one second to the next.
+const RATE_UNITS: [&str; 4] = [
+    "format.rate.kib",
+    "format.rate.mib",
+    "format.rate.gib",
+    "format.rate.tib",
+];
+/// A value from here up takes the next unit: with its one decimal it would read `1000.0`. So a
+/// text has at most three digits before the point, and it stays short.
+const NEXT_UNIT: f64 = 999.95;
 
-fn rounded(value: f64, digits: usize) -> f64 {
-    let factor = 10f64.powi(digits as i32);
-    (value * factor).round() / factor
-}
-
-/// `n` divided by 1024 for each unit it reaches (0: plain bytes … 4: TB); a value that would
-/// round to 1024 moves on, so it reads `1.00 MB`, not `1024 KB`.
-fn scaled(n: f64) -> (f64, usize) {
-    let (mut value, mut unit) = (n, 0);
-    while value.round() >= 1024.0 && unit < 4 {
+/// `value`, counted in the first of `units` units, in the smallest one that keeps it short:
+/// its count and that unit's index.
+fn scaled(mut value: f64, units: usize) -> (f64, usize) {
+    let mut unit = 0;
+    while value >= NEXT_UNIT && unit + 1 < units {
         value /= 1024.0;
         unit += 1;
     }
     (value, unit)
 }
 
-/// The automatic number of decimals: two below 10, one below 100, else none, judged
-/// after rounding (9.999 is `10.0`, not `10.00`).
-fn auto_digits(value: f64) -> usize {
-    if value == 0.0 {
-        0
-    } else if rounded(value, 2) < 10.0 {
-        2
-    } else if rounded(value, 1) < 100.0 {
-        1
-    } else {
-        0
-    }
-}
-
-/// A size in bytes, base 1024: `0 bytes`, `1 byte`, `512 bytes`, `1.50 KB`,
-/// `12.3 MB`, `431 GB`. `digits` fixes the decimals of KB and above; plain bytes have none.
-pub fn bytes(n: u64, digits: Option<usize>, numbers: Numbers) -> String {
-    let (value, unit) = scaled(n as f64);
-    if unit == 0 {
-        return t_count("format.bytes", n, &[]);
-    }
-    let digits = digits.unwrap_or_else(|| auto_digits(value));
+/// A size: whole bytes, and one decimal in every larger unit, so the point and the unit stay
+/// where they are while the digits change: `0 B`, `512 B`, `1.5 KiB`, `12.3 MiB`, `431.0 GiB`.
+pub fn bytes(n: u64, numbers: Numbers) -> String {
+    let (value, unit) = scaled(n as f64, SIZE_UNITS.len());
+    let digits = if unit == 0 { 0 } else { 1 };
     t_args(
-        SIZE_UNITS[unit - 1],
+        SIZE_UNITS[unit],
         &[("value", &numbers.fixed(value, digits))],
     )
 }
 
-/// A rate in bytes per second, scaled like [`bytes`]: `512 B/s`, `86.0 KB/s`, `1.24 MB/s`.
+/// A rate of so many bytes per second, with one decimal: `0.0 KiB/s`, `86.0 KiB/s`,
+/// `1.2 MiB/s`.
 pub fn rate(bytes_per_second: f64, numbers: Numbers) -> String {
-    let (value, unit) = scaled(bytes_per_second.max(0.0));
-    let digits = if unit == 0 { 0 } else { auto_digits(value) };
-    t_args(
-        RATE_UNITS[unit],
-        &[("value", &numbers.fixed(value, digits))],
-    )
+    let (value, unit) = scaled(bytes_per_second.max(0.0) / 1024.0, RATE_UNITS.len());
+    t_args(RATE_UNITS[unit], &[("value", &numbers.fixed(value, 1))])
+}
+
+/// The longest text [`bytes`] gives, for a column that has room for every size.
+pub fn longest_size(numbers: Numbers) -> String {
+    // M is the widest of the units' letters.
+    t_args("format.mib", &[("value", &numbers.fixed(999.9, 1))])
+}
+
+/// The longest text [`rate`] gives.
+pub fn longest_rate(numbers: Numbers) -> String {
+    t_args("format.rate.mib", &[("value", &numbers.fixed(999.9, 1))])
 }
 
 /// Days, hours and minutes of `seconds`.
@@ -175,43 +171,57 @@ pub fn percent_digits(value: f64, digits: usize, numbers: Numbers) -> String {
 mod tests {
     use super::*;
 
-    const KB: u64 = 1024;
-    const MB: u64 = 1024 * KB;
-    const GB: u64 = 1024 * MB;
+    const KIB: u64 = 1024;
+    const MIB: u64 = 1024 * KIB;
+    const GIB: u64 = 1024 * MIB;
+    const TIB: u64 = 1024 * GIB;
 
-    fn b(n: u64) -> String {
-        bytes(n, None, Numbers::default())
+    #[test]
+    fn sizes_have_one_decimal_and_at_most_three_digits_before_it() {
+        let b = |n: u64| bytes(n, Numbers::default());
+        assert_eq!(b(0), "0 B");
+        assert_eq!(b(1), "1 B");
+        assert_eq!(b(999), "999 B");
+        assert_eq!(b(3 * KIB / 2), "1.5 KiB");
+        assert_eq!(b(12 * MIB + 3 * MIB / 10), "12.3 MiB");
+        assert_eq!(b(431 * GIB), "431.0 GiB");
+        assert_eq!(b(5 * TIB), "5.0 TiB");
+        // From 1000 of a unit, as shown, the next one.
+        assert_eq!(b(1000), "1.0 KiB");
+        assert_eq!(b(999 * MIB + 9 * MIB / 10), "999.9 MiB");
+        assert_eq!(b(1000 * MIB - 1), "1.0 GiB");
+        // The largest unit has no next one.
+        assert_eq!(b(5000 * TIB), "5000.0 TiB");
+        assert_eq!(bytes(3 * KIB / 2, Numbers { decimal: ',' }), "1,5 KiB");
     }
 
     #[test]
-    fn sizes_use_base_1024_and_auto_digits() {
-        // An example of each unit.
-        assert_eq!(b(0), "0 bytes");
-        assert_eq!(b(512), "512 bytes");
-        assert_eq!(b(1536), "1.50 KB");
-        assert_eq!(b(12 * MB + 3 * MB / 10), "12.3 MB");
-        assert_eq!(b(431 * GB), "431 GB");
-        assert_eq!(b(1), "1 byte");
-        assert_eq!(b(1023), "1023 bytes");
-        assert_eq!(b(KB), "1.00 KB");
-        // Rounding up to the next unit, or to the next number of decimals.
-        assert_eq!(b(MB - 1), "1.00 MB");
-        assert_eq!(b(10 * KB - 1), "10.0 KB");
-        assert_eq!(b(5 * 1024 * GB), "5.00 TB");
-        assert_eq!(b(5000 * 1024 * GB), "5000 TB");
-        assert_eq!(bytes(1536, Some(1), Numbers::default()), "1.5 KB");
-        assert_eq!(bytes(1536, None, Numbers { decimal: ',' }), "1,50 KB");
-    }
-
-    #[test]
-    fn rates_scale_like_sizes() {
+    fn rates_start_at_a_kibibyte_per_second() {
         let r = |n: f64| rate(n, Numbers::default());
-        assert_eq!(r(0.0), "0 B/s");
-        assert_eq!(r(512.4), "512 B/s");
-        assert_eq!(r(86.0 * KB as f64), "86.0 KB/s");
-        assert_eq!(r(1.24 * MB as f64), "1.24 MB/s");
-        assert_eq!(r(1023.0 * MB as f64), "1023 MB/s");
-        assert_eq!(r(-5.0), "0 B/s");
+        assert_eq!(r(0.0), "0.0 KiB/s");
+        assert_eq!(r(40.0), "0.0 KiB/s");
+        assert_eq!(r(300.0), "0.3 KiB/s");
+        assert_eq!(r(86.0 * KIB as f64), "86.0 KiB/s");
+        assert_eq!(r(1.24 * MIB as f64), "1.2 MiB/s");
+        assert_eq!(r(1000.0 * MIB as f64), "1.0 GiB/s");
+        assert_eq!(r(-5.0), "0.0 KiB/s");
+    }
+
+    #[test]
+    fn no_size_or_rate_is_longer_than_the_longest() {
+        let numbers = Numbers::default();
+        let (size, speed) = (longest_size(numbers), longest_rate(numbers));
+        assert_eq!(
+            (size.as_str(), speed.as_str()),
+            ("999.9 MiB", "999.9 MiB/s")
+        );
+        // Every size up to 999.9 TiB, in steps of 1 %.
+        let mut n = 1.0;
+        while n < 999.9 * TIB as f64 {
+            assert!(bytes(n as u64, numbers).len() <= size.len(), "{n}");
+            assert!(rate(n, numbers).len() <= speed.len(), "{n}");
+            n *= 1.01;
+        }
     }
 
     #[test]

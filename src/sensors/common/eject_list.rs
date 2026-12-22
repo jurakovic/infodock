@@ -368,10 +368,7 @@ impl Popup for EjectList {
                     .get(&size_key(volume))
                     .copied()
                     .flatten()
-                    .map(|total| {
-                        cx.text
-                            .layout(&format::bytes(total, None, cx.numbers), &style)
-                    });
+                    .map(|total| cx.text.layout(&format::bytes(total, cx.numbers), &style));
                 let used = button.width()
                     + 2.0 * BUTTON_PAD
                     + size.as_ref().map_or(0.0, |s| s.width() + GAP);
@@ -539,7 +536,7 @@ impl Popup for EjectList {
             .map(|(i, volume)| {
                 let mut parts = vec![disk::volume_name(volume)];
                 if let Some(Some(total)) = self.sizes.get(&size_key(volume)) {
-                    parts.push(format::bytes(*total, None, self.numbers));
+                    parts.push(format::bytes(*total, self.numbers));
                 }
                 parts.push(t(if self.ejecting.contains(&volume.root) {
                     "sensor.ejectUsb.ejecting"
@@ -833,7 +830,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "STICK (E:), 29.8 GB, Eject",
+                "STICK (E:), 29.8 GiB, Eject",
                 "USB Drive (G:), Ejecting…",
                 "Safely Remove Hardware…"
             ]

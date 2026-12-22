@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::common::dual_graph::{self, Series};
 use super::common::graph::{self, GraphText, PlotStyle};
 use super::common::history::History;
-use super::format::{Numbers, rate};
+use super::format::{Numbers, longest_rate, rate};
 use super::legacy::{self, LegacyCtx, LegacyKey};
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -25,7 +25,7 @@ use crate::sampler::{NetSample, Sample, Topic, TopicRequest};
 
 /// Network Connections, opened by a click (`control.exe ncpa.cpl`).
 const NETWORK_CONNECTIONS: &str = "ncpa.cpl";
-/// The smallest scale, bytes per second (1 KB/s).
+/// The smallest scale, bytes per second (1 KiB/s).
 const MIN_SCALE: f32 = 1024.0;
 
 const SCHEMA: &[PropField] = &[
@@ -125,7 +125,7 @@ pub fn bandwidth(text: &str) -> (Option<f32>, Option<f32>) {
     }
 }
 
-/// A series' scale: the configured maximum, the largest rate in view or 1 KB/s,
+/// A series' scale: the configured maximum, the largest rate in view or 1 KiB/s,
 /// whichever is largest.
 pub fn scale(configured: Option<f32>, history: &History) -> f32 {
     let seen = history
@@ -274,8 +274,7 @@ impl NetworkGraph {
 impl Sensor for NetworkGraph {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let (rx, tx) = self.rates(cx.numbers);
-        // The column fits `1023 MB/s`.
-        let reserve = t_args("format.rate.mb", &[("value", "1023")]);
+        let reserve = longest_rate(cx.numbers);
         let text = GraphText::new(cx.text, cx.theme, &rx, &tx, &reserve);
         let width = text.sensor_width(self.props.plot.plot_width());
         self.text = Some(text);
@@ -422,16 +421,16 @@ mod tests {
         graph.on_sample(&AUTO, &net(2.0 * MB, 100.0 * KB), &h.ctx());
         graph.on_sample(&AUTO, &net(1.0 * MB, 200.0 * KB), &h.ctx());
         let (width, dump) = h.drawn(graph.as_mut());
-        // A 50 px plot, the gap and a column for "1023 MB/s" (9 characters).
-        assert_eq!(width, 50.0 + 5.0 + 45.0);
+        // A 50 px plot, the gap and a column for "999.9 MiB/s" (11 characters).
+        assert_eq!(width, 50.0 + 5.0 + 55.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // Halves of 11 px. Receive is scaled to its 2 MB/s peak, so the newest 1 MB/s is half
-        // of the upper half; send to 200 KB/s, so the newest fills the lower half.
+        // Halves of 11 px. Receive is scaled to its 2 MiB/s peak, so the newest 1 MiB/s is half
+        // of the upper half; send to 200 KiB/s, so the newest fills the lower half.
         assert_eq!(lines[0], "fill rect 49,8 1×5 #20B7FF/86%");
         assert_eq!(lines[1], "fill rect 48,2 1×11 #20B7FF/86%");
         assert_eq!(lines[2], "fill rect 49,15 1×11 #FFAD5B/86%");
-        assert!(lines[4].starts_with("text \"1.00 MB/s\""), "{dump}");
-        assert!(lines[5].starts_with("text \"200 KB/s\""), "{dump}");
+        assert!(lines[4].starts_with("text \"1.0 MiB/s\""), "{dump}");
+        assert!(lines[5].starts_with("text \"200.0 KiB/s\""), "{dump}");
         assert!(
             !graph.on_sample(&Topic::Net(Some("ETH".into())), &net(1.0, 1.0), &h.ctx()),
             "another adapter"
@@ -448,7 +447,7 @@ mod tests {
         );
         assert_eq!(bandwidth("fast,-1"), (None, None));
         let mut history = History::new(5);
-        assert_eq!(scale(None, &history), 1024.0, "1 KB/s at least");
+        assert_eq!(scale(None, &history), 1024.0, "1 KiB/s at least");
         history.push(5000.0);
         assert_eq!(scale(None, &history), 5000.0);
         assert_eq!(scale(Some(8000.0), &history), 8000.0);
@@ -465,14 +464,14 @@ mod tests {
             graph.hint(&h.ctx()),
             Some(HintContent::Text(
                 "Adapter: Wi-Fi (Intel(R) Wi-Fi 6E AX211)\n   Status:\tactive\n   \
-                 Receive:\t1.24 MB/s (max. 11.8 MB/s)\n   Send:\t86.0 KB/s (max. 2.31 MB/s)\n\
+                 Receive:\t1.2 MiB/s (max. 11.8 MiB/s)\n   Send:\t86.0 KiB/s (max. 2.3 MiB/s)\n\
                  Click to open Network Connections"
                     .into()
             ))
         );
         assert_eq!(
             graph.accessible_value(&h.ctx()),
-            "Receive 1.24 MB/s, send 86.0 KB/s"
+            "Receive 1.2 MiB/s, send 86.0 KiB/s"
         );
         assert_eq!(graph.click(&h.ctx()), ClickResult::Handled);
         assert_eq!(h.platform.log(), ["open ncpa.cpl"]);

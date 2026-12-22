@@ -210,7 +210,7 @@ impl Sensor for Bin {
         let mut text = self.title();
         if let Some(bin) = self.bin {
             let numbers = cx.numbers;
-            let size = format::bytes(bin.bytes, None, numbers);
+            let size = format::bytes(bin.bytes, numbers);
             for (label, value) in [
                 ("sensor.recycleBin.hint.items", bin.items.to_string()),
                 ("sensor.recycleBin.hint.size", size),
@@ -396,13 +396,13 @@ mod tests {
         bin.on_sample(&Topic::RecycleBin, &sample(12, 431 << 20), &h.ctx());
         assert_eq!(
             hint(&h, &bin),
-            "Recycle Bin\nItems:\t12\nSpace used:\t431 MB\nClick to open the Recycle Bin"
+            "Recycle Bin\nItems:\t12\nSpace used:\t431.0 MiB\nClick to open the Recycle Bin"
         );
         h.settings.locked = true;
         h.settings.clicks_when_locked = ClicksWhenLocked::AltOnly;
         assert_eq!(
             hint(&h, &bin),
-            "Recycle Bin\nItems:\t12\nSpace used:\t431 MB"
+            "Recycle Bin\nItems:\t12\nSpace used:\t431.0 MiB"
         );
     }
 

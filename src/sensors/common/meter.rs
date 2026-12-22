@@ -154,9 +154,9 @@ mod tests {
     #[test]
     fn empty_full_and_inactive() {
         let theme = theme();
-        let meter = Meter::new(&FixedMetrics, &theme, "HD", "241 GB", false);
-        // Left-aligned value: 8 + 6 × 5 px.
-        assert_eq!(meter.width(), 38.0);
+        let meter = Meter::new(&FixedMetrics, &theme, "HD", "241.0 GiB", false);
+        // Left-aligned value: 8 + 9 × 5 px.
+        assert_eq!(meter.width(), 53.0);
         let empty = drawn(&meter, 1.0, 0.0, None);
         assert_eq!(empty.lines().filter(|l| l.starts_with("fill")).count(), 1);
         assert!(
