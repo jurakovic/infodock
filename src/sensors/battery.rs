@@ -387,6 +387,15 @@ fn minutes(d: Duration) -> f32 {
     d.as_secs_f32() / 60.0
 }
 
+/// A time of so many minutes as the sensor and its hint write it, `2h 41m`: the units tell it
+/// from a time of day. An unknown one is said in a word, which also reads well aloud.
+fn duration(minutes: Option<f32>) -> String {
+    minutes.map_or_else(
+        || t("sensor.battery.unknown"),
+        |m| format::duration_compact(m.round() as u64 * 60),
+    )
+}
+
 /// The latest readings of a charge in progress, oldest first: when, and the percentage as the
 /// battery gave it.
 #[derive(Debug, Default)]
@@ -492,8 +501,8 @@ struct Tracker {
     on_ac: Option<bool>,
     /// When it went on battery; only known when it was seen.
     unplugged: Option<Instant>,
-    /// The time on battery at the last sample.
-    in_use: Option<Duration>,
+    /// The time on battery at the last sample; `None` on AC power.
+    unplugged_for: Option<Duration>,
     alerted: bool,
 }
 
@@ -507,7 +516,7 @@ impl Tracker {
             self.unplugged = None;
         }
         self.on_ac = Some(s.ac_online);
-        self.in_use = self.unplugged.map(|at| now.saturating_duration_since(at));
+        self.unplugged_for = self.unplugged.map(|at| now.saturating_duration_since(at));
 
         // A charge that pauses (full, or Windows holding near full) starts its readings anew.
         // The alert is not repeated until the charger was unplugged.
@@ -677,21 +686,17 @@ impl BatterySensor {
         t(key)
     }
 
-    /// The second line: the percentage, or the time left or to full (`*` while unknown).
+    /// The second line: the percentage, or the time left or to full.
     fn value(&self) -> String {
-        let time = |m: Option<f32>| m.map(|m| format::hours_minutes((m * 60.0).round() as u64));
         match self.status() {
             None | Some(Status::NoBattery) => String::new(),
             Some(Status::Draining { .. }) => match self.props.on_battery_show {
                 Show::Percent => self.percent(),
-                Show::Time => time(self.time_to_empty()).map_or_else(
-                    || "*".to_owned(),
-                    |t| t_args("sensor.battery.value.left", &[("time", &t)]),
-                ),
+                Show::Time => duration(self.time_to_empty()),
             },
             Some(Status::Charging) => match self.props.charging_show {
                 Show::Percent => self.percent(),
-                Show::Time => time(self.time_to_full()).unwrap_or_else(|| "*".to_owned()),
+                Show::Time => duration(self.time_to_full()),
             },
             // Assumed charged: the percentage would contradict *Full*.
             Some(Status::Full) => match self.props.assume_charged_at() {
@@ -712,35 +717,36 @@ impl BatterySensor {
         }
     }
 
+    /// Which battery it is, its charge, and how long until it is empty or full; when it is
+    /// neither used nor charged, that the charger powers the computer. On battery also since
+    /// when, if the sensor saw the charger go.
     fn hint_text(&self) -> Option<String> {
-        let sample = self.sample.as_ref()?;
         let status = self.status()?;
+        let line = |key, name, value: &str| t_args(key, &[(name, value)]);
         let mut lines = vec![self.name()];
-        let hm = |m: f32| format::hours_minutes((m * 60.0).round() as u64);
         if status == Status::NoBattery {
-            lines.push(t("sensor.battery.hint.none"));
+            lines.push(t("sensor.battery.hint.missing"));
             return Some(lines.join("\n"));
         }
-        lines.push(t_args(
-            "sensor.battery.hint.capacity",
-            &[("percent", &self.percent())],
+        lines.push(line(
+            "sensor.battery.hint.charge",
+            "percent",
+            &self.percent(),
         ));
         lines.push(match status {
-            Status::Draining { .. } => self.time_to_empty().map_or_else(
-                || t("sensor.battery.hint.calculatingLeft"),
-                |m| t_args("sensor.battery.hint.left", &[("time", &hm(m))]),
-            ),
-            Status::Charging => self.time_to_full().map_or_else(
-                || t("sensor.battery.hint.calculatingFull"),
-                |m| t_args("sensor.battery.hint.untilFull", &[("time", &hm(m))]),
-            ),
-            Status::Full | Status::NoBattery => t("sensor.battery.hint.charged"),
+            Status::Draining { .. } => {
+                let time = duration(self.time_to_empty());
+                line("sensor.battery.hint.emptyIn", "time", &time)
+            }
+            Status::Charging => {
+                let time = duration(self.time_to_full());
+                line("sensor.battery.hint.fullIn", "time", &time)
+            }
+            Status::Full | Status::NoBattery => t("sensor.battery.hint.power"),
         });
-        if !sample.ac_online
-            && let Some(in_use) = self.track.in_use
-        {
-            let time = format::hours_minutes(in_use.as_secs());
-            lines.push(t_args("sensor.battery.hint.inUse", &[("time", &time)]));
+        if let Some(unplugged) = self.track.unplugged_for {
+            let time = format::duration_compact(unplugged.as_secs());
+            lines.push(line("sensor.battery.hint.unplugged", "time", &time));
         }
         Some(lines.join("\n"))
     }
@@ -1202,22 +1208,23 @@ mod tests {
             &mut battery,
             sample(73.0, false, BatteryState::Discharging),
         );
-        assert_eq!(battery.value(), "*", "unknown yet");
+        assert_eq!(battery.value(), "unknown");
+        assert_eq!(battery.accessible_value(&h.ctx()), "In Use, unknown");
         let left = BatterySample {
             time_to_empty: Some(Duration::from_secs(2 * 3600 + 41 * 60)),
             ..sample(73.0, false, BatteryState::Discharging)
         };
         feed(&h, &mut battery, left);
-        assert_eq!(battery.value(), "~ 2:41");
+        assert_eq!(battery.value(), "2h 41m");
         let to_full = BatterySample {
             time_to_full: Some(Duration::from_secs(52 * 60)),
             ..sample(73.0, true, BatteryState::Charging)
         };
         feed(&h, &mut battery, to_full);
-        assert_eq!(battery.value(), "0:52");
+        assert_eq!(battery.value(), "52m");
         assert_eq!(
             battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCapacity is 73%\n0:52 Until Full")
+            Some("SMP 5B10\nCharge: 73%\nFull in: 52m")
         );
     }
 
@@ -1291,12 +1298,16 @@ mod tests {
         let on_battery = sample(53.0, false, BatteryState::Discharging);
         track.update(&on_battery, draining, min(10));
         assert!(track.charge.readings.is_empty() && !track.alerted);
-        assert_eq!(track.in_use, Some(Duration::ZERO), "seen going on battery");
+        assert_eq!(
+            track.unplugged_for,
+            Some(Duration::ZERO),
+            "seen going on battery"
+        );
         track.update(&on_battery, draining, min(82));
-        assert_eq!(track.in_use, Some(Duration::from_secs(72 * 60)));
+        assert_eq!(track.unplugged_for, Some(Duration::from_secs(72 * 60)));
     }
 
-    /// *Calculated* shows its own estimate, up to *Charged at*, and `*` until it has one.
+    /// *Calculated* shows its own estimate, up to *Charged at*, and no other until it has one.
     #[test]
     fn the_calculated_time_to_full_is_shown() {
         let h = Harness::new();
@@ -1308,10 +1319,10 @@ mod tests {
             ..sample(45.0, true, BatteryState::Charging)
         };
         feed(&h, &mut battery, charging);
-        assert_eq!(battery.value(), "*", "not the battery's own");
+        assert_eq!(battery.value(), "unknown", "not the battery's own");
         // 45 % after ten minutes at half a percent each: 100 minutes to 95 %.
         battery.track.charge = charged(10, |m| 40.0 + m * 0.5);
-        assert_eq!(battery.value(), "1:40");
+        assert_eq!(battery.value(), "1h 40m");
     }
 
     /// A drain of readings `(second, percent, minutes left)`.
@@ -1372,11 +1383,11 @@ mod tests {
             ..sample(60.0, false, BatteryState::Discharging)
         };
         feed(&h, &mut battery, left(30));
-        assert_eq!(battery.value(), "~ 0:30");
+        assert_eq!(battery.value(), "30m");
         battery.track.drain = drained((0..=60).map(|i| (i * 10, 60.0, Some(100.0))));
-        assert_eq!(battery.value(), "~ 1:40");
+        assert_eq!(battery.value(), "1h 40m");
         battery.props.smooth_time_to_empty = false;
-        assert_eq!(battery.value(), "~ 0:30");
+        assert_eq!(battery.value(), "30m");
         feed(&h, &mut battery, sample(60.0, true, BatteryState::Charging));
         assert!(battery.track.drain.readings.is_empty());
     }
@@ -1393,12 +1404,12 @@ mod tests {
         );
         assert_eq!(
             battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCapacity is 73%\nCalculating Time Remaining")
+            Some("SMP 5B10\nCharge: 73%\nEmpty in: unknown")
         );
         feed(&h, &mut battery, sample(100.0, true, BatteryState::Full));
         assert_eq!(
             battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCapacity is 100%\nBattery Is Charged")
+            Some("SMP 5B10\nCharge: 100%\nPower: charger")
         );
         // Unplugged while watched: the time on battery joins.
         let unplugged = BatterySample {
@@ -1408,7 +1419,7 @@ mod tests {
         feed(&h, &mut battery, unplugged);
         assert_eq!(
             battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCapacity is 99%\n2:41 Remaining\n0:00 Already In Use")
+            Some("SMP 5B10\nCharge: 99%\nEmpty in: 2h 41m\nUnplugged: 0m ago")
         );
         let unnamed = BatterySample {
             name: String::new(),
@@ -1419,6 +1430,16 @@ mod tests {
             battery
                 .hint_text()
                 .is_some_and(|t| t.starts_with("Battery 1\n"))
+        );
+        let missing = BatterySample {
+            present: false,
+            name: String::new(),
+            ..sample(0.0, true, BatteryState::Unknown)
+        };
+        feed(&h, &mut battery, missing);
+        assert_eq!(
+            battery.hint_text().as_deref(),
+            Some("Battery 1\nThis battery is missing")
         );
     }
 
@@ -1437,7 +1458,7 @@ mod tests {
             sample(73.0, false, BatteryState::Discharging),
         );
         assert_eq!(battery.click(&h.ctx()), ClickResult::Handled);
-        assert_eq!(battery.value(), "*");
+        assert_eq!(battery.value(), "unknown");
         assert_eq!(
             battery.take_props(),
             Some(props(json!({ "onBatteryShow": "time" }))).map(|p| p

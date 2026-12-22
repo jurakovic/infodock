@@ -480,7 +480,7 @@ mod tests {
                     tx_rate: f64::from(9e4 * (1.0 + wave(4.0, 2.0))),
                     ..NetSample::default()
                 }),
-                // Battery 1 is on battery power with 2:41 left; battery 2 is not there.
+                // Battery 1 is on battery power with 2h 41m left; battery 2 is not there.
                 Topic::Battery(index) => Sample::Battery(crate::sampler::BatterySample {
                     present: *index == 0,
                     name: "Battery".into(),

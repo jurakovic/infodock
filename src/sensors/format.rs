@@ -107,8 +107,8 @@ fn parts(seconds: u64) -> (u64, u64, u64) {
     (seconds / 86_400, seconds / 3600 % 24, seconds / 60 % 60)
 }
 
-/// A compact duration (Uptime): `3d 04h 12m`, `4h 05m`, `12m`. The leading unit is
-/// not padded, the ones after it are.
+/// A compact duration (Uptime, the Battery's times): `3d 04h 12m`, `4h 05m`, `12m`. The
+/// leading unit is not padded, the ones after it are.
 pub fn duration_compact(seconds: u64) -> String {
     let (days, hours, minutes) = parts(seconds);
     let mut out = Vec::new();
@@ -149,11 +149,6 @@ pub fn duration_long(seconds: u64) -> String {
         return t_count("format.minutes", 0, &[]);
     }
     words.join(&t("format.listSeparator"))
-}
-
-/// Hours and minutes as `h:mm` (battery times).
-pub fn hours_minutes(seconds: u64) -> String {
-    format!("{}:{:02}", seconds / 3600, seconds / 60 % 60)
 }
 
 /// A whole percentage: `37%`.
@@ -232,8 +227,6 @@ mod tests {
         assert_eq!(duration_long(secs(1, 0, 0)), "1 day");
         assert_eq!(duration_long(secs(0, 0, 1)), "1 minute");
         assert_eq!(duration_long(30), "0 minutes");
-
-        assert_eq!(hours_minutes(secs(0, 1, 5)), "1:05");
     }
 
     #[test]
