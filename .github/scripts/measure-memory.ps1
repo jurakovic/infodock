@@ -106,16 +106,19 @@ public static class AppWindows {
 }
 '@
 
+# Process $RootId and its descendants. Windows gives an ended process's id to a new one, while the
+# children it left still name that id as their parent, so a process is a child only if it was
+# created after its parent.
 function Get-ProcessTree([int] $RootId) {
-    $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name)
-    $ids = [System.Collections.Generic.List[int]]::new()
-    $ids.Add($RootId)
-    for ($i = 0; $i -lt $ids.Count; $i++) {
-        foreach ($child in $all | Where-Object { $_.ParentProcessId -eq $ids[$i] }) {
-            $ids.Add([int]$child.ProcessId)
-        }
+    $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate)
+    $tree = [System.Collections.Generic.List[object]]::new()
+    $all | Where-Object { $_.ProcessId -eq $RootId } | ForEach-Object { $tree.Add($_) }
+    for ($i = 0; $i -lt $tree.Count; $i++) {
+        $parent = $tree[$i]
+        $all | Where-Object { $_.ParentProcessId -eq $parent.ProcessId -and $_.CreationDate -gt $parent.CreationDate } |
+            ForEach-Object { $tree.Add($_) }
     }
-    $all | Where-Object { $ids.Contains([int]$_.ProcessId) }
+    $tree
 }
 
 $results = [System.Collections.Generic.List[object]]::new()
