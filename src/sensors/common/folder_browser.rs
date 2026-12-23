@@ -675,7 +675,7 @@ impl FolderBrowser {
 }
 
 /// Draws `rows` of a list scrolled by `scroll`, shifted `dx` sideways (a slide), with row
-/// `current` highlighted.
+/// `current` highlighted; on whole physical px wherever they are.
 fn draw_rows(
     canvas: &mut dyn Canvas,
     list: RectF,
@@ -685,11 +685,12 @@ fn draw_rows(
     (highlight, color): (Color, Color),
 ) {
     for (index, icon, name) in rows {
-        let top = list.top + *index as f32 * ROW - scroll;
-        let left = list.left + dx;
+        let edge = |row: usize| canvas.snap(list.top + row as f32 * ROW - scroll);
+        let (top, bottom) = (edge(*index), edge(*index + 1));
+        let left = canvas.snap(list.left + dx);
         if current == Some(*index) {
             canvas.fill_rect(
-                RectF::new(left, top, left + list.width(), top + ROW),
+                RectF::new(left, top, left + list.width(), bottom),
                 highlight,
             );
         }
@@ -728,8 +729,8 @@ impl Popup for FolderBrowser {
             level.listing = Some(Listing::Pending { rx, since: cx.now });
             level.receive(FIRST_WAIT);
         }
-        let width = self.width.max(MIN_WIDTH).min(cx.room.width).floor();
-        let height = self.height.max(MIN_HEIGHT).min(cx.room.height).floor();
+        let width = cx.whole_px(self.width.max(MIN_WIDTH).min(cx.room.width));
+        let height = cx.whole_px(self.height.max(MIN_HEIGHT).min(cx.room.height));
         let list_height = (height - LIST_TOP).max(ROW);
         self.view.size = SizeF::new(width, LIST_TOP + list_height);
         self.view.list_height = list_height;
@@ -1107,6 +1108,7 @@ pub(crate) mod tests {
         shared: Arc<dyn Platform>,
         theme: Theme,
         waker: UiWaker,
+        pub scale: f32,
         pub room: SizeF,
         pub edge: Edge,
         pub free_left: bool,
@@ -1122,6 +1124,7 @@ pub(crate) mod tests {
                 platform,
                 theme: theme(),
                 waker: UiWaker::new(|| {}),
+                scale: 1.0,
                 room: SizeF::new(1000.0, 1000.0),
                 edge: Edge::Bottom,
                 free_left: false,
@@ -1134,7 +1137,7 @@ pub(crate) mod tests {
             PopupCtx {
                 theme: &self.theme,
                 text: &FixedMetrics,
-                scale: 1.0,
+                scale: self.scale,
                 platform: &self.shared,
                 icons: &NoIcons,
                 waker: &self.waker,

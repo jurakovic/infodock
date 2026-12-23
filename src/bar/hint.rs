@@ -19,11 +19,12 @@ use crate::sensors::{HintContent, RichHint};
 /// The narrowest bubble, for a hint of a letter or two: its pointer takes a third of the width
 /// at most, so it still looks like a bubble.
 const MIN_WIDTH: f32 = 10.0 * GRID;
-/// The pointer triangle's width and height.
+/// The pointer triangle's width and height, which is drawn as whole physical px.
 pub(super) const POINTER: SizeF = SizeF::new(13.0, 7.0);
 /// Space between tab-separated columns.
 const COLUMN_GAP: f32 = 12.0;
-/// The shadow's reach around the bubble; also the window's margin when there is a shadow.
+/// The shadow's reach around the bubble; also the window's margin when there is a shadow, as
+/// whole physical px.
 const SHADOW: f32 = 6.0;
 
 /// Text laid out in rows of cells.
@@ -132,8 +133,9 @@ pub struct HintFrame {
     pub bubble: RectF,
     /// Where the content starts, from the window's top-left corner.
     pub content: PointF,
-    /// The pointer triangle's left edge, from the bubble's left edge.
+    /// The pointer triangle's left edge, from the bubble's left edge, and its height.
     pub pointer_x: f32,
+    pub pointer_height: f32,
     /// The pointer points down (the bar is at the bottom).
     pub down: bool,
 }
@@ -146,7 +148,8 @@ impl HintFrame {
 
     /// Places content of `size` with `padding` around it in its bubble, lined up with the
     /// sensor as `align` says: hints and popups alike. In a bubble wider than that needs, the
-    /// content is centered.
+    /// content is centered. The bubble starts on a whole physical px of the window, and so
+    /// does the content of one that is not wider, the paddings being on the grid.
     pub fn framed(
         size: SizeF,
         anchor: &Anchor,
@@ -158,8 +161,11 @@ impl HintFrame {
             (size.width + 2.0 * padding.width).max(MIN_WIDTH),
             size.height + 2.0 * padding.height,
         );
+        // Neither the shadow nor the pointer is on the grid.
+        let whole = |length: f32| (length * anchor.scale).round() / anchor.scale;
+        let pointer_height = whole(POINTER.height);
         let placed = Bubble {
-            size: SizeF::new(bubble.width, bubble.height + POINTER.height),
+            size: SizeF::new(bubble.width, bubble.height + pointer_height),
             pointer_width: POINTER.width,
             radius: theme.popup_radius,
             margin: theme.pad,
@@ -170,9 +176,13 @@ impl HintFrame {
             PopupAlign::RightEdge => place_right_edge,
         };
         let Placement { x, y, pointer_x } = place(anchor, placed);
-        let margin = if theme.popup_shadow { SHADOW } else { 0.0 };
+        let margin = if theme.popup_shadow {
+            whole(SHADOW)
+        } else {
+            0.0
+        };
         let down = anchor.edge == Edge::Bottom;
-        let top = margin + if down { 0.0 } else { POINTER.height };
+        let top = margin + if down { 0.0 } else { pointer_height };
         Self {
             window: RectF::new(
                 x - margin,
@@ -186,6 +196,7 @@ impl HintFrame {
                 top + padding.height,
             ),
             pointer_x,
+            pointer_height,
             down,
         }
     }
@@ -209,14 +220,14 @@ fn fill_bubble(canvas: &mut dyn Canvas, frame: &HintFrame, radius: f32, grow: f3
         vec![
             PointF::new(left, base - 1.0),
             PointF::new(right, base - 1.0),
-            PointF::new(tip_x, base + POINTER.height + grow),
+            PointF::new(tip_x, base + frame.pointer_height + grow),
         ]
     } else {
         let base = frame.bubble.top;
         vec![
             PointF::new(left, base + 1.0),
             PointF::new(right, base + 1.0),
-            PointF::new(tip_x, base - POINTER.height - grow),
+            PointF::new(tip_x, base - frame.pointer_height - grow),
         ]
     };
     canvas.fill(&Shape::Polygon(points), &Brush::Solid(color));
@@ -243,6 +254,8 @@ pub fn spoken(text: &str) -> String {
 pub struct Prepared {
     pub frame: HintFrame,
     pub body: HintBody,
+    /// The monitor's scale, which it is framed for.
+    scale: f32,
 }
 
 impl Prepared {
@@ -255,12 +268,16 @@ impl Prepared {
     ) -> Option<Self> {
         let body = HintBody::new(content, text, theme)?;
         let frame = HintFrame::new(body.size(), anchor, theme);
-        Some(Self { frame, body })
+        Some(Self {
+            frame,
+            body,
+            scale: anchor.scale,
+        })
     }
 
-    /// The hint window at `scale`, physical screen px.
-    pub fn rect(&self, scale: f32) -> Rect {
-        physical_rect(self.frame.window, scale)
+    /// The hint window, physical screen px.
+    pub fn rect(&self) -> Rect {
+        physical_rect(self.frame.window, self.scale)
     }
 
     /// Draws the hint into a cleared canvas the size of its window.
@@ -436,6 +453,7 @@ mod tests {
             rect: RectF::new(900.0, bar.top, 960.0, bar.bottom),
             bar,
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
+            scale: 1.0,
             edge,
         }
     }
@@ -489,15 +507,32 @@ mod tests {
     }
 
     #[test]
+    fn the_bubble_and_its_text_start_on_whole_px() {
+        let theme = theme(true);
+        let anchor = Anchor {
+            scale: 1.25,
+            ..anchor(Edge::Bottom)
+        };
+        let content = HintContent::Text("Infodock 1.0".into());
+        let hint = Prepared::new(content, &FixedMetrics, &anchor, &theme).expect("not empty");
+        let physical = |v: f32| v * 1.25;
+        let HintFrame {
+            bubble, content, ..
+        } = hint.frame;
+        // 7.5 px of shadow drawn as 8, then 15 and 10 px of padding.
+        assert_eq!((physical(bubble.left), physical(bubble.top)), (8.0, 8.0));
+        assert_eq!((physical(content.x), physical(content.y)), (23.0, 18.0));
+        // The window reaches those 8 px over the bar, whose top is at 1315.
+        assert_eq!(hint.rect().bottom, 1323);
+    }
+
+    #[test]
     fn paints_bubble_pointer_and_text() {
         let theme = theme(false);
         let content = HintContent::Text("Hi".into());
         let hint = Prepared::new(content, &FixedMetrics, &anchor(Edge::Bottom), &theme)
             .expect("not empty");
-        assert_eq!(
-            hint.rect(1.5).left,
-            (hint.frame.window.left * 1.5).round() as i32
-        );
+        assert_eq!(hint.rect(), Rect::new(910, 1014, 950, 1052));
         let mut canvas = RecordingCanvas::new(1.0);
         hint.paint(&mut canvas, &theme);
         let dump = canvas.dump();

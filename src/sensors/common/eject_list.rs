@@ -325,8 +325,8 @@ impl Popup for EjectList {
         self.refresh();
         self.read_sizes(cx);
         self.numbers = cx.numbers;
-        let width = WIDTH.min(cx.room.width).floor();
-        let height = (self.footer_top() + ROW).min(cx.room.height);
+        let width = cx.whole_px(WIDTH.min(cx.room.width));
+        let height = cx.whole_px((self.footer_top() + ROW).min(cx.room.height));
         self.view.size = SizeF::new(width, height);
         let style = TextStyle::new(&cx.theme.popup_font, cx.theme.popup_font_size);
         let px = icon::physical(ICON, cx.scale);

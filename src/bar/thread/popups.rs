@@ -33,7 +33,7 @@ impl BarLogic {
         // Placed by its sensor, which may have moved.
         self.sensors
             .refresh_layout(&layout_ctx!(self, self.sensors.scale()));
-        let Some((anchor, _)) = self.anchor(&owner) else {
+        let Some(anchor) = self.anchor(&owner) else {
             self.close_popup(window);
             return;
         };

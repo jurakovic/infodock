@@ -53,8 +53,9 @@ impl StatusColors {
 
 /// The step of the spacing grid, logical px: the theme's own spaces are whole steps. A step is
 /// whole physical px at every scale Windows offers, which go up by 25 %, so such a space moves
-/// nothing off a whole px: the first sensor starts on one, as the bar does. Inside a hint or
-/// popup the shadow comes first, whose reach is not on the grid.
+/// nothing off a whole px: the first sensor starts on one, as the bar does, and so does what a
+/// popup shows, as the bubble does: the shadow and the pointer beside it, which are not on the
+/// grid, take whole physical px.
 pub const GRID: f32 = 4.0;
 
 /// How opaque a graph's columns are unless its settings say otherwise, percent: those of a graph

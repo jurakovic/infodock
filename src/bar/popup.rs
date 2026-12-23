@@ -230,6 +230,7 @@ mod tests {
             rect: RectF::new(900.0, bar.top, 960.0, bar.bottom),
             bar,
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
+            scale: 1.0,
             edge: Edge::Bottom,
         };
         // 1920 px less 12 and the padding at both sides; above the bar, 1052 px less 12 at the
@@ -258,6 +259,110 @@ mod tests {
         );
     }
 
+    /// The bubble, the rows' bands, the lines and the clips of both lists, at the scales
+    /// Windows offers, above and below the bar, in a size and scrolled to a place off the grid.
+    #[test]
+    fn a_popup_is_drawn_on_whole_px_at_every_scale() {
+        use std::sync::{Arc, Mutex};
+
+        use crate::platform::recording::{DrawOp, RecordingCanvas};
+        use crate::platform::{DriveKind, Key, Shape, Volume};
+        use crate::sampler::ChangeSink;
+        use crate::sensors::common::eject_list::{Drives, EjectList};
+        use crate::sensors::common::folder_browser::tests::Harness;
+        use crate::sensors::common::folder_browser::{FolderBrowser, Options};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for i in 0..30 {
+            std::fs::write(dir.path().join(format!("f{i:02}")), b"x").expect("a file");
+        }
+        let folder = || -> Box<dyn Popup> {
+            Box::new(FolderBrowser::new(Options {
+                folders: vec![dir.path().to_string_lossy().into_owned()],
+                title: "Data".into(),
+                show_hidden: false,
+                width: 241.0,
+                height: 333.0,
+            }))
+        };
+        let drives = || -> Box<dyn Popup> {
+            let drives = Drives {
+                volumes: vec![Volume::new("E:\\", DriveKind::Removable, "STICK")],
+                generation: 1,
+            };
+            Box::new(EjectList::new(
+                Arc::new(Mutex::new(drives)),
+                ChangeSink::NONE,
+            ))
+        };
+        let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
+        let lists: [&dyn Fn() -> Box<dyn Popup>; 2] = [&folder, &drives];
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0] {
+            for (edge, list) in [Edge::Bottom, Edge::Top]
+                .into_iter()
+                .flat_map(|edge| lists.map(|list| (edge, list)))
+            {
+                let mut h = Harness::new();
+                (h.scale, h.edge) = (scale, edge);
+                let mut open = Open {
+                    owner: "f".into(),
+                    popup: list(),
+                    frame: None,
+                    room: h.room,
+                    free_left: false,
+                    captured: false,
+                };
+                open.popup.layout(&h.ctx());
+                // The last row, or the footer, marked; the wheel a little back up from it.
+                let end = PopupInput::Key {
+                    key: Key::End,
+                    modifiers: Modifiers::default(),
+                };
+                open.popup.input(&end, &h.ctx());
+                let wheel = PopupInput::Wheel {
+                    lines: 0.3,
+                    at: PointF::new(50.0, 100.0),
+                };
+                open.popup.input(&wheel, &h.ctx());
+                let size = open.popup.layout(&h.ctx());
+                let bar = RectF::new(0.0, 100.0, 1000.0, 128.0);
+                let anchor = Anchor {
+                    rect: RectF::new(301.0, bar.top, 321.0, bar.bottom),
+                    bar,
+                    monitor: RectF::new(0.0, 0.0, 1000.0, 1000.0),
+                    scale,
+                    edge,
+                };
+                open.place(size, &anchor, &theme);
+                let mut canvas = RecordingCanvas::new(scale);
+                paint(&mut canvas, &open, &theme);
+                let mut bands = 0;
+                for op in &canvas.ops {
+                    let rect = match op {
+                        DrawOp::Fill(Shape::Rect(rect), _) | DrawOp::PushClip(rect) => rect,
+                        // The bubble, not its shadow's rings.
+                        DrawOp::Fill(Shape::RoundedRect { rect, radius }, _)
+                            if *radius == theme.popup_radius =>
+                        {
+                            rect
+                        }
+                        _ => continue,
+                    };
+                    bands += 1;
+                    for v in [rect.left, rect.top, rect.right, rect.bottom] {
+                        let px = v * scale;
+                        let off = (px - px.round()).abs();
+                        assert!(off < 1e-2, "{scale} {edge:?}: {op}");
+                    }
+                }
+                assert_eq!(
+                    bands, 4,
+                    "the bubble, the clip, the line and the marked row"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_popup_being_resized_keeps_its_side() {
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
@@ -274,6 +379,7 @@ mod tests {
             rect: RectF::new(1700.0, bar.top, 1721.0, bar.bottom),
             bar,
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
+            scale: 1.0,
             edge: Edge::Bottom,
         };
         let left = |open: &Open| {

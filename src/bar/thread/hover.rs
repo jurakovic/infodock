@@ -28,9 +28,9 @@ impl BarLogic {
         }
     }
 
-    /// Sensor `id`'s place on the screen, for placing its hint or popup, in logical
-    /// px, and the monitor's scale; `None` before the bar is placed or without that sensor.
-    pub(super) fn anchor(&self, id: &str) -> Option<(Anchor, f32)> {
+    /// Sensor `id`'s place on the screen, for placing its hint or popup; `None` before the bar
+    /// is placed or without that sensor.
+    pub(super) fn anchor(&self, id: &str) -> Option<Anchor> {
         let geometry = self.geometry.as_ref()?;
         let (x, width) = self.sensors.place_of(id)?;
         let scale = geometry.scale as f32;
@@ -43,21 +43,20 @@ impl BarLogic {
             )
         };
         let bar = logical(geometry.rect);
-        let anchor = Anchor {
+        Some(Anchor {
             rect: RectF::new(bar.left + x, bar.top, bar.left + x + width, bar.bottom),
             bar,
             monitor: logical(geometry.monitor.bounds),
+            scale,
             edge: geometry.edge,
-        };
-        Some((anchor, scale))
+        })
     }
 
     /// Shows (or updates) sensor `id`'s hint above or below it; `false` if
     /// it has none.
     pub(super) fn show_hint(&self, window: &dyn BarWindow, id: &str) -> bool {
         let env = sensor_env!(self, false);
-        let (Some(content), Some((anchor, scale))) = (self.sensors.hint(id, &env), self.anchor(id))
-        else {
+        let (Some(content), Some(anchor)) = (self.sensors.hint(id, &env), self.anchor(id)) else {
             return false;
         };
         // What screen readers read of it: its text, or for a rich hint (a calendar) the
@@ -70,7 +69,7 @@ impl BarLogic {
             return false;
         };
         let theme = &self.theme;
-        window.show_hint(hint.rect(scale), scale, &name, &mut |canvas| {
+        window.show_hint(hint.rect(), anchor.scale, &name, &mut |canvas| {
             hint.paint(canvas, theme);
         });
         true

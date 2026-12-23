@@ -36,6 +36,8 @@ pub struct Anchor {
     pub rect: RectF,
     pub bar: RectF,
     pub monitor: RectF,
+    /// The monitor's, physical px per logical px.
+    pub scale: f32,
     pub edge: Edge,
 }
 
@@ -119,6 +121,7 @@ mod tests {
             rect: RectF::new(left, bar.top, right, bar.bottom),
             bar,
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
+            scale: 1.0,
             edge,
         }
     }

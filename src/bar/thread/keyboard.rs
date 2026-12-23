@@ -90,7 +90,7 @@ impl BarLogic {
         let near = match &hit {
             Some(h) => self
                 .anchor(&h.entry.id)
-                .map(|(anchor, scale)| physical_rect(anchor.rect, scale)),
+                .map(|anchor| physical_rect(anchor.rect, anchor.scale)),
             None => self.geometry.as_ref().map(|g| g.rect),
         };
         self.menu(window, hit, place, near);

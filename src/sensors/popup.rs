@@ -66,6 +66,14 @@ pub struct PopupCtx<'a> {
     pub now: Instant,
 }
 
+impl PopupCtx<'_> {
+    /// `length` in whole physical px, at most as long: a content as wide and as tall ends on
+    /// one, as it starts on one.
+    pub fn whole_px(&self, length: f32) -> f32 {
+        (length * self.scale).floor() / self.scale
+    }
+}
+
 /// An open popup. Lives on the bar thread, from the click that opens it until it closes.
 pub trait Popup {
     /// Its kind, e.g. `folder-browser`.
@@ -80,7 +88,7 @@ pub trait Popup {
     }
     /// Lays the content out; returns its size in logical px, at most `cx.room`.
     fn layout(&mut self, cx: &PopupCtx) -> SizeF;
-    /// Draws the laid-out content with its top-left corner at `origin`.
+    /// Draws the laid-out content with its top-left corner at `origin`, on a whole physical px.
     fn draw(&self, canvas: &mut dyn Canvas, origin: PointF, theme: &Theme);
     /// Input, in logical px from the content's top-left corner. Esc never arrives: it closes
     /// the popup.

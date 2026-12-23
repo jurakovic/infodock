@@ -665,6 +665,7 @@ mod tests {
             rect: RectF::new(x, bar.top, x + width, bar.bottom),
             bar,
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
+            scale: 1.0,
             edge: Edge::Bottom,
         };
         let mut renderer = FrameRenderer::new().expect("a renderer");
@@ -747,6 +748,7 @@ mod tests {
             rect: RectF::new(300.0, bar.top, 321.0, bar.bottom),
             bar,
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
+            scale: 1.0,
             edge: Edge::Bottom,
         };
         let room = popup::room(&anchor, &theme);
@@ -1383,22 +1385,24 @@ mod tests {
                 Edge::Bottom => RectF::new(0.0, 572.0, 800.0, 600.0),
                 Edge::Top => RectF::new(0.0, 0.0, 800.0, 28.0),
             };
-            let anchor = Anchor {
-                rect: RectF::new(380.0, bar.top, 420.0, bar.bottom),
-                bar,
-                monitor: RectF::new(0.0, 0.0, 800.0, 600.0),
-                edge,
-            };
-            let content = if calendar {
-                let today = Date::new(2026, 10, 13).expect("a date");
-                let names = Locale::en_us().weekdays_short;
-                HintContent::Rich(Box::new(MonthCalendar::new(today, 0, names)))
-            } else {
-                let text = "Processor: 37%\nUser:\t25%\nKernel:\t12%\nCores:\t8 (16 threads)";
-                HintContent::Text(text.into())
-            };
-            let hint = Prepared::new(content, text.as_ref(), &anchor, &theme).expect("not empty");
             for (suffix, scale) in [("", 1.0), ("@1.5x", 1.5)] {
+                let anchor = Anchor {
+                    rect: RectF::new(380.0, bar.top, 420.0, bar.bottom),
+                    bar,
+                    monitor: RectF::new(0.0, 0.0, 800.0, 600.0),
+                    scale,
+                    edge,
+                };
+                let content = if calendar {
+                    let today = Date::new(2026, 10, 13).expect("a date");
+                    let names = Locale::en_us().weekdays_short;
+                    HintContent::Rich(Box::new(MonthCalendar::new(today, 0, names)))
+                } else {
+                    let text = "Processor: 37%\nUser:\t25%\nKernel:\t12%\nCores:\t8 (16 threads)";
+                    HintContent::Text(text.into())
+                };
+                let hint =
+                    Prepared::new(content, text.as_ref(), &anchor, &theme).expect("not empty");
                 let width = (hint.frame.window.width() * scale).round() as u32;
                 let height = (hint.frame.window.height() * scale).round() as u32;
                 let bitmap = render_offscreen(width, height, scale, &mut |canvas| {
@@ -1483,13 +1487,14 @@ mod tests {
             let settings = Settings::modern();
             let theme = Theme::resolve(&settings, os);
             let bar = RectF::new(0.0, 572.0, 800.0, 600.0);
-            let anchor = Anchor {
-                rect: RectF::new(300.0, bar.top, 321.0, bar.bottom),
-                bar,
-                monitor: RectF::new(0.0, 0.0, 800.0, 600.0),
-                edge: Edge::Bottom,
-            };
             for (suffix, scale) in [("", 1.0), ("@1.5x", 1.5)] {
+                let anchor = Anchor {
+                    rect: RectF::new(300.0, bar.top, 321.0, bar.bottom),
+                    bar,
+                    monitor: RectF::new(0.0, 0.0, 800.0, 600.0),
+                    scale,
+                    edge: Edge::Bottom,
+                };
                 let mut open = Open {
                     owner: "f".into(),
                     popup: make(),

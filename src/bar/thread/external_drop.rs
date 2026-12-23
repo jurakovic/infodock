@@ -89,7 +89,7 @@ impl BarLogic {
 
     /// Shows the floating drop hint `text` above (or below) sensor `id`.
     pub(super) fn show_drop_hint(&self, window: &dyn BarWindow, id: &str, text: &str) {
-        let Some((anchor, scale)) = self.anchor(id) else {
+        let Some(anchor) = self.anchor(id) else {
             return;
         };
         let content = crate::sensors::HintContent::Text(text.to_owned());
@@ -98,8 +98,8 @@ impl BarLogic {
         };
         let theme = &self.theme;
         window.show_hint(
-            hint.rect(scale),
-            scale,
+            hint.rect(),
+            anchor.scale,
             &hint::spoken(text),
             &mut |canvas| {
                 hint.paint(canvas, theme);
