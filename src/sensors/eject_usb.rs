@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(measure(&mut usb), 30.0);
         assert_eq!(
             draw(&usb, 30.0),
-            "bitmap 30×21 into 7,4 30×21 opacity 0.5\n"
+            "bitmap 30×21 into 12,4 30×21 opacity 0.5\n"
         );
         with_ctx(|cx| {
             assert_eq!(usb.hint(cx), Some(HintContent::Text("Eject USB".into())));

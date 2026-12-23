@@ -239,7 +239,10 @@ mod tests {
     fn an_icon_that_opens_the_merged_programs() {
         let mut menu = create(json!({}));
         assert_eq!(measure(&mut menu), 21.0);
-        assert_eq!(draw(&menu, 21.0), "bitmap 21×21 into 7,4 21×21 opacity 1\n");
+        assert_eq!(
+            draw(&menu, 21.0),
+            "bitmap 21×21 into 12,4 21×21 opacity 1\n"
+        );
         with_ctx(|cx, platform| {
             assert_eq!(menu.hint(cx), Some(HintContent::Text("Start Menu".into())));
             match menu.click(cx) {

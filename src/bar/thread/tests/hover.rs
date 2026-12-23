@@ -79,7 +79,7 @@ fn placeholders_explain_themselves() {
     logic.apply_config(&window, config);
     logic.sync_sensors(&window);
     logic.paint(&mut RecordingCanvas::new(1.0), SizeF::new(WIDTH, 28.0));
-    hover(&mut logic, &window, PointF::new(10.0, 14.0));
+    hover(&mut logic, &window, PointF::new(20.0, 14.0));
     hint_timer(&mut logic, &window);
     let hint = window.hint.borrow().clone().expect("shown");
     assert!(
@@ -87,8 +87,8 @@ fn placeholders_explain_themselves() {
         "{}",
         hint.1
     );
-    // Kept on screen: 7 px from the monitor's left edge, less the shadow margin.
-    assert_eq!(hint.0.left, 1);
+    // Kept on screen: the bubble 12 px from the monitor's left edge, its shadow 6 px of them.
+    assert_eq!(hint.0.left, 6);
 }
 
 #[test]

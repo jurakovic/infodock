@@ -200,7 +200,7 @@ mod tests {
         assert!(sensor.on_wake(t0 + FADE_IN / 2, &cx(true)));
         assert_eq!(
             draw(sensor.as_ref(), 9.0),
-            "fill rect 11,3 1×22 #FFFFFF/35%\n"
+            "fill rect 16,3 1×22 #FFFFFF/35%\n"
         );
         assert!(sensor.on_wake(t0 + FADE_IN, &cx(true)));
         assert_eq!(sensor.wake_at(t0 + FADE_IN), None);
@@ -216,10 +216,10 @@ mod tests {
     fn divider_is_centered() {
         let mut sensor = create(json!({ "showDivider": true, "width": 20 }));
         assert_eq!(measure(sensor.as_mut()), 20.0);
-        // x = 7 + round(19 / 2) = 17; 28 − 6 px tall.
+        // x = 12 + round(19 / 2) = 22; 28 − 6 px tall.
         assert_eq!(
             draw(sensor.as_ref(), 20.0),
-            "fill rect 17,3 1×22 #FFFFFF/40%\n"
+            "fill rect 22,3 1×22 #FFFFFF/40%\n"
         );
     }
 }

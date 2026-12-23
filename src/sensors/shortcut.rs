@@ -360,11 +360,11 @@ mod tests {
 
     use super::*;
     use crate::config::model::ClicksWhenLocked;
+    use crate::platform::Bitmap;
     use crate::platform::recording::RecordingCanvas;
-    use crate::platform::{Bitmap, RectF};
     use crate::sampler::PathSample;
     use crate::sensors::schema::resolve;
-    use crate::sensors::test_support::{Harness, resolved, theme};
+    use crate::sensors::test_support::{Harness, first, resolved, theme};
     use crate::sensors::{Fetched, IconSource};
 
     fn create(stored: serde_json::Value) -> Shortcut {
@@ -418,7 +418,7 @@ mod tests {
             &mut canvas,
             &DrawCtx {
                 theme: &theme(),
-                rect: RectF::new(7.0, 0.0, 31.0, 28.0),
+                rect: first(24.0),
             },
         );
         canvas.dump()
@@ -472,7 +472,7 @@ mod tests {
         let icons = Icons::default();
         let mut sensor = create(json!({ "target": "C:\\Tools\\app.exe" }));
         assert_eq!(measure_with(&mut sensor, &icons, 1.0), 24.0);
-        assert_eq!(drawn(&sensor), "bitmap 24×24 into 7,2 24×24 opacity 1\n");
+        assert_eq!(drawn(&sensor), "bitmap 24×24 into 12,2 24×24 opacity 1\n");
         // At 150 % the shell is asked for 36 physical px.
         assert_eq!(measure_with(&mut sensor, &icons, 1.5), 24.0);
         assert_eq!(
@@ -535,7 +535,10 @@ mod tests {
         assert!(sensor.inactive());
         measure_with(&mut sensor, &icons, 1.0);
         // The generic icon, faded to the inactive opacity (78 %).
-        assert_eq!(drawn(&sensor), "bitmap 24×24 into 7,2 24×24 opacity 0.78\n");
+        assert_eq!(
+            drawn(&sensor),
+            "bitmap 24×24 into 12,2 24×24 opacity 0.78\n"
+        );
         // It comes back: its icon is read again, and it is active.
         assert!(sensor.on_sample(&topic, &path(PathKind::File), &h.ctx()));
         measure_with(&mut sensor, &icons, 1.0);

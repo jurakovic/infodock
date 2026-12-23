@@ -16,20 +16,19 @@ use crate::sensors::popup::{Popup, PopupAlign};
 pub const GUARD: Duration = Duration::from_millis(500);
 /// Space between the bubble's edge and the popup's content.
 pub const PADDING: f32 = 4.0;
-/// Space kept from the monitor's edges.
-const MARGIN: f32 = 7.0;
 
 /// The most room a popup's content may take next to `anchor`: the monitor's width, and the
-/// height on the popup's side of the bar, less margins, pointer, shadow and padding.
-pub fn room(anchor: &Anchor) -> SizeF {
+/// height on the popup's side of the bar, less the theme's space at the monitor's edges, in
+/// which the shadow fits, the pointer and the padding.
+pub fn room(anchor: &Anchor, theme: &Theme) -> SizeF {
     let m = anchor.monitor;
     let beside = match anchor.edge {
         crate::config::model::Edge::Bottom => anchor.bar.top - m.top,
         crate::config::model::Edge::Top => m.bottom - anchor.bar.bottom,
     };
-    let frame = 2.0 * PADDING + hint::POINTER.height + hint::SHADOW + MARGIN;
+    let frame = 2.0 * PADDING + hint::POINTER.height + theme.pad;
     SizeF::new(
-        (m.width() - 2.0 * (MARGIN + PADDING)).max(0.0),
+        (m.width() - 2.0 * (theme.pad + PADDING)).max(0.0),
         (beside - frame).max(0.0),
     )
 }
@@ -37,12 +36,12 @@ pub fn room(anchor: &Anchor) -> SizeF {
 /// The widest content that fits on the monitor beside `anchor` with its left edge at the
 /// sensor's (or, with `free_left`, its right edge at the sensor's), logical px: the room of a
 /// popup whose grip is dragged, so it keeps its side.
-pub fn room_beside(anchor: &Anchor, free_left: bool) -> f32 {
+pub fn room_beside(anchor: &Anchor, free_left: bool, theme: &Theme) -> f32 {
     let m = anchor.monitor;
     let reach = if free_left {
-        anchor.rect.right - (m.left + MARGIN)
+        anchor.rect.right - (m.left + theme.pad)
     } else {
-        m.right - MARGIN - anchor.rect.left
+        m.right - theme.pad - anchor.rect.left
     };
     (reach - 2.0 * PADDING).max(0.0)
 }
@@ -240,8 +239,9 @@ mod tests {
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
             edge: Edge::Bottom,
         };
-        // Above the bar: 1052 px less margins, pointer, shadow and padding.
-        assert_eq!(room(&anchor), SizeF::new(1898.0, 1024.0));
+        // 1920 px less 12 and the padding at both sides; above the bar, 1052 px less 12 at the
+        // top, the pointer and the padding.
+        assert_eq!(room(&anchor, &theme), SizeF::new(1888.0, 1025.0));
         open.place(SizeF::new(100.0, 50.0), &anchor, &theme);
         let frame = open.frame.expect("placed");
         // Left edges lined up: the window starts a shadow's width further left.
@@ -292,7 +292,10 @@ mod tests {
         // Left-aligned while it fits; while its grip is dragged, no wider than that side.
         open.place(SizeF::new(100.0, 50.0), &anchor, &theme);
         assert_eq!(left(&open), 1700.0);
-        assert_eq!(room_beside(&anchor, false), 1920.0 - 7.0 - 1700.0 - 8.0);
+        assert_eq!(
+            room_beside(&anchor, false, &theme),
+            1920.0 - 12.0 - 1700.0 - 8.0
+        );
         // Too wide to fit: right-aligned; dragged narrower, it stays so.
         open.place(SizeF::new(400.0, 50.0), &anchor, &theme);
         assert!(open.free_left);
@@ -304,6 +307,6 @@ mod tests {
         open.captured = false;
         open.place(SizeF::new(150.0, 50.0), &anchor, &theme);
         assert!(!open.free_left);
-        assert_eq!(room_beside(&anchor, true), 1721.0 - 7.0 - 8.0);
+        assert_eq!(room_beside(&anchor, true, &theme), 1721.0 - 12.0 - 8.0);
     }
 }

@@ -767,7 +767,7 @@ mod tests {
             monitor: RectF::new(0.0, 0.0, 1920.0, 1080.0),
             edge: Edge::Bottom,
         };
-        let room = popup::room(&anchor);
+        let room = popup::room(&anchor, &theme);
         let mut renderer = FrameRenderer::new().expect("a renderer");
         let mut times = Vec::with_capacity(RUNS);
         for _ in 0..RUNS {
@@ -1514,7 +1514,7 @@ mod tests {
                     owner: "f".into(),
                     popup: make(),
                     frame: None,
-                    room: popup::room(&anchor),
+                    room: popup::room(&anchor, &theme),
                     monitor_height: anchor.monitor.height(),
                     free_left: false,
                     captured: false,

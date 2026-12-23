@@ -96,7 +96,7 @@ impl Sensor for Placeholder {
 mod tests {
     use super::*;
     use crate::platform::recording::RecordingCanvas;
-    use crate::sensors::test_support::Harness;
+    use crate::sensors::test_support::{Harness, first};
 
     #[test]
     fn draws_a_dimmed_outlined_label() {
@@ -111,13 +111,13 @@ mod tests {
             &mut canvas,
             &DrawCtx {
                 theme,
-                rect: RectF::new(7.0, 0.0, 60.0, 28.0),
+                rect: first(53.0),
             },
         );
         assert_eq!(
             canvas.dump(),
-            "stroke rounded 7.5,3.5 52×21 r3 #FFFFFF/30% w1\n\
-             text \"cpu-graph\" Segoe UI Variable Text 600 10px at 11,8 #FFFFFF/55%\n"
+            "stroke rounded 12.5,3.5 52×21 r3 #FFFFFF/30% w1\n\
+             text \"cpu-graph\" Segoe UI Variable Text 600 10px at 16,8 #FFFFFF/55%\n"
         );
         assert!(sensor.inactive());
     }

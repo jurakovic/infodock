@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(measure(sensor.as_mut()), 26.0);
         assert_eq!(
             draw(sensor.as_ref(), 26.0),
-            "text \"Text\" Segoe UI Variable Text 400 13px at 7,6 #FFFFFF\n"
+            "text \"Text\" Segoe UI Variable Text 400 13px at 12,6 #FFFFFF\n"
         );
     }
 
@@ -242,8 +242,8 @@ mod tests {
         assert_eq!(measure(sensor.as_mut()), 21.0);
         assert_eq!(
             draw(sensor.as_ref(), 21.0),
-            "text \"Hi\" Consolas 700 italic 20px at 8,3 #000000\n\
-             text \"Hi\" Consolas 700 italic 20px at 7,2 #FFFFFF\n"
+            "text \"Hi\" Consolas 700 italic 20px at 13,3 #000000\n\
+             text \"Hi\" Consolas 700 italic 20px at 12,2 #FFFFFF\n"
         );
     }
 
@@ -261,7 +261,7 @@ mod tests {
         fit(sensor.as_mut(), 40.0);
         assert_eq!(
             draw(sensor.as_ref(), 40.0),
-            "text \"Overl…\" Segoe UI Variable Text 400 13px at 7,6 #FFFFFF\n"
+            "text \"Overl…\" Segoe UI Variable Text 400 13px at 12,6 #FFFFFF\n"
         );
         assert_eq!(
             sensor.hint(&cx),

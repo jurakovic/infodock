@@ -250,7 +250,7 @@ mod tests {
         assert_eq!(measure(sensor.as_mut()), 21.0);
         assert_eq!(
             draw(sensor.as_ref(), 21.0),
-            "bitmap 21×21 into 7,4 21×21 opacity 0.6\n",
+            "bitmap 21×21 into 12,4 21×21 opacity 0.6\n",
             "centered on the 28 px bar"
         );
         let hint = sensor.hint(&recorder().ctx());

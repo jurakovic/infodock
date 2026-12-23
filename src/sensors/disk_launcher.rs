@@ -275,8 +275,8 @@ mod tests {
     use super::*;
     use crate::config::model::ClicksWhenLocked;
     use crate::platform::recording::RecordingCanvas;
-    use crate::platform::{Bitmap, DriveKind, RectF};
-    use crate::sensors::test_support::{Harness, resolved, theme};
+    use crate::platform::{Bitmap, DriveKind};
+    use crate::sensors::test_support::{Harness, first, resolved, theme};
     use crate::sensors::{Fetched, IconSource};
     use crate::test_util::FakePlatform;
 
@@ -324,7 +324,7 @@ mod tests {
             &mut canvas,
             &DrawCtx {
                 theme: &theme(),
-                rect: RectF::new(7.0, 0.0, 31.0, 28.0),
+                rect: first(24.0),
             },
         );
         canvas.dump()
@@ -347,7 +347,7 @@ mod tests {
         let icons = Icons::default();
         let mut sensor = create(json!({ "drive": "C:\\" }));
         assert_eq!(measure_with(&mut sensor, &icons), 24.0);
-        assert_eq!(drawn(&sensor), "bitmap 24×24 into 7,2 24×24 opacity 1\n");
+        assert_eq!(drawn(&sensor), "bitmap 24×24 into 12,2 24×24 opacity 1\n");
         assert_eq!(
             hint(&h, &sensor),
             "Open 'C:\\'",
@@ -375,7 +375,10 @@ mod tests {
         assert_eq!(sensor.click(&h.ctx()), ClickResult::None);
         measure_with(&mut sensor, &icons);
         // The built-in drive icon, faded.
-        assert_eq!(drawn(&sensor), "bitmap 24×24 into 7,2 24×24 opacity 0.78\n");
+        assert_eq!(
+            drawn(&sensor),
+            "bitmap 24×24 into 12,2 24×24 opacity 0.78\n"
+        );
 
         // Plugged in: active, its icon read again, and a click opens it.
         let e = Volume::new("E:\\", DriveKind::Removable, "STICK");

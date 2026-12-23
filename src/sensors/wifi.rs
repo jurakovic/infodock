@@ -454,7 +454,7 @@ mod tests {
         assert_eq!(measure(&mut wifi), 62.0);
         let dump = draw(&wifi, 62.0);
         assert!(
-            dump.starts_with("bitmap 24×20 into 7,4 24×20 opacity 0.75\n"),
+            dump.starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.75\n"),
             "{dump}"
         );
     }
@@ -487,7 +487,7 @@ mod tests {
         assert!(wifi.inactive());
         assert!(wifi.hint_text(&h.ctx()).contains("\nWi-Fi is turned off\n"));
         measure(&mut wifi);
-        assert!(draw(&wifi, 60.0).starts_with("bitmap 24×20 into 7,4 24×20 opacity 0.58"));
+        assert!(draw(&wifi, 60.0).starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.58"));
     }
 
     #[test]

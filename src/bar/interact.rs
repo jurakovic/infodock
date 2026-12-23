@@ -150,14 +150,14 @@ mod tests {
 
     fn zones() -> [Vec<(f32, f32)>; 3] {
         [
-            vec![(7.0, 50.0), (67.0, 30.0)],
+            vec![(12.0, 50.0), (72.0, 30.0)],
             vec![(487.0, 27.0)],
-            vec![(923.0, 40.0), (973.0, 20.0)],
+            vec![(918.0, 40.0), (968.0, 20.0)],
         ]
     }
 
     fn target(x: f32) -> DropTarget {
-        drop_target(x, &zones(), 1000.0, 7.0, 10.0)
+        drop_target(x, &zones(), 1000.0, 12.0, 10.0)
     }
 
     #[test]
@@ -167,7 +167,7 @@ mod tests {
             DropTarget {
                 zone: Zone::Left,
                 insertion: 0,
-                placer_x: 2.0
+                placer_x: 7.0
             }
         );
         assert_eq!(
@@ -175,10 +175,10 @@ mod tests {
             DropTarget {
                 zone: Zone::Left,
                 insertion: 1,
-                placer_x: 62.0
+                placer_x: 67.0
             }
         );
-        assert_eq!(target(990.0).insertion, 2);
+        assert_eq!(target(980.0).insertion, 2);
         assert_eq!(target(500.0).zone, Zone::Center);
     }
 
@@ -190,7 +190,7 @@ mod tests {
             DropTarget {
                 zone: Zone::Left,
                 insertion: 2,
-                placer_x: 102.0
+                placer_x: 107.0
             }
         );
         // Center third: after the center's last sensor.
@@ -201,14 +201,20 @@ mod tests {
             DropTarget {
                 zone: Zone::Right,
                 insertion: 0,
-                placer_x: 918.0
+                placer_x: 913.0
             }
         );
         // Empty zones: at the padding or the center.
         let empty = [vec![], vec![], vec![]];
-        assert_eq!(drop_target(10.0, &empty, 900.0, 7.0, 10.0).placer_x, 7.0);
-        assert_eq!(drop_target(450.0, &empty, 900.0, 7.0, 10.0).placer_x, 450.0);
-        assert_eq!(drop_target(890.0, &empty, 900.0, 7.0, 10.0).placer_x, 893.0);
+        assert_eq!(drop_target(10.0, &empty, 900.0, 12.0, 10.0).placer_x, 12.0);
+        assert_eq!(
+            drop_target(450.0, &empty, 900.0, 12.0, 10.0).placer_x,
+            450.0
+        );
+        assert_eq!(
+            drop_target(890.0, &empty, 900.0, 12.0, 10.0).placer_x,
+            888.0
+        );
     }
 
     #[test]

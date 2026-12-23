@@ -71,7 +71,7 @@ mod tests {
     use crate::platform::Bitmap;
     use crate::platform::recording::{FixedMetrics, RecordingCanvas};
     use crate::sensors::common::icon::Icon;
-    use crate::sensors::test_support::theme;
+    use crate::sensors::test_support::{first, theme};
 
     #[test]
     fn icon_then_two_lines() {
@@ -88,19 +88,19 @@ mod tests {
             &mut canvas,
             &DrawCtx {
                 theme: &theme,
-                rect: RectF::new(7.0, 0.0, 89.0, 28.0),
+                rect: first(82.0),
             },
             Color::WHITE,
         );
         let dump = canvas.dump();
         let lines: Vec<&str> = dump.lines().collect();
-        assert_eq!(lines[0], "bitmap 24×24 into 7,2 24×24 opacity 1", "{dump}");
+        assert_eq!(lines[0], "bitmap 24×24 into 12,2 24×24 opacity 1", "{dump}");
         assert!(
-            lines[1].contains("\"Recycle Bin\"") && lines[1].contains(" at 34,3 "),
+            lines[1].contains("\"Recycle Bin\"") && lines[1].contains(" at 39,3 "),
             "{dump}"
         );
         assert!(
-            lines[2].contains("\"3 items\"") && lines[2].contains(" at 34,14 "),
+            lines[2].contains("\"3 items\"") && lines[2].contains(" at 39,14 "),
             "{dump}"
         );
     }

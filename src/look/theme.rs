@@ -51,6 +51,11 @@ impl StatusColors {
     }
 }
 
+/// The step of the spacing grid, logical px: the theme's own spaces are whole steps. A step is
+/// whole physical px at every scale Windows offers, which go up by 25 %, so what starts after
+/// such a space starts on a whole px too.
+const GRID: f32 = 4.0;
+
 /// How opaque a graph's columns are unless its settings say otherwise, percent: those of a graph
 /// with one series, the faintest there are.
 pub const GRAPH_OPACITY: u32 = 55;
@@ -121,8 +126,11 @@ pub struct Theme {
     /// 1 px line on the edge facing the screen center (modern only).
     pub hairline: Option<Color>,
     pub material: Material,
-    /// Edge padding and gap between sensors.
+    /// The space at the bar's ends and between a hint or popup and the monitor's edges, so that
+    /// one with no room to be centered on a docked bar's first or last sensor lines up with it.
+    /// It is twice as far as a popup's shadow reaches, so that shows whole, with room beside it.
     pub pad: f32,
+    /// The space between sensors.
     pub gap: f32,
     pub sensor_text: Color,
     /// The status colors that suit the sensor text.
@@ -236,7 +244,7 @@ impl Theme {
             skin,
             hairline,
             material,
-            pad: 7.0,
+            pad: 3.0 * GRID,
             gap: s.sensor_spacing as f32,
             sensor_text,
             status: StatusColors::beside(sensor_text),
@@ -318,7 +326,7 @@ mod tests {
         assert_eq!(t.small_size, 10.0);
         assert_eq!(t.popup_background, hex("#202024").with_alpha(0.92));
         assert_eq!(t.popup_radius, 8.0);
-        assert_eq!(t.gap, 1.0);
+        assert_eq!((t.pad, t.gap), (12.0, 1.0));
         assert_eq!(t.accent, ACCENT);
         assert_eq!(t.inactive, Inactive::Opacity(0.78));
     }
@@ -335,6 +343,7 @@ mod tests {
         assert_eq!(t.sensor_font.family, "Arial");
         assert_eq!(t.sensor_font.weight, 700);
         assert_eq!(t.small_size, 9.0);
+        assert_eq!((t.pad, t.gap), (12.0, 1.0));
         assert_eq!(t.popup_background, hex("#000000").with_alpha(0.78));
         assert_eq!(t.popup_radius, 6.0);
         assert_eq!(t.hairline, None);
@@ -349,6 +358,16 @@ mod tests {
             })
         );
         assert_eq!(Theme::resolve(&Settings::modern(), DARK).skin, None);
+    }
+
+    #[test]
+    fn the_spaces_are_whole_px_at_every_scale_windows_offers() {
+        for settings in [Settings::modern(), Settings::default()] {
+            let t = Theme::resolve(&settings, DARK);
+            for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0, 3.5] {
+                assert_eq!((t.pad * scale).fract(), 0.0, "{} at {scale}", t.pad);
+            }
+        }
     }
 
     #[test]

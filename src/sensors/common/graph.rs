@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn columns_on_whole_physical_px_at_150_percent() {
         let mut canvas = RecordingCanvas::new(1.5);
-        let area = RectF::new(7.0, 2.0, 57.0, 26.0);
+        let area = RectF::new(13.0, 2.0, 63.0, 26.0);
         let h = history(&[1.0, 1.0], 50);
         draw_columns(
             &mut canvas,
@@ -412,10 +412,10 @@ mod tests {
             Columns::Solid(Color::WHITE),
             Growth::Up,
         );
-        // 56..57 → 84..85.5 → 84..86 physical px; 55..56 → 82.5..84 → 83..84.
+        // 62..63 → 93..94.5 → 93..95 physical px; 61..62 → 91.5..93 → 92..93.
         assert_eq!(
             canvas.dump(),
-            "fill rect 56,2 1.33×24 #FFFFFF\nfill rect 55.33,2 0.67×24 #FFFFFF\n"
+            "fill rect 62,2 1.33×24 #FFFFFF\nfill rect 61.33,2 0.67×24 #FFFFFF\n"
         );
     }
 

@@ -281,7 +281,7 @@ fn dragging_moves_a_sensor() {
     drag_to(
         &mut logic,
         &window,
-        PointF::new(10.0, 14.0),
+        PointF::new(20.0, 14.0),
         PointF::new(third_x, 14.0),
     );
     assert_eq!(host.calls()[1], format!("move {cpu} left 2"));

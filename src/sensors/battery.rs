@@ -1124,15 +1124,15 @@ mod tests {
         let dump = draw(&battery, 52.0);
         let lines: Vec<&str> = dump.lines().collect();
         // Centered: 2.5 px from the top, on whole px.
-        assert_eq!(lines[0], "bitmap 19×23 into 7,3 19×23 opacity 1", "{dump}");
+        assert_eq!(lines[0], "bitmap 19×23 into 12,3 19×23 opacity 1", "{dump}");
         // The level: 73 % of the 13 px area, on whole px, in its color.
-        assert_eq!(lines[1], "fill rect 12,13 9×9 #6CCB5F", "{dump}");
+        assert_eq!(lines[1], "fill rect 17,13 9×9 #6CCB5F", "{dump}");
         assert_eq!(
-            lines[2], "bitmap 19×23 into 7,3 19×23 opacity 1",
+            lines[2], "bitmap 19×23 into 12,3 19×23 opacity 1",
             "front: {dump}"
         );
         assert!(
-            lines[3].contains("\"In Use\"") && lines[3].contains(" at 29,"),
+            lines[3].contains("\"In Use\"") && lines[3].contains(" at 34,"),
             "{dump}"
         );
 
@@ -1175,7 +1175,7 @@ mod tests {
         let dump = draw(&none, 60.0);
         assert!(!dump.contains("fill rect"), "{dump}");
         assert!(
-            dump.starts_with("bitmap 19×23 into 7,3 19×23 opacity 0.78"),
+            dump.starts_with("bitmap 19×23 into 12,3 19×23 opacity 0.78"),
             "{dump}"
         );
     }

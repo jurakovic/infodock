@@ -375,7 +375,7 @@ mod tests {
     use super::*;
     use crate::platform::recording::RecordingCanvas;
     use crate::sensors::NoIcons;
-    use crate::sensors::test_support::{Harness, Later, theme};
+    use crate::sensors::test_support::{Harness, Later, first, theme};
 
     use crate::sensors::common::icon_set::DRIVE;
 
@@ -453,7 +453,7 @@ mod tests {
             &mut canvas,
             &DrawCtx {
                 theme: &theme(),
-                rect: RectF::new(7.0, 0.0, 31.0, 28.0),
+                rect: first(24.0),
             },
         );
         canvas.dump()
@@ -568,7 +568,7 @@ mod tests {
         assert_eq!(icon.width(), 48.0);
         assert_eq!(
             drawn_bar_icon(&icon),
-            "bitmap 48×24 into 7,2 48×24 opacity 0.5\n"
+            "bitmap 48×24 into 12,2 48×24 opacity 0.5\n"
         );
         // It cannot be read: the shell icon.
         shell.files.fail();
@@ -642,7 +642,7 @@ mod tests {
             &mut canvas,
             &DrawCtx {
                 theme: &theme(),
-                rect: RectF::new(7.0, 0.0, 31.0, 28.0),
+                rect: RectF::new(13.0, 0.0, 37.0, 28.0),
             },
         );
         canvas.dump()
@@ -652,12 +652,15 @@ mod tests {
     fn centered_on_whole_pixels() {
         let icon = Icon::new(white(24), None, 1.0, None);
         assert_eq!(icon.width(1.0), 24.0);
-        assert_eq!(drawn(&icon, 1.0), "bitmap 24×24 into 7,2 24×24 opacity 1\n");
-        // At 150 %: 36 physical px, 24 logical; 7 → 10.5 → 11 physical px.
+        assert_eq!(
+            drawn(&icon, 1.0),
+            "bitmap 24×24 into 13,2 24×24 opacity 1\n"
+        );
+        // At 150 %: 36 physical px, 24 logical; 13 → 19.5 → 20 physical px.
         let icon = Icon::new(white(physical(24.0, 1.5)), None, 0.5, None);
         assert_eq!(
             drawn(&icon, 1.5),
-            "bitmap 36×36 into 7.33,2 24×24 opacity 0.5\n"
+            "bitmap 36×36 into 13.33,2 24×24 opacity 0.5\n"
         );
     }
 

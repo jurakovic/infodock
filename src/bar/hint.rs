@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use super::placement::{
-    Anchor, Placement, physical_rect, place, place_left_edge, place_right_edge,
+    Anchor, Bubble, Placement, physical_rect, place, place_left_edge, place_right_edge,
 };
 use crate::config::model::Edge;
 use crate::look::theme::Theme;
@@ -25,7 +25,7 @@ pub(super) const POINTER: SizeF = SizeF::new(13.0, 7.0);
 /// Space between tab-separated columns.
 const COLUMN_GAP: f32 = 12.0;
 /// The shadow's reach around the bubble; also the window's margin when there is a shadow.
-pub(super) const SHADOW: f32 = 6.0;
+const SHADOW: f32 = 6.0;
 
 /// Text laid out in rows of cells.
 pub struct HintText {
@@ -156,14 +156,18 @@ impl HintFrame {
             (size.width + 2.0 * padding).max(MIN_SIZE.width),
             (size.height + 2.0 * padding).max(MIN_SIZE.height),
         );
-        let content = SizeF::new(bubble.width, bubble.height + POINTER.height);
+        let placed = Bubble {
+            size: SizeF::new(bubble.width, bubble.height + POINTER.height),
+            pointer_width: POINTER.width,
+            radius: theme.popup_radius,
+            margin: theme.pad,
+        };
         let place = match align {
             PopupAlign::Center => place,
             PopupAlign::LeftEdge => place_left_edge,
             PopupAlign::RightEdge => place_right_edge,
         };
-        let Placement { x, y, pointer_x } =
-            place(anchor, content, POINTER.width, theme.popup_radius);
+        let Placement { x, y, pointer_x } = place(anchor, placed);
         let margin = if theme.popup_shadow { SHADOW } else { 0.0 };
         let down = anchor.edge == Edge::Bottom;
         let top = margin + if down { 0.0 } else { POINTER.height };
@@ -171,8 +175,8 @@ impl HintFrame {
             window: RectF::new(
                 x - margin,
                 y - margin,
-                x + content.width + margin,
-                y + content.height + margin,
+                x + placed.size.width + margin,
+                y + placed.size.height + margin,
             ),
             bubble: RectF::new(margin, top, margin + bubble.width, top + bubble.height),
             pointer_x,

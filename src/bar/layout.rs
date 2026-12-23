@@ -118,20 +118,23 @@ fn row(widths: &[f32], mut x: f32, gap: f32) -> Vec<f32> {
 mod tests {
     use super::*;
 
+    /// The space at the bar's ends.
+    const PAD: f32 = 12.0;
+
     #[test]
     fn places_each_zone() {
         let widths = [vec![50.0, 30.0], vec![27.0], vec![40.0, 20.0]];
-        let [left, center, right] = place(&widths, 1000.0, 7.0, 10.0);
-        assert_eq!(left, [7.0, 67.0]);
+        let [left, center, right] = place(&widths, 1000.0, PAD, 10.0);
+        assert_eq!(left, [12.0, 72.0]);
         // (1000 − 27) / 2 = 486.5 → 487.
         assert_eq!(center, [487.0]);
-        // Ending 7 px from the right: 1000 − 7 − 20 = 973; 973 − 10 − 40 = 923.
-        assert_eq!(right, [923.0, 973.0]);
+        // Ending 12 px from the right: 1000 − 12 − 20 = 968; 968 − 10 − 40 = 918.
+        assert_eq!(right, [918.0, 968.0]);
     }
 
     #[test]
     fn empty_zones() {
-        let [left, center, right] = place(&[vec![], vec![], vec![]], 500.0, 7.0, 10.0);
+        let [left, center, right] = place(&[vec![], vec![], vec![]], 500.0, PAD, 10.0);
         assert!(left.is_empty() && center.is_empty() && right.is_empty());
     }
 
@@ -150,66 +153,66 @@ mod tests {
     fn zones_that_fit_keep_their_widths() {
         let widths = [vec![100.0], vec![50.0], vec![100.0]];
         let min = mins(&widths, [&[20.0], &[20.0], &[20.0]]);
-        assert_eq!(fit(&widths, &min, 400.0, 7.0, 10.0), widths);
+        assert_eq!(fit(&widths, &min, 400.0, PAD, 10.0), widths);
         // Nothing can shrink: they overlap as they are.
         let crowded = [vec![300.0], vec![200.0], vec![300.0]];
         let fixed = crowded.clone();
-        assert_eq!(fit(&crowded, &fixed, 400.0, 7.0, 10.0), crowded);
+        assert_eq!(fit(&crowded, &fixed, 400.0, PAD, 10.0), crowded);
     }
 
     #[test]
     fn the_center_moves_before_anything_gives_way() {
-        // Side by side they need 7 + 100 + 10 + 200 + 10 + 60 + 7 = 394 of 400: nothing is cut.
-        // Centered (at 100) the center would meet the left, which ends at 107; it moves right to
-        // start after the left's gap, at 117, and still ends before the right's gap (323).
-        let widths = [vec![100.0], vec![200.0], vec![60.0]];
+        // Side by side they need 12 + 90 + 10 + 200 + 10 + 60 + 12 = 394 of 400: nothing is cut.
+        // Centered (at 100) the center would meet the left, which ends at 102; it moves right to
+        // start after the left's gap, at 112, and still ends before the right's gap (318).
+        let widths = [vec![90.0], vec![200.0], vec![60.0]];
         let min = mins(&widths, [&[30.0], &[30.0], &[30.0]]);
-        let fitted = fit(&widths, &min, 400.0, 7.0, 10.0);
+        let fitted = fit(&widths, &min, 400.0, PAD, 10.0);
         assert_eq!(fitted, widths);
-        let [left, center, right] = place(&fitted, 400.0, 7.0, 10.0);
-        assert_eq!((left[0] + 100.0 + 10.0, center[0]), (117.0, 117.0));
+        let [left, center, right] = place(&fitted, 400.0, PAD, 10.0);
+        assert_eq!((left[0] + 90.0 + 10.0, center[0]), (112.0, 112.0));
         assert!(center[0] + 200.0 + 10.0 <= right[0]);
         // The other way round, it moves left.
-        let mirrored = [vec![60.0], vec![200.0], vec![100.0]];
-        let [_, center, right] = place(&mirrored, 400.0, 7.0, 10.0);
+        let mirrored = [vec![60.0], vec![200.0], vec![90.0]];
+        let [_, center, right] = place(&mirrored, 400.0, PAD, 10.0);
         assert_eq!(center[0] + 200.0 + 10.0, right[0]);
         // With room on both sides it stays centered.
-        let [_, center, _] = place(&[vec![60.0], vec![200.0], vec![60.0]], 400.0, 7.0, 10.0);
+        let [_, center, _] = place(&[vec![60.0], vec![200.0], vec![60.0]], 400.0, PAD, 10.0);
         assert_eq!(center[0], 100.0);
     }
 
     #[test]
     fn the_center_gives_way_first() {
-        // 54 px too wide: the center gives them all and fits exactly between the others.
+        // 64 px too wide: the center gives them all and fits exactly between the others.
         let widths = [vec![100.0], vec![260.0], vec![60.0]];
         let min = mins(&widths, [&[30.0], &[30.0], &[30.0]]);
-        let fitted = fit(&widths, &min, 400.0, 7.0, 10.0);
-        assert_eq!(fitted, [vec![100.0], vec![206.0], vec![60.0]]);
-        let [left, center, right] = place(&fitted, 400.0, 7.0, 10.0);
+        let fitted = fit(&widths, &min, 400.0, PAD, 10.0);
+        assert_eq!(fitted, [vec![100.0], vec![196.0], vec![60.0]]);
+        let [left, center, right] = place(&fitted, 400.0, PAD, 10.0);
         assert_eq!(left[0] + 100.0 + 10.0, center[0]);
-        assert_eq!(center[0] + 206.0 + 10.0, right[0]);
+        assert_eq!(center[0] + 196.0 + 10.0, right[0]);
     }
 
     #[test]
     fn then_the_left_and_the_right() {
-        // 94 px too wide: the center goes to its minimum (40 px given), then the left gives the
-        // other 54, all from its first sensor (the second cannot shrink); the right keeps its
+        // 104 px too wide: the center goes to its minimum (40 px given), then the left gives the
+        // other 64, all from its first sensor (the second cannot shrink); the right keeps its
         // width.
         let widths = [vec![100.0, 50.0], vec![80.0], vec![120.0]];
         let min = mins(&widths, [&[30.0, 0.0], &[40.0], &[20.0]]);
-        let fitted = fit(&widths, &min, 300.0, 7.0, 10.0);
-        assert_eq!(fitted, [vec![46.0, 50.0], vec![40.0], vec![120.0]]);
-        let [left, center, right] = place(&fitted, 300.0, 7.0, 10.0);
+        let fitted = fit(&widths, &min, 300.0, PAD, 10.0);
+        assert_eq!(fitted, [vec![36.0, 50.0], vec![40.0], vec![120.0]]);
+        let [left, center, right] = place(&fitted, 300.0, PAD, 10.0);
         assert_eq!(left[1] + 50.0 + 10.0, center[0]);
         assert_eq!(center[0] + 40.0 + 10.0, right[0]);
         // Narrower still: the left is at its minimum and the right gives way.
-        let fitted = fit(&widths, &min, 260.0, 7.0, 10.0);
-        assert_eq!(fitted, [vec![30.0, 50.0], vec![40.0], vec![96.0]]);
+        let fitted = fit(&widths, &min, 260.0, PAD, 10.0);
+        assert_eq!(fitted, [vec![30.0, 50.0], vec![40.0], vec![86.0]]);
     }
 
     /// The zones overlap: a gap is missing between neighbors, or a zone leaves the padding.
     fn overlaps(widths: &Zones, bar_width: f32) -> bool {
-        let [left, center, right] = place(widths, bar_width, 7.0, 10.0);
+        let [left, center, right] = place(widths, bar_width, PAD, 10.0);
         let ends = |xs: &[f32], ws: &[f32]| xs.last().zip(ws.last()).map(|(x, w)| x + w);
         let mut edges = Vec::new();
         for (xs, ws) in [
@@ -222,8 +225,8 @@ mod tests {
             }
         }
         edges.windows(2).any(|p| p[0].1 + 10.0 > p[1].0 + 0.01)
-            || edges.first().is_some_and(|e| e.0 < 7.0)
-            || edges.last().is_some_and(|e| e.1 > bar_width - 7.0 + 0.01)
+            || edges.first().is_some_and(|e| e.0 < PAD)
+            || edges.last().is_some_and(|e| e.1 > bar_width - PAD + 0.01)
     }
 
     #[test]
@@ -232,45 +235,45 @@ mod tests {
         // (fixed), an icon in the center (fixed), a text on the right (down to 20 px).
         let widths = [vec![120.0], vec![20.0], vec![80.0]];
         let min = mins(&widths, [&[0.0], &[0.0], &[20.0]]);
-        // At their minimums they need 7 + 120 + 10 + 20 + 10 + 20 + 7 = 194 px.
-        for bar in 194..=320 {
+        // At their minimums they need 12 + 120 + 10 + 20 + 10 + 20 + 12 = 204 px.
+        for bar in 204..=330 {
             let bar = bar as f32;
-            let fitted = fit(&widths, &min, bar, 7.0, 10.0);
+            let fitted = fit(&widths, &min, bar, PAD, 10.0);
             assert!(!overlaps(&fitted, bar), "{bar} px: {fitted:?}");
-            // The text is cut only where the zones cannot sit side by side whole (254 px).
-            assert_eq!(fitted[2][0] == 80.0, bar >= 254.0, "{bar} px: {fitted:?}");
+            // The text is cut only where the zones cannot sit side by side whole (264 px).
+            assert_eq!(fitted[2][0] == 80.0, bar >= 264.0, "{bar} px: {fitted:?}");
         }
         // Below that, every text is at its minimum and the center sits over both sides.
-        let fitted = fit(&widths, &min, 180.0, 7.0, 10.0);
+        let fitted = fit(&widths, &min, 190.0, PAD, 10.0);
         assert_eq!(fitted, [vec![120.0], vec![20.0], vec![20.0]]);
-        assert!(overlaps(&fitted, 180.0));
-        let [_, center, _] = place(&fitted, 180.0, 7.0, 10.0);
-        // Midway between where it may start (137) and end (123 + 20).
-        assert_eq!(center[0], 130.0);
+        assert!(overlaps(&fitted, 190.0));
+        let [_, center, _] = place(&fitted, 190.0, PAD, 10.0);
+        // Midway between where it may start (142) and end (128 + 20).
+        assert_eq!(center[0], 135.0);
     }
 
     #[test]
     fn without_a_center_the_left_gives_way_before_the_right() {
         let widths = [vec![100.0], vec![], vec![100.0]];
         let min = mins(&widths, [&[30.0], &[], &[30.0]]);
-        // 7 + 100 + 10 + 100 + 7 is 24 px too wide for 200.
+        // 12 + 100 + 10 + 100 + 12 is 34 px too wide for 200.
         assert_eq!(
-            fit(&widths, &min, 200.0, 7.0, 10.0),
-            [vec![76.0], vec![], vec![100.0]]
+            fit(&widths, &min, 200.0, PAD, 10.0),
+            [vec![66.0], vec![], vec![100.0]]
         );
         // The left reaches its minimum; the right gives the rest.
         let widths = [vec![60.0], vec![], vec![150.0]];
         let min = mins(&widths, [&[50.0], &[], &[30.0]]);
         assert_eq!(
-            fit(&widths, &min, 200.0, 7.0, 10.0),
-            [vec![50.0], vec![], vec![126.0]]
+            fit(&widths, &min, 200.0, PAD, 10.0),
+            [vec![50.0], vec![], vec![116.0]]
         );
         // One zone alone keeps within the padding.
         let widths = [vec![], vec![], vec![250.0]];
         let min = mins(&widths, [&[], &[], &[30.0]]);
         assert_eq!(
-            fit(&widths, &min, 200.0, 7.0, 10.0),
-            [vec![], vec![], vec![186.0]]
+            fit(&widths, &min, 200.0, PAD, 10.0),
+            [vec![], vec![], vec![176.0]]
         );
     }
 
@@ -293,12 +296,12 @@ mod tests {
     fn the_center_zone_is_as_far_from_either_end() {
         for gap in [1.0, 4.0, 20.0] {
             let widths = [vec![], vec![10.0, 30.0, 20.0], vec![]];
-            let [_, center, _] = place(&widths, 400.0, 7.0, gap);
+            let [_, center, _] = place(&widths, 400.0, PAD, gap);
             let after = 400.0 - (center[2] + 20.0);
             assert_eq!(center[0], after, "with a gap of {gap}: {center:?}");
         }
         // Whole px: 77 px in 400 leave 323, 162 on the left and 161 on the right.
-        let [_, center, _] = place(&[vec![], vec![77.0], vec![]], 400.0, 7.0, 4.0);
+        let [_, center, _] = place(&[vec![], vec![77.0], vec![]], 400.0, PAD, 4.0);
         assert_eq!(center, [162.0]);
     }
 }

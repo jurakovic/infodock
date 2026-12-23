@@ -114,7 +114,7 @@ mod tests {
     fn drawn(meter: &Meter, scale: f32, fraction: f32, inactive: Option<Inactive>) -> String {
         let theme = theme();
         let mut canvas = RecordingCanvas::new(scale);
-        let rect = RectF::new(7.0, 0.0, 7.0 + meter.width(), 28.0);
+        let rect = RectF::new(13.0, 0.0, 13.0 + meter.width(), 28.0);
         let fill = Meter::standard_fill(&theme);
         meter.draw(
             &mut canvas,
@@ -138,15 +138,15 @@ mod tests {
         let dump = drawn(&meter, 1.0, 0.5, None);
         let lines: Vec<&str> = dump.lines().collect();
         // 22 px tall, centered in 28: 3..25; half full: 14..25.
-        assert_eq!(lines[0], "fill rect 7,3 4×22 #FFFFFF/31%");
-        assert_eq!(lines[1], "fill rect 7,14 4×11 #FFFFFF/59%");
+        assert_eq!(lines[0], "fill rect 13,3 4×22 #FFFFFF/31%");
+        assert_eq!(lines[1], "fill rect 13,14 4×11 #FFFFFF/59%");
         assert!(
-            lines[2].contains("\"CPU\"") && lines[2].contains(" at 15,3 "),
+            lines[2].contains("\"CPU\"") && lines[2].contains(" at 21,3 "),
             "{dump}"
         );
-        // Right-aligned: 7 + 28 − 15.
+        // Right-aligned: 13 + 28 − 15.
         assert!(
-            lines[3].contains("\"37%\"") && lines[3].contains(" at 20,14 "),
+            lines[3].contains("\"37%\"") && lines[3].contains(" at 26,14 "),
             "{dump}"
         );
     }
@@ -163,14 +163,14 @@ mod tests {
             empty
                 .lines()
                 .nth(2)
-                .is_some_and(|l| l.contains(" at 15,14 "))
+                .is_some_and(|l| l.contains(" at 21,14 "))
         );
         let gray = Color::rgba(0x55, 0x55, 0x55, 1.0);
         let full = drawn(&meter, 1.0, 7.0, Some(Inactive::Colorize(gray)));
         let lines: Vec<&str> = full.lines().collect();
-        assert_eq!(lines[0], "fill rect 7,3 4×22 #555555/31%");
+        assert_eq!(lines[0], "fill rect 13,3 4×22 #555555/31%");
         assert_eq!(
-            lines[1], "fill rect 7,3 4×22 #555555/59%",
+            lines[1], "fill rect 13,3 4×22 #555555/59%",
             "clamped, inactive"
         );
         assert!(
@@ -184,9 +184,9 @@ mod tests {
         let theme = theme();
         let meter = Meter::new(&FixedMetrics, &theme, "CPU", "37%", true);
         let dump = drawn(&meter, 1.5, 0.37, None);
-        // 7 → 10.5 → 11 physical px, 3 → 4.5 → 5: every edge on a whole physical px.
+        // 13 → 19.5 → 20 physical px, 3 → 4.5 → 5: every edge on a whole physical px.
         let lines: Vec<&str> = dump.lines().collect();
-        assert_eq!(lines[0], "fill rect 7.33,3.33 4×22 #FFFFFF/31%");
-        assert_eq!(lines[1], "fill rect 7.33,17.33 4×8 #FFFFFF/59%");
+        assert_eq!(lines[0], "fill rect 13.33,3.33 4×22 #FFFFFF/31%");
+        assert_eq!(lines[1], "fill rect 13.33,17.33 4×8 #FFFFFF/59%");
     }
 }

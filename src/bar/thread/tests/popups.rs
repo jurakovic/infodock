@@ -13,7 +13,7 @@ fn a_popup_opens_next_to_its_sensor_and_takes_input() {
     assert!(dump.contains("fill rect 10,10 100×50 #010203"), "{dump}");
     assert_eq!(
         log.borrow()[0],
-        "layout in 1178×1024",
+        "layout in 1168×1025",
         "the room above the bar"
     );
     // The logo shows its active state, in the text color of the OS theme.

@@ -355,7 +355,7 @@ mod tests {
         measure(&mut bin);
         let dump = draw(&bin, 82.0);
         let lines: Vec<&str> = dump.lines().collect();
-        assert_eq!(lines[0], "bitmap 24×24 into 7,2 24×24 opacity 1", "{dump}");
+        assert_eq!(lines[0], "bitmap 24×24 into 12,2 24×24 opacity 1", "{dump}");
         assert!(lines[1].contains("\"Recycle Bin\""), "{dump}");
         assert!(lines[2].contains("\"12 items\""), "{dump}");
         assert_eq!(
@@ -379,7 +379,7 @@ mod tests {
         let mut bin = create(json!({ "opacity": 50 }));
         measure(&mut bin);
         let empty = pixels(&bin);
-        assert!(draw(&bin, 82.0).starts_with("bitmap 24×24 into 7,2 24×24 opacity 0.5"));
+        assert!(draw(&bin, 82.0).starts_with("bitmap 24×24 into 12,2 24×24 opacity 0.5"));
         bin.on_sample(&Topic::RecycleBin, &sample(3, 10), &h.ctx());
         measure(&mut bin);
         assert_ne!(pixels(&bin), empty);

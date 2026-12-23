@@ -179,7 +179,7 @@ impl Sensor for Image {
         };
         let scale = canvas.scale();
         // On whole physical px, so the bitmap is copied pixel for pixel, not blurred (at 150 %
-        // a 7 px padding is 10.5 px).
+        // an odd x is on a half px).
         let (left, top) = (canvas.snap(cx.rect.left), canvas.snap(cx.rect.top));
         let dest = RectF::new(
             left,
@@ -230,7 +230,7 @@ mod tests {
         assert_eq!(measure(&mut sensor), 103.0);
         assert_eq!(
             draw(&sensor, 103.0),
-            "bitmap 103×27 into 7,0 103×27 opacity 1\n"
+            "bitmap 103×27 into 12,0 103×27 opacity 1\n"
         );
 
         // At 150 % it is decoded at its physical size: 41 px tall, 156 px (104 logical) wide.
@@ -241,9 +241,9 @@ mod tests {
         });
         assert_eq!(width, 104.0);
         assert_eq!(sensor.bitmap.as_ref().map(Bitmap::height), Some(41));
-        // Drawn from a whole physical px: 7 logical px is 10.5, so 11 (7.33 logical).
+        // Drawn from a whole physical px: 13 logical px is 19.5, so 20 (13.33 logical).
         let mut canvas = crate::platform::recording::RecordingCanvas::new(1.5);
-        let rect = RectF::new(7.0, 0.0, 111.0, 28.0);
+        let rect = RectF::new(13.0, 0.0, 117.0, 28.0);
         sensor.draw(
             &mut canvas,
             &DrawCtx {
@@ -254,7 +254,7 @@ mod tests {
         assert!(
             canvas
                 .dump()
-                .starts_with("bitmap 156×41 into 7.33,0 104×27.33"),
+                .starts_with("bitmap 156×41 into 13.33,0 104×27.33"),
             "{}",
             canvas.dump()
         );
@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(measure_with(&mut sensor, &loader), 54.0);
         assert_eq!(
             draw(&sensor, 54.0),
-            "bitmap 54×27 into 7,0 54×27 opacity 1\n"
+            "bitmap 54×27 into 12,0 54×27 opacity 1\n"
         );
         // A file that cannot be read shows the logo.
         let mut sensor = image(json!({ "image": "\\\\server\\share\\gone.png" }));

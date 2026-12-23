@@ -257,14 +257,20 @@ pub fn fit(sensor: &mut dyn Sensor, width: f32) {
     sensor.fit(width, &Harness::new().layout());
 }
 
-/// What `sensor` draws at x = 7 with `width`, on a 28 px bar.
+/// Where a sensor `width` wide is when it is the first of a 28 px bar.
+pub fn first(width: f32) -> RectF {
+    let pad = theme().pad;
+    RectF::new(pad, 0.0, pad + width, 28.0)
+}
+
+/// What `sensor` draws as the first of a 28 px bar, `width` wide.
 pub fn draw(sensor: &dyn Sensor, width: f32) -> String {
     let mut canvas = RecordingCanvas::new(1.0);
     sensor.draw(
         &mut canvas,
         &DrawCtx {
             theme: &theme(),
-            rect: RectF::new(7.0, 0.0, 7.0 + width, 28.0),
+            rect: first(width),
         },
     );
     canvas.dump()

@@ -38,13 +38,14 @@ impl BarLogic {
             self.close_popup(window);
             return;
         };
-        let mut room = popup::room(&anchor);
+        let mut room = popup::room(&anchor, &self.theme);
         let Some(open) = self.popups.open.as_mut() else {
             return;
         };
         // A grip being dragged: no wider than its side has room for, so it does not flip.
         if open.captured && open.popup.align() == PopupAlign::LeftEdge {
-            room.width = room.width.min(popup::room_beside(&anchor, open.free_left));
+            let beside = popup::room_beside(&anchor, open.free_left, &self.theme);
+            room.width = room.width.min(beside);
         }
         open.room = room;
         open.monitor_height = anchor.monitor.height();
