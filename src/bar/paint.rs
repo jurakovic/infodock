@@ -264,13 +264,13 @@ mod tests {
             }
             x = plot.right + theme.gap;
 
-            // Clock in the large size with tabular numerals, then medium.
+            // Clock in the large size with tabular numerals, then a date.
             let large = TextStyle::new(&theme.sensor_font, theme.large_size).tabular();
             let clock = text.layout("12:45", &large);
             let clock_y = canvas.snap((h - clock.height()) / 2.0);
             canvas.draw_text(&clock, PointF::new(x, clock_y), fg);
             x += clock.width() + 4.0;
-            let medium = TextStyle::new(&theme.sensor_font, theme.medium_size);
+            let medium = TextStyle::new(&theme.sensor_font, 12.0);
             let date = text.layout("Mon 12 Oct", &medium);
             canvas.draw_text(
                 &date,

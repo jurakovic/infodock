@@ -15,16 +15,14 @@ use super::{
     SensorType, State, typed,
 };
 use crate::i18n::t_args;
-use crate::look::theme::Theme;
+use crate::look::theme::{GRID, Theme};
 use crate::platform::time::{Date, days_in_month};
 use crate::platform::{
     Brush, Canvas, Font, Locale, PointF, RectF, Shape, SizeF, TextEngine, TextLayout, TextStyle,
 };
 
 /// Between the day and the month and year, logical px.
-const GAP: f32 = 3.0;
-/// The smallest calendar column.
-const MIN_COLUMN: f32 = 29.0;
+const GAP: f32 = GRID;
 
 macro_rules! options {
     ($($value:literal => $label:literal),* $(,)?) => {
@@ -329,7 +327,7 @@ impl Sensor for DateSensor {
             return 0.0;
         };
         let locale = cx.locale;
-        let small_style = TextStyle::new(&cx.theme.sensor_font, cx.theme.medium_size);
+        let small_style = two_line::style(cx.theme);
         let layouts = if self.props.year == Year::None {
             Layouts {
                 big: cx
@@ -375,7 +373,8 @@ impl Sensor for DateSensor {
         let baselines = l.small.iter().flatten().next();
         let baselines = baselines.map_or([0.0; 2], |line| two_line::baselines(line, r.height()));
         let x = r.left + l.big.width() + GAP;
-        let big = (&l.big, r.left, r.top + (r.height() - l.big.height()) / 2.0);
+        let baseline = two_line::centered(&l.big, r.height());
+        let big = (&l.big, r.left, r.top + baseline - l.big.baseline());
         let small = l
             .small
             .iter()
@@ -443,7 +442,7 @@ impl Sensor for DateSensor {
 }
 
 /// The month calendar: short weekday names from the chosen first day, the weeks
-/// with right-aligned day numbers, weekends in the strong color, today highlighted, and the
+/// with the day numbers under them, weekends in the strong color, today on a disc, and the
 /// week and day of the year below.
 pub struct MonthCalendar {
     today: Date,
@@ -465,8 +464,8 @@ struct Laid {
     weeks: usize,
 }
 
-/// Space around today's number in its highlight, and right of every number.
-const CELL_PAD: f32 = 4.0;
+/// What a row has beyond its line of text, and a column on each side of its widest text.
+const CELL_PAD: f32 = GRID;
 
 impl MonthCalendar {
     pub fn new(today: Date, first_day: u8, names: [String; 7]) -> Self {
@@ -497,8 +496,9 @@ impl RichHint for MonthCalendar {
             .iter()
             .map(TextLayout::width)
             .fold(text.layout("00", &style).width(), f32::max);
-        let column = (widest + 2.0 * CELL_PAD).max(MIN_COLUMN).ceil();
-        let row = (text.layout("Ag", &style).height() + 2.0).ceil();
+        let row = (text.layout("Ag", &style).height() + CELL_PAD).ceil();
+        // Never narrower than today's disc, which is as tall as a row.
+        let column = (widest + 2.0 * CELL_PAD).max(row).ceil();
         let first = Date {
             day: 1,
             ..self.today
@@ -542,11 +542,10 @@ impl RichHint for MonthCalendar {
                 theme.popup_text
             }
         };
-        // Right-aligned in its column, `CELL_PAD` from the column's right edge.
         let at = |row: usize, column: usize, layout: &TextLayout| {
-            let right = origin.x + (column + 1) as f32 * l.column - CELL_PAD;
+            let left = origin.x + column as f32 * l.column;
             let y = origin.y + row as f32 * l.row + (l.row - layout.height()) / 2.0;
-            PointF::new(snap(right - layout.width()), snap(y))
+            PointF::new(snap(left + (l.column - layout.width()) / 2.0), snap(y))
         };
         for (column, layout) in l.header.iter().enumerate() {
             canvas.draw_text(layout, at(0, column, layout), color(column));
@@ -555,15 +554,15 @@ impl RichHint for MonthCalendar {
             let point = at(week + 1, *column, layout);
             let mut ink = color(*column);
             if i + 1 == usize::from(self.today.day) {
-                let right = origin.x + (*column + 1) as f32 * l.column;
+                let left = origin.x + *column as f32 * l.column + (l.column - l.row) / 2.0;
                 let top = origin.y + (week + 1) as f32 * l.row;
-                let highlight = RectF::new(right - l.column + 1.0, top, right - 1.0, top + l.row);
+                let disc = RectF::new(left, top, left + l.row, top + l.row);
                 canvas.fill(
                     &Shape::RoundedRect {
-                        rect: highlight,
-                        radius: 4.0,
+                        rect: disc,
+                        radius: l.row / 2.0,
                     },
-                    &Brush::Solid(ink),
+                    &Brush::Solid(theme.popup_strong_text),
                 );
                 ink = theme.popup_background.with_alpha(1.0);
             }
@@ -702,8 +701,8 @@ mod tests {
             panic!("a calendar");
         };
         let size = calendar.layout(&FixedMetrics, &h.theme);
-        // October 2026 starts on a Thursday: 5 weeks from Monday; columns of at least 29 px.
-        assert!(size.width >= 7.0 * 29.0, "{size:?}");
+        // October 2026 starts on a Thursday: 5 weeks from Monday; columns as wide as a row is tall.
+        assert!(size.width >= 7.0 * 19.0, "{size:?}");
         let mut canvas = RecordingCanvas::new(1.0);
         calendar.draw(&mut canvas, PointF::new(0.0, 0.0), &h.theme);
         let dump = canvas.dump();

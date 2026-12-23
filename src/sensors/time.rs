@@ -1,5 +1,5 @@
-//! `time` — the clock: the hour large, the minutes (or seconds) small and raised,
-//! am/pm under them on a 12-hour clock, and an optional chime.
+//! `time` — the clock: the hours and minutes large, the seconds and, on a 12-hour clock,
+//! am/pm small beside them, and an optional chime.
 
 use std::time::{Duration, Instant};
 
@@ -15,18 +15,16 @@ use super::{
     SensorType, State, typed,
 };
 use crate::config::model::DateLocale;
-use crate::look::theme::Theme;
+use crate::look::theme::{GRID, Theme};
 use crate::platform::time::LocalTime;
-use crate::platform::{Canvas, Font, Locale, PointF, TextEngine, TextLayout, TextStyle};
+use crate::platform::{Canvas, Font, Locale, PointF, TextLayout, TextStyle};
 
 /// The chime, two bell-like notes in 1.7 s (`examples/chime.rs` writes it).
 static CHIME: &[u8] = include_bytes!("../../assets/sounds/chime.wav");
 /// No chime this soon after the start, a resume or a time change.
 const QUIET: Duration = Duration::from_secs(2);
-/// Between the hour and the small column, logical px.
-const GAP: f32 = 2.0;
-/// The size of am/pm, logical px.
-const AM_PM_SIZE: f32 = 9.0;
+/// Between the hours and minutes and the small column, logical px.
+const GAP: f32 = GRID;
 
 const CHIMES: &[SelectOption] = &[
     SelectOption {
@@ -145,12 +143,13 @@ struct TimeProps {
 }
 
 struct Layouts {
-    /// The hour, or `H:MM` with seconds.
+    /// `H:MM`.
     big: TextLayout,
-    /// The minutes, or the seconds.
-    small: TextLayout,
+    /// The seconds, where the clock shows them.
+    seconds: Option<TextLayout>,
     am_pm: Option<TextLayout>,
-    /// The small column, as wide as `00`, am and pm, so the bar does not shift.
+    /// The small column, as wide as the widest of what it may show (`00`, am and pm), so the bar
+    /// does not shift; 0 without one.
     column: f32,
 }
 
@@ -194,55 +193,34 @@ impl Time {
         changed
     }
 
-    fn texts(&self, t: LocalTime, locale: &Locale) -> (String, String, Option<String>) {
+    /// The hours and minutes, the seconds and am or pm, as far as the clock shows them.
+    fn texts(&self, t: LocalTime, locale: &Locale) -> (String, Option<String>, Option<String>) {
         let hour = if self.props.use24h {
             t.hour
         } else {
             (t.hour + 11) % 12 + 1
         };
-        let (big, small) = if self.props.show_seconds {
-            (
-                format!("{hour}:{:02}", t.minute),
-                format!("{:02}", t.second),
-            )
-        } else {
-            (hour.to_string(), format!("{:02}", t.minute))
-        };
+        let big = format!("{hour}:{:02}", t.minute);
+        let seconds = self.props.show_seconds.then(|| format!("{:02}", t.second));
         let am_pm = (!self.props.use24h).then(|| {
             let (am, pm) = am_pm(locale);
             if t.hour < 12 { am } else { pm }
         });
-        (big, small, am_pm)
+        (big, seconds, am_pm)
     }
 }
 
-fn styles(theme: &Theme) -> (TextStyle, TextStyle, TextStyle) {
-    let font = &theme.sensor_font;
+fn big_style(theme: &Theme) -> TextStyle {
     let bold = Font {
         weight: 700,
-        ..font.clone()
+        ..theme.sensor_font.clone()
     };
-    (
-        TextStyle::new(&bold, theme.large_size).tabular(),
-        TextStyle::new(font, theme.medium_size).tabular(),
-        TextStyle::new(font, AM_PM_SIZE),
-    )
+    TextStyle::new(&bold, theme.large_size).tabular()
 }
 
 /// The locale's am and pm, in lower case.
 fn am_pm(locale: &Locale) -> (String, String) {
     (locale.am.to_lowercase(), locale.pm.to_lowercase())
-}
-
-fn column_width(engine: &dyn TextEngine, theme: &Theme, am_pm: Option<&(String, String)>) -> f32 {
-    let (_, small, tiny) = styles(theme);
-    let mut width = engine.layout("00", &small).width();
-    if let Some((am, pm)) = am_pm {
-        for text in [am, pm] {
-            width = width.max(engine.layout(text, &tiny).width());
-        }
-    }
-    width
 }
 
 impl Sensor for Time {
@@ -251,17 +229,33 @@ impl Sensor for Time {
             self.layouts = None;
             return 0.0;
         };
-        let (big, small, am_pm_text) = self.texts(t, cx.locale);
-        let (big_style, small_style, tiny) = styles(cx.theme);
-        let am_pms = (!self.props.use24h).then(|| am_pm(cx.locale));
+        let (big, seconds, half) = self.texts(t, cx.locale);
+        let small_style = two_line::style(cx.theme);
+        let small = |text: String| cx.text.layout(&text, &small_style);
+        let mut widest = Vec::new();
+        if self.props.show_seconds {
+            widest.push("00".to_owned());
+        }
+        if !self.props.use24h {
+            let (am, pm) = am_pm(cx.locale);
+            widest.extend([am, pm]);
+        }
         let layouts = Layouts {
-            big: cx.text.layout(&big, &big_style),
-            small: cx.text.layout(&small, &small_style),
-            am_pm: am_pm_text.map(|text| cx.text.layout(&text, &tiny)),
-            column: column_width(cx.text, cx.theme, am_pms.as_ref()),
+            big: cx.text.layout(&big, &big_style(cx.theme)),
+            seconds: seconds.map(small),
+            am_pm: half.map(small),
+            column: widest
+                .into_iter()
+                .map(|text| small(text).width())
+                .fold(0.0, f32::max),
+        };
+        let beside = if layouts.column > 0.0 {
+            GAP + layouts.column
+        } else {
+            0.0
         };
         let shadow = if self.props.shadow { 1.0 } else { 0.0 };
-        let width = layouts.big.width() + GAP + layouts.column + shadow;
+        let width = layouts.big.width() + beside + shadow;
         self.layouts = Some(layouts);
         width.ceil()
     }
@@ -272,19 +266,19 @@ impl Sensor for Time {
         };
         let r = cx.rect;
         let color = cx.theme.sensor_text;
-        // The small column uses the two-line block's rows: minutes raised above the hour's
-        // middle, am/pm below.
-        let [upper, lower] = two_line::baselines(&l.small, r.height());
+        let baseline = two_line::centered(&l.big, r.height());
+        // Two small lines take the two-line block's rows; one stands on the big text's line.
+        let [upper, lower] = match (&l.seconds, &l.am_pm) {
+            (Some(line), Some(_)) => two_line::baselines(line, r.height()),
+            _ => [baseline; 2],
+        };
         let x = r.left + l.big.width() + GAP;
-        let texts = [
-            (&l.big, r.left, r.top + (r.height() - l.big.height()) / 2.0),
-            (&l.small, x, r.top + upper - l.small.baseline()),
-        ];
-        let am_pm = l
-            .am_pm
-            .as_ref()
-            .map(|layout| (layout, x, r.top + lower - layout.baseline()));
-        for (layout, x, y) in texts.into_iter().chain(am_pm) {
+        let small = [(&l.seconds, upper), (&l.am_pm, lower)];
+        let small = small
+            .into_iter()
+            .filter_map(|(layout, baseline)| Some((layout.as_ref()?, x, baseline)));
+        for (layout, x, baseline) in std::iter::once((&l.big, r.left, baseline)).chain(small) {
+            let y = r.top + baseline - layout.baseline();
             let at = PointF::new(canvas.snap(x), canvas.snap(y));
             if self.props.shadow {
                 let below = PointF::new(at.x + 1.0, at.y + 1.0);
@@ -316,12 +310,14 @@ impl Sensor for Time {
         let Some(t) = self.now else {
             return String::new();
         };
-        let (big, small, am_pm) = self.texts(t, cx.locale);
-        let time = format!("{big}:{small}");
-        match am_pm {
-            Some(am_pm) => format!("{time} {am_pm}"),
-            None => time,
+        let (mut time, seconds, am_pm) = self.texts(t, cx.locale);
+        for (between, text) in [(':', seconds), (' ', am_pm)] {
+            if let Some(text) = text {
+                time.push(between);
+                time.push_str(&text);
+            }
         }
+        time
     }
 
     fn wake_at(&self, now: Instant) -> Option<Instant> {
@@ -371,18 +367,14 @@ mod tests {
         // 30 s to the next minute, plus the margin.
         let next = sensor.wake_at(start).expect("a wake-up");
         assert_eq!(next - start, Duration::from_millis(30_020));
-        // 24 h by default: "9" at 15 px bold (7.5 px each), then "05" at 11 px.
+        // 24 h by default: four characters at 18 px bold (9 px each) and nothing beside them.
         let (width, dump) = h.drawn(sensor.as_mut());
-        assert_eq!(width, (7.5 + GAP + 11.0f32).ceil());
-        let lines: Vec<&str> = dump.lines().collect();
+        assert_eq!(width, 36.0);
         assert!(
-            lines[0].starts_with("text \"9\"") && lines[0].contains(" 700 15px "),
+            dump.starts_with("text \"9:05\"") && dump.contains(" 700 18px at 0,2 "),
             "{dump}"
         );
-        assert!(
-            lines[1].starts_with("text \"05\"") && lines[1].contains(" 11px at 10,0 "),
-            "{dump}"
-        );
+        assert_eq!(dump.lines().count(), 1, "{dump}");
         // Reading again within the minute changes nothing.
         h.platform.set_time(9, 5, 40);
         assert!(!sensor.on_wake(next, &h.ctx()));
@@ -404,10 +396,32 @@ mod tests {
         let (_, dump) = h.drawn(sensor.as_mut());
         let texts: Vec<&str> = dump.lines().filter_map(|l| l.split('"').nth(1)).collect();
         assert_eq!(texts, ["9:05", "07", "pm"]);
+        // The seconds and pm on the two-line block's rows, 4 px after the big text.
+        assert!(
+            dump.contains(" 10px at 40,1 ") && dump.contains(" 10px at 40,14 "),
+            "{dump}"
+        );
         assert_eq!(sensor.accessible_value(&h.ctx()), "9:05:07 pm");
         h.platform.set_time(0, 0, 0);
         sensor.on_wake(start, &h.ctx());
         assert_eq!(sensor.accessible_value(&h.ctx()), "12:00:00 am");
+    }
+
+    #[test]
+    fn a_lone_small_text_stands_on_the_big_texts_line() {
+        let h = Harness::new();
+        h.platform.set_time(21, 5, 7);
+        for props in [json!({ "use24h": false }), json!({ "showSeconds": true })] {
+            let mut sensor = time(props);
+            sensor.on_wake(Instant::now(), &h.ctx());
+            let (_, dump) = h.drawn(sensor.as_mut());
+            // The baseline: 14 + half of 12.6 px; the fixed metrics' is the font size.
+            assert!(dump.contains(" 18px at ") && dump.contains(",2 "), "{dump}");
+            assert!(
+                dump.contains(" 10px at ") && dump.contains(",10 "),
+                "{dump}"
+            );
+        }
     }
 
     #[test]

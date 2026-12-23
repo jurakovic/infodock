@@ -28,6 +28,12 @@ pub fn baselines(line: &TextLayout, height: f32) -> [f32; 2] {
     [upper, upper + apart]
 }
 
+/// The baseline of one line in a strip `height` tall, from the metrics of `line`: what it shows,
+/// from the top of its capitals to its baseline, is centered.
+pub fn centered(line: &TextLayout, height: f32) -> f32 {
+    (height + line.cap_height()) / 2.0
+}
+
 impl TwoLine {
     pub fn new(text: &dyn TextEngine, theme: &Theme, top: &str, bottom: &str) -> Self {
         let style = style(theme);

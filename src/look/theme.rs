@@ -139,7 +139,8 @@ pub struct Theme {
     pub graph: GraphColors,
     pub sensor_font: Font,
     pub small_size: f32,
-    pub medium_size: f32,
+    /// The day and the clock: the largest step of Windows' type ramp whose line, 24 px, fits in
+    /// both themes' bars.
     pub large_size: f32,
     /// Background with the configured opacity as alpha.
     pub popup_background: Color,
@@ -269,8 +270,7 @@ impl Theme {
                 s.sensors.font_style.unwrap_or(d.sensor_font_style),
             ),
             small_size: if modern { 10.0 } else { 9.0 },
-            medium_size: 11.0,
-            large_size: 15.0,
+            large_size: 18.0,
             popup_background: popup_background
                 .with_alpha(percent(s.popups.opacity.unwrap_or(d.popup_opacity))),
             popup_text,
