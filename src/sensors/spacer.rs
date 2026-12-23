@@ -9,7 +9,7 @@ use super::schema::{FieldKind, Lit, PropField};
 use super::{
     Category, Dirty, DrawCtx, LayoutCtx, Props, Sensor, SensorCtx, SensorType, State, typed,
 };
-use crate::look::anim::{Easing, FRAME, Fade};
+use crate::look::anim::{ANSWER, Easing, FRAME, Fade, RELEASE};
 use crate::platform::{Canvas, RectF};
 
 const SCHEMA: &[PropField] = &[
@@ -88,9 +88,6 @@ struct SpacerProps {
 
 /// The divider's opacity.
 const DIVIDER_OPACITY: f32 = 0.4;
-/// A hidden divider fades in on hover, and out again.
-const FADE_IN: Duration = Duration::from_millis(200);
-const FADE_OUT: Duration = Duration::from_millis(300);
 
 struct Spacer {
     props: SpacerProps,
@@ -133,10 +130,11 @@ impl Sensor for Spacer {
             return;
         }
         let r = cx.rect;
-        let x = r.left + ((self.props.width - 1.0) / 2.0).round();
         let line = canvas.snap(1.0).max(1.0 / canvas.scale());
+        let x = canvas.snap(r.left + (self.props.width - line) / 2.0);
+        let (top, bottom) = cx.theme.graphic(r);
         canvas.fill_rect(
-            RectF::new(x, r.top + 3.0, x + line, r.bottom - 3.0),
+            RectF::new(x, canvas.snap(top), x + line, canvas.snap(bottom)),
             cx.theme.sensor_text.faded(opacity),
         );
     }
@@ -146,9 +144,9 @@ impl Sensor for Spacer {
             return false;
         }
         let (to, full) = if hovered {
-            (1.0, FADE_IN)
+            (1.0, ANSWER)
         } else {
-            (0.0, FADE_OUT)
+            (0.0, RELEASE)
         };
         let full = if cx.animate { full } else { Duration::ZERO };
         self.hover.go(to, full, Easing::Out, now);
@@ -197,29 +195,29 @@ mod tests {
         sensor.on_hover(true, t0, &cx(true));
         assert_eq!(sensor.wake_at(t0), Some(t0 + FRAME));
         // Ease-out at half time: seven eighths of 40 %.
-        assert!(sensor.on_wake(t0 + FADE_IN / 2, &cx(true)));
+        assert!(sensor.on_wake(t0 + ANSWER / 2, &cx(true)));
         assert_eq!(
             draw(sensor.as_ref(), 9.0),
-            "fill rect 16,3 1×22 #FFFFFF/35%\n"
+            "fill rect 16,4 1×20 #FFFFFF/35%\n"
         );
-        assert!(sensor.on_wake(t0 + FADE_IN, &cx(true)));
-        assert_eq!(sensor.wake_at(t0 + FADE_IN), None);
+        assert!(sensor.on_wake(t0 + ANSWER, &cx(true)));
+        assert_eq!(sensor.wake_at(t0 + ANSWER), None);
         assert!(draw(sensor.as_ref(), 9.0).ends_with("#FFFFFF/40%\n"));
 
         // Without animations it is gone at once.
-        assert!(sensor.on_hover(false, t0 + FADE_IN, &cx(false)));
+        assert!(sensor.on_hover(false, t0 + ANSWER, &cx(false)));
         assert_eq!(draw(sensor.as_ref(), 9.0), "");
-        assert_eq!(sensor.wake_at(t0 + FADE_IN), None);
+        assert_eq!(sensor.wake_at(t0 + ANSWER), None);
     }
 
     #[test]
     fn divider_is_centered() {
         let mut sensor = create(json!({ "showDivider": true, "width": 20 }));
         assert_eq!(measure(sensor.as_mut()), 20.0);
-        // x = 12 + round(19 / 2) = 22; 28 − 6 px tall.
+        // x = 12 + 19 / 2, on a whole px; as tall as a meter.
         assert_eq!(
             draw(sensor.as_ref(), 20.0),
-            "fill rect 22,3 1×22 #FFFFFF/40%\n"
+            "fill rect 22,4 1×20 #FFFFFF/40%\n"
         );
     }
 }

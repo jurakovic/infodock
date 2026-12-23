@@ -27,14 +27,6 @@ pub struct Meter {
     column: f32,
 }
 
-/// The top and bottom of the meter in the sensor's `rect`: a step of the grid from the bar's
-/// edges, where the text beside it begins and ends too. The space the user keeps above and below
-/// the sensors counts toward it.
-fn extent(theme: &Theme, rect: RectF) -> (f32, f32) {
-    let space = (GRID - theme.sensor_top).max(0.0);
-    (rect.top + space, rect.bottom - space)
-}
-
 impl Meter {
     /// A meter showing `label` and `value`. With `percent` the text has room for `100%`, so the
     /// sensors beside it do not move as the value changes.
@@ -72,7 +64,7 @@ impl Meter {
         let r = cx.rect;
         let text = cx.theme.sensor_text;
         let dim = |c: Color| inactive.map_or(c, |how| color::inactive(c, how));
-        let (top, bottom) = extent(cx.theme, r);
+        let (top, bottom) = cx.theme.graphic(r);
         let (top, bottom) = (canvas.snap(top), canvas.snap(bottom));
         let (left, right) = (canvas.snap(r.left), canvas.snap(r.left + BAR_WIDTH));
         let empty = text.faded(EMPTY_OPACITY);
@@ -164,18 +156,6 @@ mod tests {
         let lines: Vec<&str> = dump.lines().collect();
         assert_eq!(lines[0], "fill rect 13.33,4 8×20 #FFFFFF/20%");
         assert_eq!(lines[1], "fill rect 13.33,16.67 8×7.33 #FFFFFF");
-    }
-
-    /// The space above and below the sensors is part of the step from the bar's edges, and a
-    /// larger one is all there is.
-    #[test]
-    fn a_step_from_the_bars_edges() {
-        let mut theme = theme();
-        for (sensor_top, expected) in [(0.0, (4.0, 24.0)), (3.0, (4.0, 24.0)), (6.0, (6.0, 22.0))] {
-            theme.sensor_top = sensor_top;
-            let rect = RectF::new(0.0, sensor_top, 40.0, 28.0 - sensor_top);
-            assert_eq!(extent(&theme, rect), expected);
-        }
     }
 
     /// WCAG's 3:1 for graphics between every fill the theme gives and the empty part.

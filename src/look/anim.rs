@@ -8,6 +8,11 @@ use crate::config::model::{Animations, BarMode, BarSettings};
 /// The frame interval while something animates.
 pub const FRAME: Duration = Duration::from_millis(16);
 
+/// How long a control takes to answer the pointer, and how long it takes to let go of it: the
+/// two shorter durations of WinUI's controls.
+pub const ANSWER: Duration = Duration::from_millis(83);
+pub const RELEASE: Duration = Duration::from_millis(167);
+
 /// Whether the bar animates: the setting, or the OS "animation effects" for `auto`.
 pub fn enabled(setting: Animations, os: bool) -> bool {
     match setting {

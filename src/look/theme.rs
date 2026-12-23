@@ -6,7 +6,7 @@ use crate::config::model::{
     BackgroundColorMode, InactiveMode, LIGHT_BAR_BACKGROUND, LIGHT_SENSOR_TEXT, Material, Settings,
     ThemeDefaults, ThemeId,
 };
-use crate::platform::{Color, Font, OsAppearance, SizeF};
+use crate::platform::{Color, Font, OsAppearance, RectF, SizeF};
 
 /// How inactive sensors draw their icon or graphic.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -174,6 +174,14 @@ fn percent(value: u32) -> f32 {
 }
 
 impl Theme {
+    /// The top and bottom of what a sensor draws beside its text, or alone, in its `rect`: a
+    /// step of the grid from the bar's edges. The space the user keeps above and below the
+    /// sensors counts toward it, and a larger one is all there is.
+    pub fn graphic(&self, rect: RectF) -> (f32, f32) {
+        let space = (GRID - self.sensor_top).max(0.0);
+        (rect.top + space, rect.bottom - space)
+    }
+
     pub fn resolve(s: &Settings, os: OsAppearance) -> Self {
         let d = ThemeDefaults::of(s.theme);
         let modern = s.theme == ThemeId::Modern;
@@ -512,6 +520,16 @@ mod tests {
         s.bar.sensor_padding = 6;
         let t = Theme::resolve(&s, DARK);
         assert_eq!((t.sensor_top, t.sensor_height), (5.0, 12));
+    }
+
+    #[test]
+    fn graphics_keep_a_step_from_the_bars_edges() {
+        let mut t = Theme::resolve(&Settings::modern(), DARK);
+        for (sensor_top, expected) in [(0.0, (4.0, 24.0)), (3.0, (4.0, 24.0)), (6.0, (6.0, 22.0))] {
+            t.sensor_top = sensor_top;
+            let rect = RectF::new(0.0, sensor_top, 40.0, 28.0 - sensor_top);
+            assert_eq!(t.graphic(rect), expected);
+        }
     }
 
     #[test]

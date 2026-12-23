@@ -268,7 +268,7 @@ So the center zone is centered on what it shows, from its first sensor's left ed
 
 ### Animation, shadow, material
 
-`look/anim.rs`: fades are values 0–1 with cubic easing that a reversal resumes from where they are. The bar's frame timer (16 ms) runs only while one moves; sensors animate through their wake-ups. `animations: auto` follows the OS *Animation effects* (`SPI_GETCLIENTAREAANIMATION`, read again on `WM_SETTINGCHANGE`); without animations every transition jumps to its end.
+`look/anim.rs`: fades are values 0–1 with cubic easing that a reversal resumes from where they are. The bar's frame timer (16 ms) runs only while one moves; sensors animate through their wake-ups. `animations: auto` follows the OS *Animation effects* (`SPI_GETCLIENTAREAANIMATION`, read again on `WM_SETTINGCHANGE`); without animations every transition jumps to its end. A Spacer's hidden divider shows in the time WinUI's controls take to answer the pointer (`ANSWER`, 83 ms) and goes in the one they take to let go of it (`RELEASE`, 167 ms).
 
 - **Rise**: the bar thread moves the window off its place (`BarWindow::slide`) and paints its content in an opacity layer; a floating bar only fades. When a docked bar's edge changes, the bar thread slides it out, then asks for the redock (`BarHost::redock`) and rises at the new edge once it is placed.
 - **Shadow band** (`bar/shadow.rs`): black rows over the bar's width, 6 logical px deep in whole physical px, each row's alpha 18 % × (1 − d / depth)². It, or a skin's own band, is handed to the platform after each frame (`BarHandler::band`); the `band` window shows it beside the bar on the side facing the screen center, moves with the bar window and hides while the bar is hidden or off its place. The bar window itself stays as tall as the bar.
@@ -311,7 +311,7 @@ Every method but the identity ones, `create`, `measure` and `draw` has a default
 `sensors/common/`:
 
 - `two_line.rs`: the label line above the value line, both in the sensor font, as far apart as the font sets them, with what they show, from the top of the label's capitals to the value's baseline, centered in the sensors' strip (`TextLayout::cap_height`); tabular digits.
-- `meter.rs`: an 8 px bar from 4 px below the bar's top edge to 4 px above its bottom one, beside a two-line block; the fill from the bottom, the empty part the sensor text color at 20 %, the most (in steps of 5 %) at which every status color has a contrast of 3:1 with it over the themes' own bar colors (a test holds it).
+- `meter.rs`: an 8 px bar as tall as `Theme::graphic` gives (4 px from the bar's top and bottom edges, the space above and below the sensors counted in; a Spacer's divider is as tall), beside a two-line block; the fill from the bottom, the empty part the sensor text color at 20 %, the most (in steps of 5 %) at which every status color has a contrast of 3:1 with it over the themes' own bar colors (a test holds it).
 - `graph.rs`: one sample per logical px column, newest at the right, scrolling left; layers background, grid (5 px cells) and columns, transparent layers not drawn; column edges snapped to whole physical px.
 - `dual_graph.rs`: two halves as tall in whole physical px with the gap taking the rest; the top series grows up from the middle, the bottom down from it or up from the bottom edge.
 - `history.rs`: a fixed-capacity ring buffer of `f32`; a graph whose width changes is created anew.
