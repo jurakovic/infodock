@@ -286,7 +286,8 @@ pub fn draw_columns(
 }
 
 /// A graph sensor's text: two lines starting together, in a column wide enough for each of the
-/// texts in `reserve` (e.g. `100%`) in the sensors' font, or for the lines if they are wider.
+/// texts in `reserve` (e.g. `100%`) in the sensors' font, or for the lines if they are wider, in
+/// whole px.
 pub struct GraphText {
     pub text: TwoLine,
     pub column: f32,
@@ -305,13 +306,14 @@ impl GraphText {
         let column = reserve
             .iter()
             .map(|widest| engine.layout(widest, &style).width())
-            .fold(text.width(), f32::max);
+            .fold(text.width(), f32::max)
+            .ceil();
         Self { text, column }
     }
 
-    /// The sensor's width with a plot `plot_width` wide, whole logical px.
+    /// The sensor's width with a plot `plot_width` wide, whole logical px as that is.
     pub fn sensor_width(&self, plot_width: f32) -> f32 {
-        (plot_width + GAP + self.column).ceil()
+        plot_width + GAP + self.column
     }
 
     /// Draws both lines from the start of their column, at the sensor's right.
@@ -476,5 +478,27 @@ mod tests {
             dump.contains("\"7%\"") && dump.contains(" at 54,14 "),
             "{dump}"
         );
+    }
+
+    /// Text that is not whole px wide leaves its spare px at the sensor's right, not beside the
+    /// plot.
+    #[test]
+    fn the_text_starts_a_gap_after_the_plot() {
+        let mut theme = theme();
+        theme.small_size = 9.0;
+        let text = GraphText::new(&FixedMetrics, &theme, "Net", "0 KiB", &[]);
+        // Five characters of 4.5 px: 22.5.
+        let width = text.sensor_width(50.0);
+        assert_eq!(width, 77.0);
+        let mut canvas = RecordingCanvas::new(1.0);
+        let rect = RectF::new(10.0, 0.0, 10.0 + width, 28.0);
+        let cx = DrawCtx {
+            theme: &theme,
+            rect,
+        };
+        text.draw(&mut canvas, &cx);
+        let dump = canvas.dump();
+        let start = plot_rect(&cx, 50.0).right + GAP;
+        assert_eq!(dump.matches(&format!(" at {start},")).count(), 2, "{dump}");
     }
 }
