@@ -21,8 +21,6 @@ use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, WifiStatus};
 use crate::sampler::{Sample, Topic, TopicRequest};
 
-/// The icon is drawn at this opacity of the text color, percent.
-const ICON_OPACITY: u32 = 75;
 /// What a click opens.
 const WIFI_SETTINGS: &str = "ms-settings:network-wifi";
 const LOCATION_SETTINGS: &str = "ms-settings:privacy-location";
@@ -298,7 +296,7 @@ impl Wifi {
 impl Sensor for Wifi {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let level = self.status.as_ref().map_or(0, level);
-        let look = Look::built_in(IconSize::Signal, WIFI[level], ICON_OPACITY);
+        let look = Look::built_in(IconSize::Own, WIFI[level], 100);
         let mut icon = BarIcon::default();
         icon.measure(look.inactive(self.inactive()), cx);
         let text = TwoLine::new(cx.text, cx.theme, &self.label(), &self.value());
@@ -454,7 +452,7 @@ mod tests {
         assert_eq!(measure(&mut wifi), 62.0);
         let dump = draw(&wifi, 62.0);
         assert!(
-            dump.starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.75\n"),
+            dump.starts_with("bitmap 24×20 into 12,4 24×20 opacity 1\n"),
             "{dump}"
         );
     }
@@ -487,7 +485,7 @@ mod tests {
         assert!(wifi.inactive());
         assert!(wifi.hint_text(&h.ctx()).contains("\nWi-Fi is turned off\n"));
         measure(&mut wifi);
-        assert!(draw(&wifi, 60.0).starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.58"));
+        assert!(draw(&wifi, 60.0).starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.78"));
     }
 
     #[test]

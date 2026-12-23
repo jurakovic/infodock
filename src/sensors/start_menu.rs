@@ -152,7 +152,7 @@ impl StartMenu {
 
 impl Sensor for StartMenu {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
-        let look = self.props.icon.look(IconSize::Small, Own::Svg(START_MENU));
+        let look = self.props.icon.look(IconSize::Own, Own::Svg(START_MENU));
         self.icon.measure(look, cx)
     }
 
@@ -238,10 +238,10 @@ mod tests {
     #[test]
     fn an_icon_that_opens_the_merged_programs() {
         let mut menu = create(json!({}));
-        assert_eq!(measure(&mut menu), 21.0);
+        assert_eq!(measure(&mut menu), 20.0);
         assert_eq!(
-            draw(&menu, 21.0),
-            "bitmap 21×21 into 12,4 21×21 opacity 1\n"
+            draw(&menu, 20.0),
+            "bitmap 20×20 into 12,4 20×20 opacity 1\n"
         );
         with_ctx(|cx, platform| {
             assert_eq!(menu.hint(cx), Some(HintContent::Text("Start Menu".into())));

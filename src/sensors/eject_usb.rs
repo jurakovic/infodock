@@ -102,7 +102,7 @@ impl EjectUsb {
 
 impl Sensor for EjectUsb {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
-        let look = Look::built_in(IconSize::Small, USB, self.props.opacity);
+        let look = Look::built_in(IconSize::Own, USB, self.props.opacity);
         self.icon.measure(look, cx)
     }
 
@@ -182,10 +182,10 @@ mod tests {
     #[test]
     fn a_usb_icon_counting_the_drives() {
         let mut usb = create(json!({ "opacity": 50 }));
-        assert_eq!(measure(&mut usb), 30.0);
+        assert_eq!(measure(&mut usb), 29.0);
         assert_eq!(
-            draw(&usb, 30.0),
-            "bitmap 30×21 into 12,4 30×21 opacity 0.5\n"
+            draw(&usb, 29.0),
+            "bitmap 29×20 into 12,4 29×20 opacity 0.5\n"
         );
         with_ctx(|cx| {
             assert_eq!(usb.hint(cx), Some(HintContent::Text("Eject USB".into())));

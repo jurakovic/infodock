@@ -149,7 +149,7 @@ struct Power {
 
 impl Sensor for Power {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
-        let look = Look::built_in(IconSize::Small, svg(self.action), self.props.opacity);
+        let look = Look::built_in(IconSize::Own, svg(self.action), self.props.opacity);
         self.icon.measure(look, cx)
     }
 
@@ -247,10 +247,10 @@ mod tests {
     #[test]
     fn shows_the_modes_icon_21_px_tall() {
         let mut sensor = create(json!({ "mode": "shutDown", "opacity": 60 }));
-        assert_eq!(measure(sensor.as_mut()), 21.0);
+        assert_eq!(measure(sensor.as_mut()), 20.0);
         assert_eq!(
-            draw(sensor.as_ref(), 21.0),
-            "bitmap 21×21 into 12,4 21×21 opacity 0.6\n",
+            draw(sensor.as_ref(), 20.0),
+            "bitmap 20×20 into 12,4 20×20 opacity 0.6\n",
             "centered on the 28 px bar"
         );
         let hint = sensor.hint(&recorder().ctx());
@@ -258,7 +258,7 @@ mod tests {
         // Every mode has an icon and a name.
         for action in PowerAction::ALL {
             let mut sensor = create(json!({ "mode": action.id() }));
-            assert_eq!(measure(sensor.as_mut()), 21.0, "{action:?}");
+            assert_eq!(measure(sensor.as_mut()), 20.0, "{action:?}");
             assert!(!name(action).starts_with("sensor."), "{action:?}");
         }
     }

@@ -200,9 +200,9 @@ mod tests {
 
     /// CI's screenshots (`target/screenshots/icons-<look>[@1.5x].png`): every built-in icon,
     /// as the bar draws it in the modern theme's dark and light looks, tinted with their text
-    /// color, at 100 % and 150 %. A row per size: 16, 20 and 24 logical px, and 21 and 23, the
-    /// sizes of the small icons and the Battery; the Battery's layers put together, without its
-    /// level.
+    /// color, at 100 % and 150 %. A row per size: 16, 20 and 24 logical px, and 17 and 23, the
+    /// sizes of the sensors' own icons on the classic bar and of the Battery; the Battery's
+    /// layers put together, without its level.
     #[test]
     #[ignore = "writes PNGs to target/screenshots; run with --ignored"]
     fn render_icon_sheets() {
@@ -213,7 +213,7 @@ mod tests {
         use crate::platform::OsAppearance;
         use crate::sensors::common::icon::physical;
 
-        const SIZES: [f32; 5] = [16.0, 20.0, 21.0, 23.0, 24.0];
+        const SIZES: [f32; 5] = [16.0, 17.0, 20.0, 23.0, 24.0];
         let battery = |overlay: Option<BuiltIn>| {
             [Some(BATTERY_BACK), Some(BATTERY_FRONT), overlay]
                 .into_iter()

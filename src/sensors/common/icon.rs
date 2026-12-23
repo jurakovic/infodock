@@ -82,12 +82,12 @@ impl IconStyle {
 pub enum IconSize {
     /// Shortcut, Disk and Recycle Bin: bar height − 4.
     Launcher,
-    /// Folder Menu, Start Menu, Power and Eject USB: 21 px, less in a lower strip.
-    Small,
+    /// Wi-Fi, Folder Menu, Start Menu, Power and Eject USB, whose icons are Infodock's own: as
+    /// tall as a meter (`Theme::graphic`), 20 px on a 28 px bar, one of the heights they are
+    /// drawn at.
+    Own,
     /// Image: bar height − 1.
     Picture,
-    /// Wi-Fi: bar height − 8, at least 12 px.
-    Signal,
     /// Battery: 23 px, less in a bar lower than 25 px.
     Battery,
 }
@@ -100,9 +100,11 @@ impl IconSize {
         let less = |px: u32| height.saturating_sub(px).max(1) as f32;
         match self {
             Self::Launcher => less(4),
-            Self::Small => 21.0_f32.min(height as f32),
+            Self::Own => {
+                let (top, bottom) = theme.graphic(RectF::new(0.0, 0.0, 0.0, height as f32));
+                (bottom - top).max(1.0)
+            }
             Self::Picture => less(1),
-            Self::Signal => height.saturating_sub(8).max(12) as f32,
             Self::Battery => less(2).min(23.0),
         }
     }
@@ -461,27 +463,28 @@ mod tests {
 
     #[test]
     fn one_size_policy() {
-        let sizes = |sensor_height| {
+        let sizes = |sensor_top, sensor_height| {
             let theme = Theme {
+                sensor_top,
                 sensor_height,
                 ..theme()
             };
             [
                 IconSize::Launcher,
-                IconSize::Small,
+                IconSize::Own,
                 IconSize::Picture,
-                IconSize::Signal,
                 IconSize::Battery,
             ]
             .map(|size| size.logical(&theme))
         };
-        assert_eq!(sizes(28), [24.0, 21.0, 27.0, 20.0, 23.0]);
-        assert_eq!(sizes(25), [21.0, 21.0, 24.0, 17.0, 23.0]);
-        // A low strip (space above and below the sensors) caps the small icons too.
-        assert_eq!(sizes(14), [10.0, 14.0, 13.0, 12.0, 12.0]);
+        assert_eq!(sizes(0.0, 28), [24.0, 20.0, 27.0, 23.0]);
+        assert_eq!(sizes(0.0, 25), [21.0, 17.0, 24.0, 23.0]);
+        // The space above and below the sensors is part of what Infodock's own icons keep.
+        assert_eq!(sizes(3.0, 22), [18.0, 20.0, 21.0, 20.0]);
+        assert_eq!(sizes(6.0, 14), [10.0, 14.0, 13.0, 12.0]);
         let theme = theme();
         assert_eq!(IconSize::Launcher.physical(&theme, 1.5), 36);
-        assert_eq!(IconSize::Small.physical(&theme, 1.5), 32);
+        assert_eq!(IconSize::Own.physical(&theme, 1.5), 30);
     }
 
     #[test]
@@ -605,7 +608,7 @@ mod tests {
         let mut icon = BarIcon::default();
         measured(
             &mut icon,
-            Look::built_in(IconSize::Small, DRIVE, 100),
+            Look::built_in(IconSize::Own, DRIVE, 100),
             &NoIcons,
             &theme,
         );
