@@ -427,16 +427,16 @@
   "sensor.ejectUsb.name": "Eject USB",
   "sensor.ejectUsb.description": "Lists the USB drives and discs that can be ejected, and ejects them.",
   "sensor.ejectUsb.hint.drives": {
-    "one": "{count} removable drive",
-    "other": "{count} removable drives"
+    "one": "{count} drive can be ejected",
+    "other": "{count} drives can be ejected"
   },
   "sensor.ejectUsb.eject": "Eject",
   "sensor.ejectUsb.ejecting": "Ejecting…",
-  "sensor.ejectUsb.nothing": "Nothing to eject",
-  "sensor.ejectUsb.safelyRemove": "Safely Remove Hardware…",
-  "folderBrowser.empty": "no items",
+  "sensor.ejectUsb.nothing": "No USB drives or discs",
+  "sensor.ejectUsb.anotherDevice": "Eject another device…",
+  "folderBrowser.empty": "This folder is empty",
   "folderBrowser.loading": "Loading…",
-  "folderBrowser.failed": "This folder cannot be opened",
+  "folderBrowser.failed": "Missing or no access",
   "sensor.power.name": "Power",
   "sensor.power.description": "Locks, signs out, sleeps, shuts down or restarts the computer.",
   "sensor.power.field.mode": "Action",

@@ -198,12 +198,17 @@ mod tests {
             assert!(!usb.on_sample(&Topic::Volumes, &sample, cx), "no change");
             assert_eq!(
                 usb.hint(cx),
-                Some(HintContent::Text("Eject USB\n1 removable drive".into()))
+                Some(HintContent::Text(
+                    "Eject USB\n1 drive can be ejected".into()
+                ))
             );
             let mut two = volumes;
             two.push(Volume::new("D:\\", DriveKind::Optical, "DISC"));
             usb.on_sample(&Topic::Volumes, &Sample::Volumes(two), cx);
-            assert_eq!(usb.accessible_value(cx), "Eject USB, 2 removable drives");
+            assert_eq!(
+                usb.accessible_value(cx),
+                "Eject USB, 2 drives can be ejected"
+            );
             match usb.click(cx) {
                 ClickResult::Popup(popup) => assert_eq!(popup.kind(), "eject-list"),
                 other => panic!("{other:?}"),

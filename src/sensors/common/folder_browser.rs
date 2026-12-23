@@ -330,7 +330,7 @@ struct View {
     /// The Back button's icon, after going into a subfolder.
     back: Option<Bitmap>,
     rows: Vec<RowView>,
-    /// *no items*, *Loading…* or that the folder cannot be read.
+    /// That the folder is empty or cannot be read, or *Loading…*.
     message: Option<TextLayout>,
     list_height: f32,
 }
@@ -641,8 +641,8 @@ impl FolderBrowser {
         PopupReply::Close
     }
 
-    /// The message the list shows instead of rows: *no items*, *Loading…* or that the folder
-    /// cannot be read.
+    /// The message the list shows instead of rows: that the folder is empty or cannot be read, or
+    /// *Loading…*.
     fn message(&self) -> Option<&'static str> {
         let level = self.level();
         match &level.listing {
@@ -1280,7 +1280,7 @@ pub(crate) mod tests {
         // Empty: the message is the only row, marked never.
         let empty = b.accessible();
         assert_eq!(empty.rows.len(), 1);
-        assert_eq!(empty.rows[0].name, "no items");
+        assert_eq!(empty.rows[0].name, "This folder is empty");
         assert_eq!(empty.selected, None);
         assert_eq!(b.accessible_select(""), PopupReply::Nothing);
 
@@ -1401,13 +1401,10 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut empty = browser(&dir.path().to_string_lossy());
         empty.layout(&h.ctx());
-        assert_eq!(texts(&drawn(&empty)), ["Data", "no items"]);
+        assert_eq!(texts(&drawn(&empty)), ["Data", "This folder is empty"]);
         let mut missing = browser(&dir.path().join("gone").to_string_lossy());
         missing.layout(&h.ctx());
-        assert_eq!(
-            texts(&drawn(&missing)),
-            ["Data", "This folder cannot be opened"]
-        );
+        assert_eq!(texts(&drawn(&missing)), ["Data", "Missing or no access"]);
         // 40 files in a popup 320 px tall: the list scrolls.
         for i in 0..40 {
             fs::write(dir.path().join(format!("f{i}")), b"x").expect("a file");

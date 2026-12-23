@@ -1,5 +1,5 @@
 //! The `eject-list` popup of Eject USB: one row per drive that can be ejected,
-//! with its shell icon, name, size and an *Eject* button, then *Safely Remove Hardware…*. The
+//! with its shell icon, name, size and an *Eject* button, then *Eject another device…*. The
 //! drives come from the sensor's `volumes` samples, so the list follows drives arriving and
 //! going while it is open; sizes are read on a worker.
 
@@ -33,7 +33,7 @@ const BUTTON_PAD: f32 = 10.0;
 const BUTTON_RADIUS: f32 = 4.0;
 /// The footer's row id for screen readers; the drives' are their roots.
 const FOOTER: &str = "footer";
-/// The system's *Safely Remove Hardware* dialog.
+/// The system's *Safely Remove Hardware* dialog, which also lists the devices that are no drives.
 const HOTPLUG: (&str, &str) = ("rundll32.exe", "shell32.dll,Control_RunDLL hotplug.dll");
 
 /// The drives that can be ejected now, as the sensor last heard; shared with an open list.
@@ -82,7 +82,7 @@ struct RowView {
 struct View {
     size: SizeF,
     rows: Vec<RowView>,
-    /// *Nothing to eject*.
+    /// That there is nothing to eject.
     message: Option<TextLayout>,
     footer: Option<TextLayout>,
 }
@@ -378,7 +378,7 @@ impl Popup for EjectList {
         let footer_style = style.max_width((width - 2.0 * INSET).max(1.0));
         self.view.footer = Some(
             cx.text
-                .layout(&t("sensor.ejectUsb.safelyRemove"), &footer_style),
+                .layout(&t("sensor.ejectUsb.anotherDevice"), &footer_style),
         );
         self.view.size
     }
@@ -498,7 +498,8 @@ impl Popup for EjectList {
     }
 
     /// A row per drive, named by the drive, its size and its button (*Eject* or
-    /// *Ejecting…*), or *Nothing to eject*; then the footer. The marked button marks its row.
+    /// *Ejecting…*), or the message that there is nothing to eject; then the footer. The marked
+    /// button marks its row.
     fn accessible(&self) -> AccessiblePopup {
         let SizeF { width, height } = self.view.size;
         let row = |id: String, name: String, top: f32| AccessibleRow {
@@ -528,7 +529,7 @@ impl Popup for EjectList {
         }
         rows.push(row(
             FOOTER.to_owned(),
-            t("sensor.ejectUsb.safelyRemove"),
+            t("sensor.ejectUsb.anotherDevice"),
             self.footer_top(),
         ));
         let selected = match &self.current {
@@ -665,7 +666,7 @@ mod tests {
                 "Eject",
                 "USB Drive (G:)",
                 "Eject",
-                "Safely Remove Hardware…"
+                "Eject another device…"
             ]
         );
         // The sizes arrive from the worker (none on the test platform).
@@ -684,7 +685,7 @@ mod tests {
         );
         assert_eq!(
             texts(&drawn(&list)),
-            ["Nothing to eject", "Safely Remove Hardware…"]
+            ["No USB drives or discs", "Eject another device…"]
         );
     }
 
@@ -718,7 +719,7 @@ mod tests {
         list.layout(&h.ctx());
         assert_eq!(
             texts(&drawn(&list)),
-            ["STICK (E:)", "Eject", "Safely Remove Hardware…"]
+            ["STICK (E:)", "Eject", "Eject another device…"]
         );
         // Once the size readings are in, nothing more changes.
         std::thread::sleep(Duration::from_millis(50));
@@ -758,7 +759,7 @@ mod tests {
         list.layout(&h.ctx());
         assert_eq!(
             texts(&drawn(&list)),
-            ["STICK (E:)", "Ejecting…", "Safely Remove Hardware…"]
+            ["STICK (E:)", "Ejecting…", "Eject another device…"]
         );
         assert_eq!(list.targets(), [Target::Footer]);
     }
@@ -799,7 +800,7 @@ mod tests {
             .into_iter()
             .map(|r| r.name)
             .collect();
-        assert_eq!(names, ["Nothing to eject", "Safely Remove Hardware…"]);
+        assert_eq!(names, ["No USB drives or discs", "Eject another device…"]);
 
         let (mut list, _) = list(vec![stick("E:\\", "STICK"), stick("G:\\", "")]);
         list.preset_sizes(&[("E:\\", 32_000_000_000)]);
@@ -812,7 +813,7 @@ mod tests {
             [
                 "STICK (E:), 29.8 GiB, Eject",
                 "USB Drive (G:), Ejecting…",
-                "Safely Remove Hardware…"
+                "Eject another device…"
             ]
         );
         assert_eq!(rows[1].id, "G:\\");
