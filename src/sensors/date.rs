@@ -372,7 +372,8 @@ impl Sensor for DateSensor {
         };
         let r = cx.rect;
         let color = cx.theme.sensor_text;
-        let baselines = two_line::baselines_for(cx.theme.medium_size, r.height());
+        let baselines = l.small.iter().flatten().next();
+        let baselines = baselines.map_or([0.0; 2], |line| two_line::baselines(line, r.height()));
         let x = r.left + l.big.width() + GAP;
         let big = (&l.big, r.left, r.top + (r.height() - l.big.height()) / 2.0);
         let small = l

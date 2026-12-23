@@ -9,11 +9,11 @@ use std::rc::Rc;
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_FEATURE, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT, DWRITE_LINE_METRICS, DWRITE_TEXT_METRICS, DWRITE_TEXT_RANGE,
-    DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
-    DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteInlineObject,
-    IDWriteTextFormat, IDWriteTextLayout, IDWriteTypography,
+    DWRITE_FONT_METRICS, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE, DWRITE_FONT_STYLE_ITALIC,
+    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_LINE_METRICS, DWRITE_TEXT_METRICS,
+    DWRITE_TEXT_RANGE, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+    DWRITE_WORD_WRAPPING_NO_WRAP, DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection,
+    IDWriteInlineObject, IDWriteTextFormat, IDWriteTextLayout, IDWriteTypography,
 };
 use windows::core::{BOOL, HSTRING, Result, w};
 
@@ -21,6 +21,8 @@ use crate::platform::{Font, SizeF, TextEngine, TextLayout, TextStyle};
 
 /// Used for families that are not installed: Segoe UI Variable exists from Windows 11 on.
 const FALLBACK_FAMILY: &str = "Segoe UI";
+/// The share of the size a capital is tall, for a font that does not say: as in Segoe UI.
+const CAP_HEIGHT: f32 = 0.7;
 /// Layout width when no maximum is set; lines never wrap.
 const UNBOUNDED: f32 = 1_000_000.0;
 
@@ -29,6 +31,8 @@ pub(super) struct DwLayout(pub(super) IDWriteTextLayout);
 
 struct Format {
     format: IDWriteTextFormat,
+    /// How far its capitals and digits reach above the baseline, logical px.
+    cap_height: f32,
     /// Created on first use.
     ellipsis: Option<IDWriteInlineObject>,
 }
@@ -97,18 +101,41 @@ impl DirectWrite {
         family
     }
 
-    /// The text format for `font` at `size`, and its ellipsis sign if `ellipsis` is set.
+    /// The share of its size a capital of the installed `family` is tall.
+    fn cap_height(
+        &self,
+        family: &HSTRING,
+        weight: DWRITE_FONT_WEIGHT,
+        style: DWRITE_FONT_STYLE,
+    ) -> Result<f32> {
+        let (mut index, mut exists) = (0, BOOL(0));
+        let mut metrics = DWRITE_FONT_METRICS::default();
+        // SAFETY: plain queries of the system fonts; the out pointers are valid for each call.
+        unsafe {
+            self.fonts.FindFamilyName(family, &mut index, &mut exists)?;
+            self.fonts
+                .GetFontFamily(index)?
+                .GetFirstMatchingFont(weight, DWRITE_FONT_STRETCH_NORMAL, style)?
+                .GetMetrics(&mut metrics);
+        }
+        let height = f32::from(metrics.capHeight) / f32::from(metrics.designUnitsPerEm.max(1));
+        Ok(if height > 0.0 { height } else { CAP_HEIGHT })
+    }
+
+    /// The text format for `font` at `size`, its cap height, and its ellipsis sign if
+    /// `ellipsis` is set.
     fn format(
         &self,
         font: &Font,
         size: f32,
         ellipsis: bool,
-    ) -> Result<(IDWriteTextFormat, Option<IDWriteInlineObject>)> {
+    ) -> Result<(IDWriteTextFormat, f32, Option<IDWriteInlineObject>)> {
         let mut formats = self.formats.borrow_mut();
         let entry = match formats.entry((font.clone(), size.to_bits())) {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(slot) => {
-                let family = self.family(&font.family);
+                let family = HSTRING::from(self.family(&font.family));
+                let weight = DWRITE_FONT_WEIGHT(i32::from(font.weight));
                 let style = if font.italic {
                     DWRITE_FONT_STYLE_ITALIC
                 } else {
@@ -117,9 +144,9 @@ impl DirectWrite {
                 // SAFETY: plain factory call with valid arguments.
                 let format = unsafe {
                     self.factory.CreateTextFormat(
-                        &HSTRING::from(family),
+                        &family,
                         None,
-                        DWRITE_FONT_WEIGHT(i32::from(font.weight)),
+                        weight,
                         style,
                         DWRITE_FONT_STRETCH_NORMAL,
                         size,
@@ -128,8 +155,12 @@ impl DirectWrite {
                 };
                 // SAFETY: plain setter on the new format.
                 unsafe { format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)? };
+                let cap_height = self
+                    .cap_height(&family, weight, style)
+                    .unwrap_or(CAP_HEIGHT);
                 slot.insert(Format {
                     format,
+                    cap_height: cap_height * size,
                     ellipsis: None,
                 })
             }
@@ -141,12 +172,14 @@ impl DirectWrite {
         }
         Ok((
             entry.format.clone(),
+            entry.cap_height,
             entry.ellipsis.clone().filter(|_| ellipsis),
         ))
     }
 
     fn try_layout(&self, text: &str, style: &TextStyle) -> Result<TextLayout> {
-        let (format, ellipsis) = self.format(&style.font, style.size, style.max_width.is_some())?;
+        let (format, cap_height, ellipsis) =
+            self.format(&style.font, style.size, style.max_width.is_some())?;
         let wide: Vec<u16> = text.encode_utf16().collect();
         // SAFETY: plain DirectWrite calls; the out structures are valid for each call.
         unsafe {
@@ -184,6 +217,7 @@ impl DirectWrite {
             Ok(TextLayout::new(
                 size,
                 lines[0].baseline,
+                cap_height,
                 Rc::new(DwLayout(layout)),
             ))
         }

@@ -23,18 +23,16 @@ pub fn style(theme: &Theme) -> TextStyle {
     TextStyle::new(&theme.sensor_font, theme.small_size).tabular()
 }
 
-/// The baselines of the two lines in a bar `bar_height` tall: two rows of font size + 1 px,
-/// centered as a block, each baseline 1.5 px above its row's bottom. In a 25 px classic bar
-/// (9 px font) that is y = 11 and y = 21.
-pub fn baselines(theme: &Theme, bar_height: f32) -> [f32; 2] {
-    baselines_for(theme.small_size, bar_height)
-}
-
-/// [`baselines`] for two lines of `size` px, e.g. Date's 11 px month and year.
-pub fn baselines_for(size: f32, bar_height: f32) -> [f32; 2] {
-    let row = size + 1.0;
-    let top = (bar_height - 2.0 * row) / 2.0;
-    [top + row - 1.5, top + 2.0 * row - 1.5]
+/// The baselines of two lines in a strip `height` tall, from the metrics of `line`, laid out in
+/// their font. The lines are as far apart as the font sets them, and what they show, from the
+/// top of the upper line's capitals to the lower line's baseline, is centered: nothing hangs
+/// below the baseline of a number. In a strip too low for that the lines move together, down to
+/// 1 px between them.
+pub fn baselines(line: &TextLayout, height: f32) -> [f32; 2] {
+    let caps = line.cap_height();
+    let apart = line.height().min(height - caps).max(caps + 1.0);
+    let upper = (height - apart + caps) / 2.0;
+    [upper, upper + apart]
 }
 
 impl TwoLine {
@@ -51,22 +49,21 @@ impl TwoLine {
         self.top.width().max(self.bottom.width())
     }
 
-    /// Draws both lines in `color`; `bar_top` and `bar_height` are the sensor rect's.
+    /// Draws both lines in `color`; `strip` is the sensor rect's top and height.
     pub fn draw(
         &self,
         canvas: &mut dyn Canvas,
-        theme: &Theme,
-        (bar_top, bar_height): (f32, f32),
+        strip: (f32, f32),
         (top, bottom): (Align, Align),
         color: Color,
     ) {
-        let [first, second] = baselines(theme, bar_height);
+        let [first, second] = baselines(&self.top, strip.1);
         for (layout, align, baseline) in [(&self.top, top, first), (&self.bottom, bottom, second)] {
             let x = match align {
                 Align::Left(x) => x,
                 Align::Right(x) => x - layout.width(),
             };
-            let y = canvas.snap(bar_top + baseline - layout.baseline());
+            let y = canvas.snap(strip.0 + baseline - layout.baseline());
             canvas.draw_text(layout, PointF::new(canvas.snap(x), y), color);
         }
     }
@@ -75,25 +72,37 @@ impl TwoLine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::model::{Settings, ThemeId};
+    use crate::config::model::Settings;
     use crate::platform::OsAppearance;
     use crate::platform::recording::{FixedMetrics, RecordingCanvas};
 
+    /// As much room above the label's capitals as below the value's baseline, with the lines
+    /// as far apart as the font sets them while they fit.
     #[test]
-    fn classic_baselines_are_11_and_21() {
-        let settings = Settings {
-            theme: ThemeId::Classic,
-            ..Settings::default()
-        };
-        let classic = Theme::resolve(&settings, OsAppearance::default());
-        assert_eq!(baselines(&classic, 25.0), [11.0, 21.0]);
+    fn what_the_lines_show_is_centered() {
+        let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
+        // Fixed metrics at 10 px: a line is 12.5 px, a capital 7.
+        let line = FixedMetrics.layout("CPU", &style(&theme));
+        for (height, apart) in [
+            (48.0, 12.5),
+            (28.0, 12.5),
+            (22.0, 12.5),
+            (16.0, 9.0),
+            (12.0, 8.0),
+        ] {
+            let [upper, lower] = baselines(&line, height);
+            assert!(
+                (lower - upper - apart).abs() < 1e-4,
+                "{height}: {upper} {lower}"
+            );
+            let (above, below) = (upper - 7.0, height - lower);
+            assert!((above - below).abs() < 1e-4, "{height}: {above} {below}");
+        }
     }
 
     #[test]
     fn draws_a_label_and_a_right_aligned_value() {
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
-        // Modern: 10 px, rows of 11 px centered in 28 px, so baselines at 12.5 and 23.5.
-        assert_eq!(baselines(&theme, 28.0), [12.5, 23.5]);
         let block = TwoLine::new(&FixedMetrics, &theme, "CPU", "37%");
         // Fixed metrics: 5 px per character at 10 px.
         assert_eq!(block.width(), 15.0);
@@ -101,16 +110,15 @@ mod tests {
         let white = Color::WHITE;
         block.draw(
             &mut canvas,
-            &theme,
             (0.0, 28.0),
             (Align::Left(8.0), Align::Right(32.0)),
             white,
         );
         let dump = canvas.dump();
         let lines: Vec<&str> = dump.lines().collect();
-        // Baselines minus the fixed metrics' baseline (the font size), snapped.
+        // Baselines (11.25 and 23.75) minus the fixed metrics' baseline (the font size), snapped.
         assert!(lines[0].starts_with("text \"CPU\""), "{dump}");
-        assert!(lines[0].contains(" 10px at 8,3 "), "{dump}");
+        assert!(lines[0].contains(" 10px at 8,1 "), "{dump}");
         assert!(lines[1].contains(" 10px at 17,14 "), "{dump}");
     }
 }

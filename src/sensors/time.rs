@@ -274,7 +274,7 @@ impl Sensor for Time {
         let color = cx.theme.sensor_text;
         // The small column uses the two-line block's rows: minutes raised above the hour's
         // middle, am/pm below.
-        let [upper, lower] = two_line::baselines(cx.theme, r.height());
+        let [upper, lower] = two_line::baselines(&l.small, r.height());
         let x = r.left + l.big.width() + GAP;
         let texts = [
             (&l.big, r.left, r.top + (r.height() - l.big.height()) / 2.0),
@@ -380,7 +380,7 @@ mod tests {
             "{dump}"
         );
         assert!(
-            lines[1].starts_with("text \"05\"") && lines[1].contains(" 11px at 10,2 "),
+            lines[1].starts_with("text \"05\"") && lines[1].contains(" 11px at 10,0 "),
             "{dump}"
         );
         // Reading again within the minute changes nothing.

@@ -297,7 +297,7 @@ impl Sensor for UsageMeter {
             return;
         };
         let fraction = self.reading.as_ref().map_or(0.0, |r| r.load / 100.0);
-        let standard = Meter::standard_fill(cx.theme);
+        let standard = cx.theme.sensor_text;
         let fill = color::resolve(&self.props.color, standard, fraction, cx.theme.status);
         meter.draw(
             canvas,
@@ -536,10 +536,10 @@ mod tests {
             "unchanged"
         );
         let (width, dump) = h.drawn(meter.as_mut());
-        assert_eq!(width, 28.0);
+        assert_eq!(width, 32.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // Half of the 22 px bar.
-        assert_eq!(lines[1], "fill rect 0,14 4×11 #FFFFFF/59%");
+        // Half of the 20 px bar.
+        assert_eq!(lines[1], "fill rect 0,14 8×10 #FFFFFF");
         assert!(lines[2].starts_with("text \"RAM\""), "{dump}");
         assert!(lines[3].starts_with("text \"50%\""), "{dump}");
         assert_eq!(meter.accessible_value(&h.ctx()), "50%");
@@ -680,8 +680,8 @@ mod tests {
         assert!(meter.inactive());
         let (_, dump) = h.drawn(meter.as_mut());
         let lines: Vec<&str> = dump.lines().collect();
-        // The bar at the inactive opacity (78 % of 31 %); the text as it is.
-        assert_eq!(lines[0], "fill rect 0,3 4×22 #FFFFFF/24%");
+        // The bar at the inactive opacity (78 % of 20 %); the text as it is.
+        assert_eq!(lines[0], "fill rect 0,4 8×20 #FFFFFF/16%");
         assert!(lines[2].starts_with("text \"n/a\""), "{dump}");
         assert_eq!(
             meter.hint(&h.ctx()),

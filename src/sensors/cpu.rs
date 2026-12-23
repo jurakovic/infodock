@@ -277,7 +277,7 @@ impl Sensor for CpuMeter {
             return;
         };
         let fraction = self.sample.as_ref().map_or(0.0, |s| s.total / 100.0);
-        let standard = Meter::standard_fill(cx.theme);
+        let standard = cx.theme.sensor_text;
         let fill = color::resolve(&self.props.color, standard, fraction, cx.theme.status);
         meter.draw(canvas, cx, fraction, fill, None);
     }
@@ -597,10 +597,10 @@ mod tests {
         assert_eq!(meter.topics()[0].interval, Duration::from_secs(2));
         assert!(meter.on_sample(&Topic::Cpu, &cpu(37.4), &h.ctx()));
         let (width, dump) = h.drawn(meter.as_mut());
-        assert_eq!(width, 28.0);
+        assert_eq!(width, 32.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // The bar 3..25; 37.4 % of 22 px is 8.2 px, so the fill starts at 16.8 → 17.
-        assert_eq!(lines[1], "fill rect 0,17 4×8 #FFFFFF/59%");
+        // The bar 4..24; 37.4 % of 20 px is 7.5 px, so the fill starts at 16.5 → 17.
+        assert_eq!(lines[1], "fill rect 0,17 8×7 #FFFFFF");
         assert!(lines[3].starts_with("text \"37%\""), "{dump}");
     }
 

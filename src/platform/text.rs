@@ -74,22 +74,24 @@ impl TextStyle {
 pub struct TextLayout {
     size: SizeF,
     baseline: f32,
+    cap_height: f32,
     /// The engine's own layout object, read back by the canvas of the same platform.
     inner: Rc<dyn Any>,
 }
 
 impl TextLayout {
-    pub(crate) fn new(size: SizeF, baseline: f32, inner: Rc<dyn Any>) -> Self {
+    pub(crate) fn new(size: SizeF, baseline: f32, cap_height: f32, inner: Rc<dyn Any>) -> Self {
         Self {
             size,
             baseline,
+            cap_height,
             inner,
         }
     }
 
     /// A layout that measures zero and draws nothing, for text the OS could not lay out.
     pub(crate) fn empty() -> Self {
-        Self::new(SizeF::default(), 0.0, Rc::new(()))
+        Self::new(SizeF::default(), 0.0, 0.0, Rc::new(()))
     }
 
     /// Width and height of all lines, in logical px.
@@ -111,6 +113,11 @@ impl TextLayout {
         self.baseline
     }
 
+    /// How far the font's capitals and digits reach above a baseline.
+    pub fn cap_height(&self) -> f32 {
+        self.cap_height
+    }
+
     pub(crate) fn inner<T: 'static>(&self) -> Option<&T> {
         self.inner.downcast_ref()
     }
@@ -121,6 +128,7 @@ impl fmt::Debug for TextLayout {
         f.debug_struct("TextLayout")
             .field("size", &self.size)
             .field("baseline", &self.baseline)
+            .field("cap_height", &self.cap_height)
             .finish_non_exhaustive()
     }
 }

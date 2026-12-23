@@ -322,7 +322,6 @@ impl GraphText {
         let end = Align::Right(r.right);
         self.text.draw(
             canvas,
-            cx.theme,
             (r.top, r.height()),
             (end, end),
             cx.theme.sensor_text,
@@ -464,7 +463,7 @@ mod tests {
         );
         let dump = canvas.dump();
         assert!(
-            dump.contains("\"CPU\"") && dump.contains(" at 60,3 "),
+            dump.contains("\"CPU\"") && dump.contains(" at 60,1 "),
             "{dump}"
         );
         assert!(

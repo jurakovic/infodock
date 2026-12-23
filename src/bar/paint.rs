@@ -170,7 +170,8 @@ mod tests {
             Bitmap, Brush, Canvas, Color, PointF, RectF, Shape, SizeF, TextEngine, TextStyle,
             load_image,
         };
-        use crate::sensors::color;
+        use crate::sensors::common::meter::Meter;
+        use crate::sensors::{DrawCtx, color};
 
         pub const WIDTH: f32 = 900.0;
 
@@ -227,31 +228,11 @@ mod tests {
             let small = TextStyle::new(&theme.sensor_font, theme.small_size).tabular();
             let mut x = theme.pad;
 
-            // Two-line block: label above value, centered as a block.
-            let line = theme.small_size + 1.0;
-            let top = canvas.snap((h - 2.0 * line) / 2.0);
-            let label = text.layout("CPU", &small);
-            let value = text.layout("37%", &small);
-            let baseline = |canvas: &dyn Canvas, row: f32, layout: &crate::platform::TextLayout| {
-                canvas.snap(top + row * line + theme.small_size) - layout.baseline()
-            };
-            // Meter: 4 px bar, background 31 %, fill 59 %.
-            let meter = RectF::new(x, 3.0, x + 4.0, h - 3.0);
-            canvas.fill_rect(meter, fg.faded(0.31));
-            let fill_top = meter.bottom - 0.37 * meter.height();
-            canvas.fill_rect(
-                RectF::new(meter.left, fill_top, meter.right, meter.bottom),
-                fg.faded(0.59),
-            );
-            x += 8.0;
-            canvas.draw_text(&label, PointF::new(x, baseline(canvas, 0.0, &label)), fg);
-            let column = x + 24.0;
-            canvas.draw_text(
-                &value,
-                PointF::new(column - value.width(), baseline(canvas, 1.0, &value)),
-                fg,
-            );
-            x = column + theme.gap;
+            let meter = Meter::new(text, theme, "CPU", "37%", true);
+            let strip = RectF::new(x, 0.0, x + meter.width(), h);
+            let cx = DrawCtx { theme, rect: strip };
+            meter.draw(canvas, &cx, 0.37, fg, None);
+            x = strip.right + theme.gap;
 
             // Graph: one column per px in the dynamic ramp's colors, over a grid and a background.
             let plot = RectF::new(x, 2.0, x + 60.0, h - 2.0);

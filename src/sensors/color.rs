@@ -40,7 +40,7 @@ pub fn fixed(choice: &ColorChoice, standard: Color) -> Color {
 }
 
 /// The color a `colorMode` value draws with: `standard` (what Standard means for this part,
-/// e.g. the sensor text color at 59 % for a meter's fill), the custom color, or the ramp's
+/// e.g. the sensor text color for a meter's fill), the custom color, or the ramp's
 /// color for `value` (0..1).
 pub fn resolve(choice: &ColorChoice, standard: Color, value: f32, status: StatusColors) -> Color {
     match choice.mode {

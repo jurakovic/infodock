@@ -14,6 +14,7 @@ use super::text::{TextEngine, TextLayout, TextStyle};
 
 const ADVANCE: f32 = 0.5;
 const LINE_HEIGHT: f32 = 1.25;
+const CAP_HEIGHT: f32 = 0.7;
 const ELLIPSIS: char = '…';
 
 /// What a recorded layout shows. Read by the [`RecordingCanvas`].
@@ -43,7 +44,7 @@ impl TextEngine for FixedMetrics {
             text: lines.join("\n"),
             style: style.clone(),
         };
-        TextLayout::new(size, style.size, Rc::new(recorded))
+        TextLayout::new(size, style.size, style.size * CAP_HEIGHT, Rc::new(recorded))
     }
 }
 

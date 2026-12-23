@@ -788,7 +788,6 @@ impl Sensor for BatterySensor {
         let x = cx.rect.left + view.icon_size.0 + GAP;
         view.text.draw(
             canvas,
-            cx.theme,
             (cx.rect.top, cx.rect.height()),
             (Align::Left(x), Align::Left(x)),
             cx.theme.sensor_text,

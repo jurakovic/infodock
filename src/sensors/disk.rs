@@ -256,7 +256,6 @@ impl DiskMeter {
 impl Sensor for DiskMeter {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let value = self.value(cx.numbers);
-        // In the byte modes the value sits under the label.
         let meter = Meter::new(cx.text, cx.theme, &self.label(), &value, !self.bytes_mode());
         let width = meter.width();
         self.meter = Some(meter);
@@ -272,7 +271,7 @@ impl Sensor for DiskMeter {
             .as_ref()
             .filter(|s| s.present)
             .map_or(0.0, used_fraction);
-        let standard = Meter::standard_fill(cx.theme);
+        let standard = cx.theme.sensor_text;
         let fill = color::resolve(&self.props.color, standard, fraction, cx.theme.status);
         let inactive = self.absent().then_some(cx.theme.inactive);
         meter.draw(canvas, cx, fraction, fill, inactive);
@@ -383,11 +382,11 @@ mod tests {
             "another drive"
         );
         let (width, dump) = h.drawn(meter.as_mut());
-        // "HD: C:\" is 7 characters: 8 + 35 px.
-        assert_eq!(width, 43.0);
+        // "HD: C:\" is 7 characters: 12 + 35 px.
+        assert_eq!(width, 47.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // 75 % of the 22 px bar: 16.5 px from 25 → 8.5 → 9 (whole px).
-        assert_eq!(lines[1], "fill rect 0,9 4×16 #FFFFFF/59%");
+        // 75 % of the 20 px bar.
+        assert_eq!(lines[1], "fill rect 0,9 8×15 #FFFFFF");
         // The recording canvas escapes the backslash.
         assert!(lines[2].starts_with(r#"text "HD: C:\\""#), "{dump}");
         assert!(lines[3].starts_with("text \"75%\""), "{dump}");
@@ -408,9 +407,9 @@ mod tests {
         let (free, width, dump) = value("freeBytes");
         assert_eq!(free, "241.0 GiB");
         // Under the label, 9 characters of 5 px.
-        assert_eq!(width, 8.0 + 45.0);
+        assert_eq!(width, 12.0 + 45.0);
         assert!(
-            dump.contains("text \"241.0 GiB\"") && dump.contains(" at 8,14 "),
+            dump.contains("text \"241.0 GiB\"") && dump.contains(" at 12,14 "),
             "{dump}"
         );
     }
@@ -425,7 +424,7 @@ mod tests {
         assert!(meter.inactive());
         let (_, dump) = h.drawn(meter.as_mut());
         assert!(
-            dump.starts_with("fill rect 0,3 4×22 #FFFFFF/24%\n"),
+            dump.starts_with("fill rect 0,4 8×20 #FFFFFF/16%\n"),
             "{dump}"
         );
         assert!(dump.contains("text \"n/a\""), "{dump}");

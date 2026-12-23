@@ -57,7 +57,6 @@ impl IconLabel {
         let x = cx.rect.left + self.text_x();
         self.text.draw(
             canvas,
-            cx.theme,
             (cx.rect.top, cx.rect.height()),
             (Align::Left(x), Align::Left(x)),
             color,
@@ -96,7 +95,7 @@ mod tests {
         let lines: Vec<&str> = dump.lines().collect();
         assert_eq!(lines[0], "bitmap 24×24 into 12,2 24×24 opacity 1", "{dump}");
         assert!(
-            lines[1].contains("\"Recycle Bin\"") && lines[1].contains(" at 39,3 "),
+            lines[1].contains("\"Recycle Bin\"") && lines[1].contains(" at 39,1 "),
             "{dump}"
         );
         assert!(
