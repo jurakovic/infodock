@@ -651,6 +651,30 @@ mod tests {
     }
 
     #[test]
+    fn the_day_is_large_with_the_year_over_the_month_beside_it() {
+        let h = harness();
+        let mut date = sensor(json!({}));
+        date.on_wake(Instant::now(), &h.ctx());
+        let (width, dump) = h.drawn(date.as_mut());
+        let lines: Vec<&str> = dump.lines().collect();
+        assert_eq!(lines.len(), 3, "{dump}");
+        // Eleven characters at 18 px bold (9 px each), centered: the baseline is 14 px and half
+        // of the capitals' 12.6 down.
+        assert!(lines[0].starts_with("text \"Tuesday, 13\""), "{dump}");
+        assert!(lines[0].contains(" 700 18px at 0,2 "), "{dump}");
+        // The labels' size on the two-line block's rows, 4 px after it.
+        for (line, text, at) in [
+            (1, "2026", " 10px at 103,1 "),
+            (2, "october", " 10px at 103,14 "),
+        ] {
+            assert!(lines[line].contains(&format!("{text:?}")), "{dump}");
+            assert!(lines[line].contains(at), "{dump}");
+        }
+        // Seven characters of 5 px in the wider line.
+        assert_eq!(width, 103.0 + 35.0);
+    }
+
+    #[test]
     fn month_names_keep_the_case_of_languages_other_than_english() {
         let mut locale = Locale::en_us();
         assert_eq!(month_case("October", &locale), "october");
@@ -713,15 +737,26 @@ mod tests {
         );
         assert_eq!(texts[7], "1");
         assert_eq!(texts.last(), Some(&"Week 42, Day 286"));
-        // Today (the 13th) on a highlight, in the background color.
-        let today = dump.lines().position(|l| l.contains("\"13\"")).expect("13");
-        assert!(
-            dump.lines()
-                .nth(today - 1)
-                .is_some_and(|l| l.starts_with("fill rounded"))
-        );
-        // Weekends in the strong color (the accent color, as text): Saturday's header, not Monday's.
+        // Today (the 13th, a Tuesday, in the third week) on a round disc in the strong color, as
+        // tall as its row (19 px) and in the middle of its column (26 px), the number in the
+        // middle of it in the background color.
         let lines: Vec<&str> = dump.lines().collect();
+        let today = lines.iter().position(|l| l.contains("\"13\"")).expect("13");
+        assert_eq!(lines[today - 1], "fill rounded 29.5,57 19×19 r9.5 #3A8ADB");
+        assert!(
+            lines[today].ends_with(" at 33,59 #202024"),
+            "{}",
+            lines[today]
+        );
+        // The number under it, a week later, has no disc and the popups' text color.
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("text \"20\"") && l.ends_with(" at 33,78 #FFFFFF")),
+            "{dump}"
+        );
+        assert_eq!(dump.matches("fill ").count(), 1, "{dump}");
+        // Weekends in the strong color (the accent color, as text): Saturday's header, not Monday's.
         assert!(
             lines[5].ends_with("#3A8ADB") && lines[0].ends_with("#FFFFFF"),
             "{dump}"
