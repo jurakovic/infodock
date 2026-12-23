@@ -9,17 +9,16 @@ use super::placement::{
     Anchor, Bubble, Placement, physical_rect, place, place_left_edge, place_right_edge,
 };
 use crate::config::model::Edge;
-use crate::look::theme::Theme;
+use crate::look::theme::{GRID, Theme};
 use crate::platform::{
     Brush, Canvas, Color, PointF, Rect, RectF, Shape, SizeF, TextEngine, TextLayout, TextStyle,
 };
 use crate::sensors::popup::PopupAlign;
 use crate::sensors::{HintContent, RichHint};
 
-/// Space between the bubble's edge and the text.
-const PADDING: f32 = 6.0;
-/// The smallest bubble.
-const MIN_SIZE: SizeF = SizeF::new(30.0, 20.0);
+/// The narrowest bubble, for a hint of a letter or two: its pointer takes a third of the width
+/// at most, so it still looks like a bubble.
+const MIN_WIDTH: f32 = 10.0 * GRID;
 /// The pointer triangle's width and height.
 pub(super) const POINTER: SizeF = SizeF::new(13.0, 7.0);
 /// Space between tab-separated columns.
@@ -131,6 +130,8 @@ pub struct HintFrame {
     pub window: RectF,
     /// The bubble, from the window's top-left corner.
     pub bubble: RectF,
+    /// Where the content starts, from the window's top-left corner.
+    pub content: PointF,
     /// The pointer triangle's left edge, from the bubble's left edge.
     pub pointer_x: f32,
     /// The pointer points down (the bar is at the bottom).
@@ -140,21 +141,22 @@ pub struct HintFrame {
 impl HintFrame {
     /// Places a hint whose content is `size` at `anchor`.
     pub fn new(size: SizeF, anchor: &Anchor, theme: &Theme) -> Self {
-        Self::framed(size, anchor, theme, PADDING, PopupAlign::Center)
+        Self::framed(size, anchor, theme, theme.hint_pad, PopupAlign::Center)
     }
 
     /// Places content of `size` with `padding` around it in its bubble, lined up with the
-    /// sensor as `align` says: hints and popups alike.
+    /// sensor as `align` says: hints and popups alike. In a bubble wider than that needs, the
+    /// content is centered.
     pub fn framed(
         size: SizeF,
         anchor: &Anchor,
         theme: &Theme,
-        padding: f32,
+        padding: SizeF,
         align: PopupAlign,
     ) -> Self {
         let bubble = SizeF::new(
-            (size.width + 2.0 * padding).max(MIN_SIZE.width),
-            (size.height + 2.0 * padding).max(MIN_SIZE.height),
+            (size.width + 2.0 * padding.width).max(MIN_WIDTH),
+            size.height + 2.0 * padding.height,
         );
         let placed = Bubble {
             size: SizeF::new(bubble.width, bubble.height + POINTER.height),
@@ -179,6 +181,10 @@ impl HintFrame {
                 y + placed.size.height + margin,
             ),
             bubble: RectF::new(margin, top, margin + bubble.width, top + bubble.height),
+            content: PointF::new(
+                margin + (bubble.width - size.width) / 2.0,
+                top + padding.height,
+            ),
             pointer_x,
             down,
         }
@@ -259,15 +265,10 @@ impl Prepared {
 
     /// Draws the hint into a cleared canvas the size of its window.
     pub fn paint(&self, canvas: &mut dyn Canvas, theme: &Theme) {
-        let frame = &self.frame;
-        paint_bubble(canvas, frame, theme);
-        let origin = PointF::new(frame.bubble.left + PADDING, frame.bubble.top + PADDING);
-        let free = frame.bubble.height() - 2.0 * PADDING - self.body.size().height;
-        self.body.draw(
-            canvas,
-            PointF::new(origin.x, origin.y + (free / 2.0).max(0.0)),
-            theme,
-        );
+        let content = self.frame.content;
+        paint_bubble(canvas, &self.frame, theme);
+        let origin = PointF::new(canvas.snap(content.x), content.y);
+        self.body.draw(canvas, origin, theme);
     }
 }
 
@@ -466,11 +467,12 @@ mod tests {
         let theme = theme(true);
         let text = HintText::new("Infodock 1.0", &FixedMetrics, &theme);
         let frame = HintFrame::new(text.size, &anchor(Edge::Bottom), &theme);
-        // Bubble 72 + 12 wide, 15 + 12 tall, pointer 7 below it; 6 px of shadow around.
-        assert_eq!(frame.bubble, RectF::new(6.0, 6.0, 90.0, 33.0));
-        assert_eq!((frame.window.width(), frame.window.height()), (96.0, 46.0));
-        // The content ends at the bar: 1052 − 34 = 1018, minus the margin.
-        assert_eq!(frame.window.top, 1012.0);
+        // Bubble 72 + 24 wide, 15 + 16 tall, pointer 7 below it; 6 px of shadow around.
+        assert_eq!(frame.bubble, RectF::new(6.0, 6.0, 102.0, 37.0));
+        assert_eq!(frame.content, PointF::new(18.0, 14.0));
+        assert_eq!((frame.window.width(), frame.window.height()), (108.0, 50.0));
+        // The pointer ends at the bar: 1052 − 38 = 1014, minus the margin.
+        assert_eq!(frame.window.top, 1008.0);
         assert!(frame.down);
     }
 
@@ -479,8 +481,9 @@ mod tests {
         let theme = theme(false);
         let text = HintText::new("x", &FixedMetrics, &theme);
         let frame = HintFrame::new(text.size, &anchor(Edge::Top), &theme);
-        // The minimum bubble, with the pointer above it.
-        assert_eq!(frame.bubble, RectF::new(0.0, 7.0, 30.0, 34.0));
+        // The narrowest bubble, the letter centered in it, with the pointer above it.
+        assert_eq!(frame.bubble, RectF::new(0.0, 7.0, 40.0, 38.0));
+        assert_eq!(frame.content, PointF::new(17.0, 15.0));
         assert_eq!(frame.window.top, 28.0);
         assert!(!frame.down);
     }
@@ -500,9 +503,9 @@ mod tests {
         let dump = canvas.dump();
         let lines: Vec<&str> = dump.lines().collect();
         assert_eq!(lines.len(), 3);
-        assert!(lines[0].starts_with("fill rounded 0,0 30×27 r8 #202024/92%"));
+        assert!(lines[0].starts_with("fill rounded 0,0 40×31 r8 #202024/92%"));
         assert!(lines[1].starts_with("fill polygon"));
-        assert!(lines[2].starts_with("text \"Hi\" Segoe UI Variable Text 400 12px at 6,6"));
+        assert!(lines[2].starts_with("text \"Hi\" Segoe UI Variable Text 400 12px at 14,8"));
     }
 
     const SHOW: Duration = Duration::from_millis(600);

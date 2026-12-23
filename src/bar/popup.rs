@@ -14,8 +14,6 @@ use crate::sensors::popup::{Popup, PopupAlign};
 /// A sensor whose popup has just closed ignores clicks this long, so the click that closed it
 /// does not open it again.
 pub const GUARD: Duration = Duration::from_millis(500);
-/// Space between the bubble's edge and the popup's content.
-pub const PADDING: f32 = 4.0;
 
 /// The most room a popup's content may take next to `anchor`: the monitor's width, and the
 /// height on the popup's side of the bar, less the theme's space at the monitor's edges, in
@@ -26,9 +24,9 @@ pub fn room(anchor: &Anchor, theme: &Theme) -> SizeF {
         crate::config::model::Edge::Bottom => anchor.bar.top - m.top,
         crate::config::model::Edge::Top => m.bottom - anchor.bar.bottom,
     };
-    let frame = 2.0 * PADDING + hint::POINTER.height + theme.pad;
+    let frame = 2.0 * theme.popup_pad + hint::POINTER.height + theme.pad;
     SizeF::new(
-        (m.width() - 2.0 * (theme.pad + PADDING)).max(0.0),
+        (m.width() - 2.0 * (theme.pad + theme.popup_pad)).max(0.0),
         (beside - frame).max(0.0),
     )
 }
@@ -43,7 +41,7 @@ pub fn room_beside(anchor: &Anchor, free_left: bool, theme: &Theme) -> f32 {
     } else {
         m.right - theme.pad - anchor.rect.left
     };
-    (reach - 2.0 * PADDING).max(0.0)
+    (reach - 2.0 * theme.popup_pad).max(0.0)
 }
 
 /// An open popup.
@@ -66,8 +64,7 @@ pub struct Open {
 impl Open {
     /// The content's top-left corner in the window, logical px.
     pub fn origin(&self) -> Option<PointF> {
-        self.frame
-            .map(|f| PointF::new(f.bubble.left + PADDING, f.bubble.top + PADDING))
+        self.frame.map(|f| f.content)
     }
 
     /// The popup as screen readers see it, named `name`: its rows in window px.
@@ -122,7 +119,8 @@ impl Open {
         if self.captured && self.free_left && align == PopupAlign::LeftEdge {
             align = PopupAlign::RightEdge;
         }
-        let frame = HintFrame::framed(size, anchor, theme, PADDING, align);
+        let padding = SizeF::new(theme.popup_pad, theme.popup_pad);
+        let frame = HintFrame::framed(size, anchor, theme, padding, align);
         let left = frame.window.left + frame.bubble.left;
         // Lined up on the left unless its right edge had to be.
         self.free_left = matches!(align, PopupAlign::LeftEdge | PopupAlign::RightEdge)
@@ -241,7 +239,7 @@ mod tests {
         };
         // 1920 px less 12 and the padding at both sides; above the bar, 1052 px less 12 at the
         // top, the pointer and the padding.
-        assert_eq!(room(&anchor, &theme), SizeF::new(1888.0, 1025.0));
+        assert_eq!(room(&anchor, &theme), SizeF::new(1880.0, 1017.0));
         open.place(SizeF::new(100.0, 50.0), &anchor, &theme);
         let frame = open.frame.expect("placed");
         // Left edges lined up: the window starts a shadow's width further left.
@@ -250,10 +248,10 @@ mod tests {
         assert_eq!(open.monitor_height, 1080.0);
         // The bubble is above the pointer, with the shadow around it.
         let origin = open.origin().expect("placed");
-        assert_eq!(origin, PointF::new(10.0, 10.0));
+        assert_eq!(origin, PointF::new(14.0, 14.0));
         let down = PopupInput::PointerDown {
             button: PointerButton::Left,
-            at: PointF::new(15.0, 30.0),
+            at: PointF::new(19.0, 34.0),
             modifiers: Modifiers::default(),
         };
         assert_eq!(
@@ -294,7 +292,7 @@ mod tests {
         assert_eq!(left(&open), 1700.0);
         assert_eq!(
             room_beside(&anchor, false, &theme),
-            1920.0 - 12.0 - 1700.0 - 8.0
+            1920.0 - 12.0 - 1700.0 - 16.0
         );
         // Too wide to fit: right-aligned; dragged narrower, it stays so.
         open.place(SizeF::new(400.0, 50.0), &anchor, &theme);
@@ -302,11 +300,11 @@ mod tests {
         open.captured = true;
         open.place(SizeF::new(150.0, 50.0), &anchor, &theme);
         assert!(open.free_left);
-        assert_eq!(left(&open) + 150.0 + 8.0, 1721.0, "right edges lined up");
+        assert_eq!(left(&open) + 150.0 + 16.0, 1721.0, "right edges lined up");
         // Released: lined up on the left again.
         open.captured = false;
         open.place(SizeF::new(150.0, 50.0), &anchor, &theme);
         assert!(!open.free_left);
-        assert_eq!(room_beside(&anchor, true, &theme), 1721.0 - 12.0 - 8.0);
+        assert_eq!(room_beside(&anchor, true, &theme), 1721.0 - 12.0 - 16.0);
     }
 }

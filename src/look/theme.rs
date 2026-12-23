@@ -6,7 +6,7 @@ use crate::config::model::{
     BackgroundColorMode, InactiveMode, LIGHT_BAR_BACKGROUND, LIGHT_SENSOR_TEXT, Material, Settings,
     ThemeDefaults, ThemeId,
 };
-use crate::platform::{Color, Font, OsAppearance};
+use crate::platform::{Color, Font, OsAppearance, SizeF};
 
 /// How inactive sensors draw their icon or graphic.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,9 +52,10 @@ impl StatusColors {
 }
 
 /// The step of the spacing grid, logical px: the theme's own spaces are whole steps. A step is
-/// whole physical px at every scale Windows offers, which go up by 25 %, so what starts after
-/// such a space starts on a whole px too.
-const GRID: f32 = 4.0;
+/// whole physical px at every scale Windows offers, which go up by 25 %, so such a space moves
+/// nothing off a whole px: the first sensor starts on one, as the bar does. Inside a hint or
+/// popup the shadow comes first, whose reach is not on the grid.
+pub const GRID: f32 = 4.0;
 
 /// How opaque a graph's columns are unless its settings say otherwise, percent: those of a graph
 /// with one series, the faintest there are.
@@ -151,6 +152,12 @@ pub struct Theme {
     pub popup_font: Font,
     pub popup_font_size: f32,
     pub popup_radius: f32,
+    /// The space around a hint's text in its bubble: at each side, and above and below, where a
+    /// step less looks as wide, since a line of text has some space of its own there.
+    pub hint_pad: SizeF,
+    /// The space around a popup's content in its bubble, on every side. It is no less than the
+    /// corners' radius, so a band across a whole row stays as far from them as from the sides.
+    pub popup_pad: f32,
     pub popup_shadow: bool,
     /// Focus ring and drop placer.
     pub accent: Color,
@@ -267,6 +274,8 @@ impl Theme {
             ),
             popup_font_size: s.popups.font_size as f32,
             popup_radius: if modern { 8.0 } else { 6.0 },
+            hint_pad: SizeF::new(3.0 * GRID, 2.0 * GRID),
+            popup_pad: 2.0 * GRID,
             popup_shadow: s.popups.shadow,
             accent: os.accent,
             inactive: match s.sensors.inactive_mode {
@@ -365,8 +374,11 @@ mod tests {
         for settings in [Settings::modern(), Settings::default()] {
             let t = Theme::resolve(&settings, DARK);
             for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0, 3.5] {
-                assert_eq!((t.pad * scale).fract(), 0.0, "{} at {scale}", t.pad);
+                for space in [t.pad, t.hint_pad.width, t.hint_pad.height, t.popup_pad] {
+                    assert_eq!((space * scale).fract(), 0.0, "{space} at {scale}");
+                }
             }
+            assert!(t.popup_pad >= t.popup_radius, "clear of the corners");
         }
     }
 

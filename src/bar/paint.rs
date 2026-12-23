@@ -353,7 +353,7 @@ mod tests {
             canvas.draw_text(
                 &hint,
                 PointF::new(
-                    bubble.left + 6.0,
+                    bubble.left + theme.hint_pad.width,
                     canvas.snap(bubble.top + (bubble.height() - hint.height()) / 2.0),
                 ),
                 theme.popup_strong_text,

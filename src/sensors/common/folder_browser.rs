@@ -47,7 +47,7 @@ const BACK_WIDTH: f32 = HEADER;
 pub const MIN_SIZE: f32 = 130.0;
 pub const MAX_WIDTH: f32 = 600.0;
 const MAX_HEIGHT_SHARE: f32 = 0.7;
-/// A grip reaches this far into the content from its edge, and over the bubble's padding
+/// A grip reaches this far into the content from its edge, and over the bubble's whole padding
 /// outside it.
 const GRIP: f32 = 4.0;
 /// The first layout of a folder waits this long for its listing, so most folders appear
@@ -440,16 +440,22 @@ impl FolderBrowser {
     /// The grip at `at` (content px): the free vertical edge, or the edge away from the bar.
     fn grip_at(&self, at: PointF, cx: &PopupCtx) -> Option<Grip> {
         let SizeF { width, height } = self.view.size;
-        let across = |v: f32, length: f32| (-GRIP..=length + GRIP).contains(&v);
-        let near = |v: f32, edge: f32| (edge - GRIP..=edge + GRIP).contains(&v);
-        let width_edge = if cx.free_left { 0.0 } else { width };
-        let height_edge = match cx.edge {
-            Edge::Bottom => 0.0,
-            Edge::Top => height,
+        let pad = cx.theme.popup_pad;
+        let across = |v: f32, length: f32| (-pad..=length + pad).contains(&v);
+        let at_start = |v: f32| (-pad..=GRIP).contains(&v);
+        let at_end = |v: f32, length: f32| (length - GRIP..=length + pad).contains(&v);
+        let on_width = if cx.free_left {
+            at_start(at.x)
+        } else {
+            at_end(at.x, width)
         };
-        if near(at.x, width_edge) && across(at.y, height) {
+        let on_height = match cx.edge {
+            Edge::Bottom => at_start(at.y),
+            Edge::Top => at_end(at.y, height),
+        };
+        if on_width && across(at.y, height) {
             Some(Grip::Width)
-        } else if near(at.y, height_edge) && across(at.x, width) {
+        } else if on_height && across(at.x, width) {
             Some(Grip::Height)
         } else {
             None
@@ -1691,6 +1697,17 @@ pub(crate) mod tests {
             Some(Grip::Width)
         );
         assert_eq!(b.grip_at(PointF::new(239.0, 100.0), &h.ctx()), None);
+        // Out to the edge of the bubble, whose padding is around the content; not beyond.
+        let pad = h.theme.popup_pad;
+        assert_eq!(
+            b.grip_at(PointF::new(-pad, 100.0), &h.ctx()),
+            Some(Grip::Width)
+        );
+        assert_eq!(
+            b.grip_at(PointF::new(100.0, 320.0 + pad), &h.ctx()),
+            Some(Grip::Height)
+        );
+        assert_eq!(b.grip_at(PointF::new(-pad - 1.0, 100.0), &h.ctx()), None);
         assert_eq!(
             b.grip_at(PointF::new(100.0, 319.0), &h.ctx()),
             Some(Grip::Height)

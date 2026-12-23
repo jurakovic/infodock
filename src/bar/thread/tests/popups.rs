@@ -6,14 +6,14 @@ fn a_popup_opens_next_to_its_sensor_and_takes_input() {
     let logo = config.layout.center[0].id.clone();
     let (probe, log, reply) = new_probe();
     logic.open_popup(&window, &logo, Box::new(probe));
-    // Centered above the logo (its center at 600.5): 100 × 50 content, 4 px padding, the 7 px
+    // Centered above the logo (its center at 600.5): 100 × 50 content, 8 px padding, the 7 px
     // pointer and a 6 px shadow around it.
     let (rect, dump) = window.popup.borrow().clone().expect("shown");
-    assert_eq!(rect, Rect::new(541, 981, 661, 1058));
-    assert!(dump.contains("fill rect 10,10 100×50 #010203"), "{dump}");
+    assert_eq!(rect, Rect::new(537, 973, 665, 1058));
+    assert!(dump.contains("fill rect 14,14 100×50 #010203"), "{dump}");
     assert_eq!(
         log.borrow()[0],
-        "layout in 1168×1025",
+        "layout in 1160×1017",
         "the room above the bar"
     );
     // The logo shows its active state, in the text color of the OS theme.
@@ -32,7 +32,7 @@ fn a_popup_opens_next_to_its_sensor_and_takes_input() {
     let draws = window.popup_draws.get();
     logic.on_event(
         &window,
-        UiEvent::Popup(PopupInput::PointerMove(PointF::new(20.0, 30.0))),
+        UiEvent::Popup(PopupInput::PointerMove(PointF::new(24.0, 34.0))),
     );
     assert_eq!(
         log.borrow().last().map(String::as_str),
@@ -190,7 +190,7 @@ fn a_folder_menu_opens_its_list_closes_on_esc_and_resizes() {
     let (rect, dump) = window.popup.borrow().clone().expect("the list is shown");
     assert!(dump.contains("\"report 10.pdf\""), "{dump}");
     // 240 px wide, its left edge (inside the shadow) at the sensor's.
-    assert_eq!(rect.width(), 240 + 2 * 4 + 2 * 6);
+    assert_eq!(rect.width(), 240 + 2 * 8 + 2 * 6);
     let key = |key| {
         UiEvent::Popup(PopupInput::Key {
             key,
@@ -206,8 +206,8 @@ fn a_folder_menu_opens_its_list_closes_on_esc_and_resizes() {
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
     assert!(window.popup.borrow().is_some());
-    // The content starts 10 px into the window (shadow and padding).
-    let at = |x: f32| PointF::new(10.0 + x, 110.0);
+    // The content starts 14 px into the window (shadow and padding).
+    let at = |x: f32| PointF::new(14.0 + x, 114.0);
     let input = |logic: &mut BarLogic, input| logic.on_event(&window, UiEvent::Popup(input));
     input(&mut logic, PopupInput::PointerMove(at(239.0)));
     assert_eq!(
@@ -234,7 +234,7 @@ fn a_folder_menu_opens_its_list_closes_on_esc_and_resizes() {
     );
     assert!(!window.popup_captured.get());
     let (rect, _) = window.popup.borrow().clone().expect("still open");
-    assert_eq!(rect.width(), 300 + 2 * 4 + 2 * 6, "60 px wider");
+    assert_eq!(rect.width(), 300 + 2 * 8 + 2 * 6, "60 px wider");
     assert!(
         host.calls()
             .iter()
@@ -261,7 +261,7 @@ fn screen_readers_list_a_folder_menus_rows_and_mark_them() {
     logic.paint(&mut RecordingCanvas::new(1.0), SizeF::new(WIDTH, 28.0));
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
-    // Named as its window; the rows in window px, 10 px in (shadow and padding).
+    // Named as its window; the rows in window px, 14 px in (shadow and padding).
     let described = window.popup_described.borrow().clone();
     let title = dir
         .path()
@@ -283,7 +283,7 @@ fn screen_readers_list_a_folder_menus_rows_and_mark_them() {
     );
     assert_eq!(
         described.rows[1].rect,
-        Some(RectF::new(10.0, 58.0, 250.0, 78.0))
+        Some(RectF::new(14.0, 62.0, 254.0, 82.0))
     );
     assert_eq!(described.selected, None);
 
