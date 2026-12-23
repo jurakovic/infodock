@@ -702,7 +702,7 @@ mod tests {
         assert_eq!(click(&mut list, &h, at), PopupReply::Relayout);
         assert_eq!(
             h.platform.log(),
-            ["eject G:\\: USB Drive (G:): USB Drive (G:) can be safely removed."]
+            ["eject G:\\: USB Drive (G:): Ejected. You can take it out now."]
         );
         list.layout(&h.ctx());
         // The fake platform reports at once: the button is back.

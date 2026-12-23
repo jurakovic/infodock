@@ -421,7 +421,7 @@ mod tests {
         assert!(!sensor.on_menu(EJECT, &h.ctx()));
         assert_eq!(
             h.platform.log(),
-            ["eject E:\\: STICK (E:): STICK (E:) can be safely removed."]
+            ["eject E:\\: STICK (E:): Ejected. You can take it out now."]
         );
         // A fixed internal disk has none.
         let mut fixed = create(json!({ "drive": "C:\\" }));
