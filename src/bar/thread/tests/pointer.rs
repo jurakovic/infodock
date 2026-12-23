@@ -233,10 +233,7 @@ fn a_click_that_asks_first_waits_for_the_answer() {
     window.decline.set(true);
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
-    assert_eq!(
-        *window.confirmed.borrow(),
-        ["Do you really want to shut down this computer?"]
-    );
+    assert_eq!(*window.confirmed.borrow(), ["Shut down now?"]);
     assert!(actions().is_empty());
     // Confirmed: the action is taken.
     window.decline.set(false);

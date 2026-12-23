@@ -178,7 +178,7 @@ impl Sensor for Power {
             return self.act(cx);
         }
         ClickResult::Confirm(Question {
-            message: t(&format!("sensor.power.confirm.{}", self.action.id())),
+            message: t_args("sensor.power.confirm", &[("action", &name(self.action))]),
             action: name(self.action),
         })
     }
@@ -305,7 +305,7 @@ mod tests {
             assert_eq!(
                 sensor.click(cx),
                 ClickResult::Confirm(Question {
-                    message: "Do you really want to restart this computer?".into(),
+                    message: "Restart now?".into(),
                     action: "Restart".into(),
                 })
             );

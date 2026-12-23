@@ -228,7 +228,6 @@ fn every_built_key_exists() {
     keys.extend((super::form::modes(true).iter()).map(|m| format!("settings.props.colorMode.{m}")));
     for action in PowerAction::ALL {
         keys.push(format!("sensor.power.mode.{}", action.id()));
-        keys.push(format!("sensor.power.confirm.{}", action.id()));
     }
     let missing: Vec<&String> = keys.iter().filter(|k| !crate::i18n::exists(k)).collect();
     assert!(missing.is_empty(), "missing in en.json: {missing:?}");

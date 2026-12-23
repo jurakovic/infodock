@@ -366,7 +366,7 @@ impl MenuItem {
 /// A question the bar asks in a native dialog before a sensor acts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
-    /// The main text, e.g. "Do you really want to shut down this computer?".
+    /// The main text, e.g. "Shut down now?".
     pub message: String,
     /// The confirming button, e.g. "Shut down".
     pub action: String,
