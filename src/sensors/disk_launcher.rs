@@ -15,7 +15,7 @@ use super::{
     Category, ClickResult, DefaultsCtx, DrawCtx, HintContent, LayoutCtx, MenuId, MenuItem, Props,
     Sensor, SensorCtx, SensorType, State, typed,
 };
-use crate::i18n::{t, t_args};
+use crate::i18n::t_args;
 use crate::platform::{Canvas, Volume};
 use crate::sampler::{Sample, Topic, TopicRequest, VOLUMES_EVERY};
 
@@ -221,10 +221,11 @@ impl Sensor for Disk {
         self.name()
     }
 
-    /// *Eject* for a drive that can be ejected and is there.
+    /// *Eject* with the drive's name, for a drive that can be ejected and is there.
     fn menu(&self, _cx: &SensorCtx) -> Vec<MenuItem> {
         if self.present().is_some_and(|v| v.ejectable) {
-            vec![MenuItem::new(EJECT, t("sensor.diskLauncher.menu.eject"))]
+            let label = t_args("sensor.diskLauncher.menu.eject", &[("name", &self.name())]);
+            vec![MenuItem::new(EJECT, label)]
         } else {
             Vec::new()
         }
@@ -418,7 +419,7 @@ mod tests {
         let stick = Volume::new("E:\\", DriveKind::Removable, "STICK");
         sensor.on_sample(&Topic::Volumes, &volumes(vec![stick]), &h.ctx());
         let menu = sensor.menu(&h.ctx());
-        assert_eq!(menu, [MenuItem::new(EJECT, "Eject")]);
+        assert_eq!(menu, [MenuItem::new(EJECT, "Eject STICK (E:)")]);
         assert!(!sensor.on_menu(EJECT, &h.ctx()));
         assert_eq!(
             h.platform.log(),

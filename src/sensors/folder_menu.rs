@@ -18,7 +18,7 @@ use crate::i18n::t;
 use crate::platform::file_name;
 use crate::platform::{Canvas, DropEffect, FileOp};
 
-/// The *Open folder* menu item.
+/// The *Open in Explorer* menu item.
 const OPEN: MenuId = 0;
 
 const SCHEMA: &[PropField] = &[
@@ -352,7 +352,7 @@ mod tests {
                 ClickResult::Popup(popup) => assert_eq!(popup.kind(), "folder-browser"),
                 other => panic!("{other:?}"),
             }
-            assert_eq!(menu.menu(cx), [MenuItem::new(OPEN, "Open folder")]);
+            assert_eq!(menu.menu(cx), [MenuItem::new(OPEN, "Open in Explorer")]);
             menu.on_menu(OPEN, cx);
             assert_eq!(platform.log(), ["open C:\\Users\\me\\Downloads"]);
         });

@@ -186,7 +186,7 @@ impl Sensor for StartMenu {
     fn menu(&self, cx: &SensorCtx) -> Vec<MenuItem> {
         let known = |f| cx.platform.known_folder(f).is_some();
         vec![
-            MenuItem::new(OPEN, t("sensor.folderMenu.menu.open"))
+            MenuItem::new(OPEN, t("sensor.startMenu.menu.open"))
                 .enabled(known(KnownFolder::Programs)),
             MenuItem::new(OPEN_ALL, t("sensor.startMenu.menu.openAll"))
                 .enabled(known(KnownFolder::CommonPrograms)),
@@ -252,8 +252,8 @@ mod tests {
             assert_eq!(
                 menu.menu(cx),
                 [
-                    MenuItem::new(OPEN, "Open folder"),
-                    MenuItem::new(OPEN_ALL, "Open (all users) folder"),
+                    MenuItem::new(OPEN, "Open your shortcuts in Explorer"),
+                    MenuItem::new(OPEN_ALL, "Open everyone's shortcuts in Explorer"),
                 ]
             );
             menu.on_menu(OPEN, cx);

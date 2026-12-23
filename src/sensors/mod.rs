@@ -338,7 +338,7 @@ pub trait RichHint {
 /// A sensor's own menu item id; unique within its type.
 pub type MenuId = u16;
 
-/// One of a sensor's own items in the sensor menu, e.g. *Eject*.
+/// One of a sensor's own items in the sensor menu, e.g. *Open in Explorer*.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MenuItem {
     pub id: MenuId,

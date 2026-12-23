@@ -15,6 +15,12 @@ use windows::core::{HSTRING, PCWSTR};
 
 use crate::platform::{MenuEntry, Rect};
 
+/// `label` for a menu that shows it as it is: an `&`, as in a drive's name, would underline the
+/// character after it, and `&&` is one `&`.
+fn literal(label: &str) -> String {
+    label.replace('&', "&&")
+}
+
 /// A popup menu with `entries`; submenus are owned by it and destroyed with it.
 fn build(entries: &[MenuEntry]) -> Option<HMENU> {
     // SAFETY: plain menu construction; the caller destroys the returned menu.
@@ -35,7 +41,7 @@ fn build(entries: &[MenuEntry]) -> Option<HMENU> {
                     if !*enabled {
                         flags |= MF_GRAYED;
                     }
-                    AppendMenuW(menu, flags, *id as usize, &HSTRING::from(label.as_str()))
+                    AppendMenuW(menu, flags, *id as usize, &HSTRING::from(literal(label)))
                 }
                 MenuEntry::Separator => AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()),
                 MenuEntry::Submenu { label, entries } => match build(entries) {
@@ -43,7 +49,7 @@ fn build(entries: &[MenuEntry]) -> Option<HMENU> {
                         menu,
                         MF_POPUP,
                         sub.0 as usize,
-                        &HSTRING::from(label.as_str()),
+                        &HSTRING::from(literal(label)),
                     ),
                     None => Ok(()),
                 },
@@ -123,6 +129,12 @@ fn give_back(chosen: bool, other_had_it: bool, bar_has_it: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn labels_show_as_they_are() {
+        assert_eq!(literal("Eject R&D (E:)"), "Eject R&&D (E:)");
+        assert_eq!(literal("Settings…"), "Settings…");
+    }
 
     #[test]
     fn the_focus_goes_back_only_after_a_menu_closed_on_the_bar() {

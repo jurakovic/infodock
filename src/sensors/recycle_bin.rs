@@ -22,7 +22,7 @@ use crate::i18n::{t, t_count};
 use crate::platform::{Canvas, DropEffect, RecycleBin};
 use crate::sampler::{Change, Sample, Topic, TopicRequest};
 
-/// What a click and *Open Recycle Bin* open.
+/// What a click and *Show deleted items* open.
 const FOLDER: &str = "shell:RecycleBinFolder";
 /// The menu items.
 const OPEN: MenuId = 0;
@@ -232,7 +232,8 @@ impl Sensor for Bin {
         ClickResult::Handled
     }
 
-    /// *Open Recycle Bin* and *Empty Recycle Bin*, the latter grayed out while it is empty.
+    /// *Show deleted items* and *Delete all items permanently*, the latter grayed out while
+    /// there are none.
     fn menu(&self, _cx: &SensorCtx) -> Vec<MenuItem> {
         let empty = self.bin.is_some_and(|b| b.items == 0);
         vec![
@@ -415,8 +416,8 @@ mod tests {
         assert_eq!(
             menu,
             [
-                MenuItem::new(OPEN, "Open Recycle Bin"),
-                MenuItem::new(EMPTY_BIN, "Empty Recycle Bin"),
+                MenuItem::new(OPEN, "Show deleted items"),
+                MenuItem::new(EMPTY_BIN, "Delete all items permanently"),
             ]
         );
         assert!(!bin.on_menu(OPEN, &h.ctx()));

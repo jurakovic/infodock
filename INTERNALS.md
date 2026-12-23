@@ -258,7 +258,7 @@ So the center zone is centered on what it shows, from its first sensor's left ed
 
 - **Pointer** (`bar/interact.rs`, `bar/thread/pointer.rs`): presses, clicks and the Lock rules (`clicksWhenLocked`), the reorder drag (4 px threshold, the placer line, the move index counted with the sensor already removed), moving and resizing a floating bar. A sensor's click returns a `ClickResult`: nothing, handled, a confirmation the bar asks, or a popup the bar shows.
 - **Hover** (`bar/thread/hover.rs`, `bar/hint.rs`): the hint after its show delay; `HintContent` is text (lines split at `\n`, cells at `\t`) or rich (a sensor draws it, e.g. the calendar).
-- **Menus** (`bar/menus.rs`, `bar/thread/menu.rs`, `bar/tray.rs`): the bar's, each sensor's (its `menu()` items added) and the tray's, as native menus.
+- **Menus** (`bar/menus.rs`, `bar/thread/menu.rs`, `bar/tray.rs`): the bar's, each sensor's (its `menu()` items added) and the tray's, as native menus, which show each label as it is, an `&` in a drive's name included.
 - **Keyboard** (`bar/focus.rs`, pure; `bar/thread/keyboard.rs`): see [Accessibility](#accessibility).
 - **Drops from other apps** (`bar/drop.rs`, `bar/thread/external_drop.rs`, `platform/windows/droptarget.rs`): an `IDropTarget` registered on the bar window reads `CF_HDROP` paths and URLs. Over a sensor that takes the items (`Sensor::drop_action`), it is highlighted (`Theme::drop_target`) and a floating hint says what would happen; elsewhere the placer shows where new sensors would go (`sensors/drop.rs` makes them: a Folder Menu for a folder, a Disk for a drive, a Shortcut for a file or URL).
 
