@@ -29,7 +29,7 @@ const GAP: f32 = GRID;
 const CHIMES: &[SelectOption] = &[
     SelectOption {
         value: Lit::Int(0),
-        label: "sensor.time.chime.never",
+        label: "sensor.time.chime.off",
     },
     SelectOption {
         value: Lit::Int(60),

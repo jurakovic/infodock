@@ -76,7 +76,7 @@ const SCHEMA: &[PropField] = &[
             options: &[
                 SelectOption {
                     value: Lit::Str("time"),
-                    label: "sensor.battery.show.timeLeft",
+                    label: "sensor.battery.show.timeToEmpty",
                 },
                 SelectOption {
                     value: Lit::Str("percent"),
@@ -1287,7 +1287,7 @@ mod tests {
         assert_eq!(track.unplugged_for, Some(Duration::from_secs(72 * 60)));
     }
 
-    /// *Calculated* shows its own estimate, up to *Charged at*, and no other until it has one.
+    /// *Infodock's estimate* shows that one, up to *Charged at*, and no other until it has one.
     #[test]
     fn the_calculated_time_to_full_is_shown() {
         let h = Harness::new();

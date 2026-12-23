@@ -834,13 +834,7 @@ mod tests {
         let top = rows.iter().find(|r| r.key == "topSeries").expect("top");
         assert_eq!(
             top.options,
-            [
-                "Total",
-                "User tasks",
-                "System",
-                "Processor 1",
-                "Processor 2"
-            ]
+            ["Total", "Programs", "System", "Processor 1", "Processor 2"]
         );
         assert_eq!(top.index, 3, "core0");
         let bottom = rows
