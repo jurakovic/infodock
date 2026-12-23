@@ -105,7 +105,11 @@ fn a_folder_menu_takes_dropped_files_with_a_hint() {
     let mut canvas = RecordingCanvas::new(1.0);
     logic.paint(&mut canvas, SizeF::new(WIDTH, 28.0));
     let dump = canvas.dump();
-    assert!(dump.contains("#000000/78%"), "darkened: {dump}");
+    assert!(
+        dump.lines()
+            .any(|l| l.starts_with("fill rounded") && l.ends_with("#FFFFFF/35%")),
+        "highlighted: {dump}"
+    );
     assert!(!dump.lines().any(|l| l.ends_with("#0078D4")), "no placer");
     // Ctrl+Shift: a shortcut; the hint follows the keys.
     let over = DragEvent::Over {

@@ -22,7 +22,7 @@ impl BarLogic {
     }
 
     /// The pointer of another app's drag is at `at`: a sensor under it may take the drop
-    /// itself (it is darkened and a floating hint says what would happen);
+    /// itself (it is highlighted and a floating hint says what would happen);
     /// otherwise the placer shows where new sensors would go. Returns the effect.
     pub(super) fn drag_over(
         &mut self,
@@ -107,12 +107,12 @@ impl BarLogic {
         );
     }
 
-    /// Another app's drag left, or dropped: the placer, the darkened sensor and the floating
+    /// Another app's drag left, or dropped: the placer, the sensor's highlight and the floating
     /// hint go.
     pub(super) fn drag_end(&mut self, window: &dyn BarWindow) -> Option<ExternalDrag> {
         let external = self.external.take();
-        let darkened = self.sensors.set_drop_target(None);
-        if darkened || external.as_ref().is_some_and(|e| e.target.is_some()) {
+        let highlighted = self.sensors.set_drop_target(None);
+        if highlighted || external.as_ref().is_some_and(|e| e.target.is_some()) {
             window.invalidate();
         }
         if external.as_ref().is_some_and(|e| e.onto.is_some()) {

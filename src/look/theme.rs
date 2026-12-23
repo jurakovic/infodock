@@ -93,11 +93,11 @@ impl GraphColors {
     }
 }
 
-/// The band behind a popup's current row: its text color, faint, over its `background`, opaque.
-/// Only the band says where the keyboard is, so it is as strong as gives it a contrast of 3:1
-/// with the other rows; less where the text on it would fall under 4.5:1, but never too faint
-/// to see.
-fn row_highlight(text: Color, background: Color) -> Color {
+/// The band behind the one row, or sensor, that is meant among others: their text color, faint,
+/// over their `background`, opaque. Only the band says which it is, so it is as strong as gives
+/// it a contrast of 3:1 with the background; less where the text on it would fall under 4.5:1,
+/// but never too faint to see.
+fn marking_band(text: Color, background: Color) -> Color {
     const FAINTEST: u32 = 15;
     let band = |percent: u32| text.with_alpha(percent as f32 / 100.0);
     let readable = |percent: &u32| text.contrast(band(*percent).over(background)) >= TEXT_CONTRAST;
@@ -135,6 +135,8 @@ pub struct Theme {
     /// The space between sensors.
     pub gap: f32,
     pub sensor_text: Color,
+    /// Behind the sensor that takes what is dragged over it.
+    pub drop_target: Color,
     /// The status colors that suit the sensor text.
     pub status: StatusColors,
     pub graph: GraphColors,
@@ -264,6 +266,7 @@ impl Theme {
             pad: 3.0 * GRID,
             gap: s.sensor_spacing as f32,
             sensor_text,
+            drop_target: marking_band(sensor_text, background),
             status: StatusColors::beside(sensor_text),
             graph: GraphColors::of(os.accent, sensor_text, background),
             sensor_font: Font::new(
@@ -275,7 +278,7 @@ impl Theme {
             popup_background: popup_background
                 .with_alpha(percent(s.popups.opacity.unwrap_or(d.popup_opacity))),
             popup_text,
-            popup_highlight: row_highlight(popup_text, popup_background),
+            popup_highlight: marking_band(popup_text, popup_background),
             popup_strong_text,
             popup_font: Font::new(
                 s.popups.font.as_deref().unwrap_or(&d.popup_font),
@@ -648,6 +651,23 @@ mod tests {
         let (_, rows, text) = of(&popup("#FFCC00", "#202024"));
         assert!((2.0..3.0).contains(&rows) && text >= 4.5, "{rows} {text}");
         assert_eq!(of(&popup("#FFFFFF", "#777777")).0, "#FFFFFF/15%");
+    }
+
+    /// Over the themes' own bars, opaque, as a popup's current row does over a popup.
+    #[test]
+    fn the_target_of_a_drop_stands_out_and_what_it_shows_reads() {
+        for (settings, os, band) in [
+            (Settings::modern(), DARK, "#FFFFFF/33%"),
+            (Settings::modern(), LIGHT, "#1A1A1A/48%"),
+            (Settings::default(), DARK, "#FFFFFF/35%"),
+        ] {
+            let t = Theme::resolve(&settings, os);
+            let bar = t.bar_background.with_alpha(1.0);
+            let target = t.drop_target.over(bar);
+            assert_eq!(t.drop_target.to_hex(), band);
+            assert!(target.contrast(bar) >= 3.0);
+            assert!(t.sensor_text.contrast(target) >= 4.5);
+        }
     }
 
     #[test]

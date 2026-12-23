@@ -10,7 +10,7 @@ use super::layout::{self, Zones};
 use crate::config::model::{Layout, SensorInstance, Settings, Zone};
 use crate::look::theme::{Inactive, Theme};
 use crate::platform::{
-    AccessibleItem, Brush, Canvas, Capabilities, Color, Locale, Platform, RectF, Shape,
+    AccessibleItem, Brush, Canvas, Capabilities, Locale, Platform, RectF, Shape,
 };
 use crate::sampler::{ChangeSink, Delivery, Sample, Topic, TopicRequest};
 use crate::sensors::drop::{DragInfo, DropAction, Dropped};
@@ -25,13 +25,12 @@ const PRESSED_OPACITY: f32 = 0.6;
 /// A sensor whose data cannot be read is drawn this faint while the inactive style is a
 /// color, which its text could not be read in: the default opacity.
 const FAILED_OPACITY: f32 = 0.78;
-/// The highlight behind a sensor whose popup is open: the text color this faint,
-/// reaching this far beyond the sensor, with these corners.
+/// The highlight behind a sensor whose popup is open: the text color this faint.
 const ACTIVE_ALPHA: f32 = 0.16;
-const ACTIVE_REACH: f32 = 3.0;
-const ACTIVE_RADIUS: f32 = 4.0;
-/// The target of a drop has its background darkened.
-const DROP_TARGET: Color = Color::rgba(0, 0, 0, 0.78);
+/// A highlight, that one or a drop target's, reaches this far beyond the sensor, and has these
+/// corners.
+const HIGHLIGHT_REACH: f32 = 3.0;
+const HIGHLIGHT_RADIUS: f32 = 4.0;
 /// A broadcast sample this much before a sensor's interval is over still counts as on time,
 /// at most (samples come on a grid, give or take a few ms).
 const EARLY: Duration = Duration::from_millis(500);
@@ -146,7 +145,7 @@ pub(super) struct BarSensors {
     pressed: Option<String>,
     /// Drawn with a highlight behind it while its popup is open.
     active: Option<String>,
-    /// Drawn on a dark background while a drag from another app would drop onto it.
+    /// Drawn with a stronger one while a drag from another app would drop onto it.
     drop_target: Option<String>,
     /// The zones must be placed again.
     relayout: bool,
@@ -309,30 +308,23 @@ impl BarSensors {
                     p.x + p.width,
                     bar_height - theme.sensor_top,
                 );
-                if self.drop_target.as_deref() == Some(p.entry.id.as_str()) {
-                    let x = (
-                        canvas.snap(rect.left - ACTIVE_REACH),
-                        canvas.snap(rect.right + ACTIVE_REACH),
-                    );
+                let id = Some(p.entry.id.as_str());
+                let highlight = if self.drop_target.as_deref() == id {
+                    Some(theme.drop_target)
+                } else if self.active.as_deref() == id {
+                    Some(theme.sensor_text.with_alpha(ACTIVE_ALPHA))
+                } else {
+                    None
+                };
+                if let Some(color) = highlight {
+                    let left = canvas.snap(rect.left - HIGHLIGHT_REACH);
+                    let right = canvas.snap(rect.right + HIGHLIGHT_REACH);
                     canvas.fill(
                         &Shape::RoundedRect {
-                            rect: RectF::new(x.0, 2.0, x.1, bar_height - 2.0),
-                            radius: ACTIVE_RADIUS,
+                            rect: RectF::new(left, 2.0, right, bar_height - 2.0),
+                            radius: HIGHLIGHT_RADIUS,
                         },
-                        &Brush::Solid(DROP_TARGET),
-                    );
-                }
-                if self.active.as_deref() == Some(p.entry.id.as_str()) {
-                    let x = (
-                        canvas.snap(rect.left - ACTIVE_REACH),
-                        canvas.snap(rect.right + ACTIVE_REACH),
-                    );
-                    canvas.fill(
-                        &Shape::RoundedRect {
-                            rect: RectF::new(x.0, 2.0, x.1, bar_height - 2.0),
-                            radius: ACTIVE_RADIUS,
-                        },
-                        &Brush::Solid(theme.sensor_text.with_alpha(ACTIVE_ALPHA)),
+                        &Brush::Solid(color),
                     );
                 }
                 let mut opacity = 1.0;
@@ -387,7 +379,7 @@ impl BarSensors {
         true
     }
 
-    /// Darkens sensor `id` (or none) as the target of a drop; returns whether that changed.
+    /// Highlights sensor `id` (or none) as the target of a drop; returns whether that changed.
     pub fn set_drop_target(&mut self, id: Option<&str>) -> bool {
         if self.drop_target.as_deref() == id {
             return false;
