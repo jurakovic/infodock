@@ -15,7 +15,7 @@ use super::{
     Category, ClickResult, DefaultsCtx, DrawCtx, HintContent, LayoutCtx, MenuId, MenuItem, Props,
     Sensor, SensorCtx, SensorType, State, typed,
 };
-use crate::i18n::t_args;
+use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, Volume};
 use crate::sampler::{Sample, Topic, TopicRequest, VOLUMES_EVERY};
 
@@ -181,22 +181,21 @@ impl Sensor for Disk {
         self.icon.draw(canvas, cx);
     }
 
-    fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
-        let text = if self.absent() {
-            t_args(
-                "sensor.diskLauncher.hint.absent",
-                &[("drive", &self.props.drive)],
-            )
+    /// The name, which tells one drive from another, and what is missing where a click would
+    /// open nothing.
+    fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
+        let mut text = self.name();
+        let missing = if self.absent() {
+            Some(t("sensor.diskLauncher.hint.absent"))
         } else if self.present().is_some_and(|v| !v.media) {
-            t_args(
-                "sensor.diskLauncher.hint.noMedia",
-                &[("name", &self.name())],
-            )
-        } else if cx.clicks() {
-            t_args("sensor.diskLauncher.hint.open", &[("name", &self.name())])
+            Some(t("sensor.diskLauncher.hint.noMedia"))
         } else {
-            self.name()
+            None
         };
+        if let Some(missing) = missing {
+            text.push('\n');
+            text.push_str(&missing);
+        }
         Some(HintContent::Text(text))
     }
 
@@ -274,7 +273,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::config::model::ClicksWhenLocked;
     use crate::platform::recording::RecordingCanvas;
     use crate::platform::{Bitmap, DriveKind};
     use crate::sensors::test_support::{Harness, first, resolved, theme};
@@ -351,13 +349,13 @@ mod tests {
         assert_eq!(drawn(&sensor), "bitmap 24×24 into 12,2 24×24 opacity 1\n");
         assert_eq!(
             hint(&h, &sensor),
-            "Open 'C:\\'",
+            "C:\\",
             "the drive until the list arrives"
         );
         let c = Volume::new("C:\\", DriveKind::Fixed, "System");
         assert!(sensor.on_sample(&Topic::Volumes, &volumes(vec![c.clone()]), &h.ctx()));
         assert!(!sensor.on_sample(&Topic::Volumes, &volumes(vec![c]), &h.ctx()));
-        assert_eq!(hint(&h, &sensor), "Open 'System (C:)'");
+        assert_eq!(hint(&h, &sensor), "System (C:)");
         assert_eq!(
             create(json!({ "drive": "C:\\", "title": "Work" })).name(),
             "Work"
@@ -372,7 +370,10 @@ mod tests {
         let c = Volume::new("C:\\", DriveKind::Fixed, "");
         sensor.on_sample(&Topic::Volumes, &volumes(vec![c.clone()]), &h.ctx());
         assert!(sensor.inactive());
-        assert_eq!(hint(&h, &sensor), "E:\\ is not connected");
+        assert_eq!(hint(&h, &sensor), "E:\\\nConnect this drive to open it");
+        let mut titled = create(json!({ "drive": "E:\\", "title": "Backup" }));
+        titled.on_sample(&Topic::Volumes, &volumes(vec![c.clone()]), &h.ctx());
+        assert_eq!(hint(&h, &titled), "Backup\nConnect this drive to open it");
         assert_eq!(sensor.click(&h.ctx()), ClickResult::None);
         measure_with(&mut sensor, &icons);
         // The built-in drive icon, faded.
@@ -393,7 +394,7 @@ mod tests {
 
     #[test]
     fn a_drive_without_media_stays_active() {
-        let mut h = Harness::new();
+        let h = Harness::new();
         let mut sensor = create(json!({ "drive": "D:\\" }));
         let empty = Volume {
             media: false,
@@ -401,13 +402,10 @@ mod tests {
         };
         sensor.on_sample(&Topic::Volumes, &volumes(vec![empty]), &h.ctx());
         assert!(!sensor.inactive());
-        assert_eq!(hint(&h, &sensor), "CD Drive (D:) — no media");
-        // Clicks need Alt: just the name.
+        assert_eq!(hint(&h, &sensor), "CD Drive (D:)\nNo disc or card in it");
         let disc = Volume::new("D:\\", DriveKind::Optical, "MOVIE");
         sensor.on_sample(&Topic::Volumes, &volumes(vec![disc]), &h.ctx());
         assert!(sensor.refresh_icon, "a disc has its own icon");
-        h.settings.locked = true;
-        h.settings.clicks_when_locked = ClicksWhenLocked::AltOnly;
         assert_eq!(hint(&h, &sensor), "MOVIE (D:)");
     }
 

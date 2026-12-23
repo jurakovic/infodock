@@ -15,7 +15,7 @@ use super::{
     Category, ClickResult, DrawCtx, HintContent, LayoutCtx, Props, Sensor, SensorCtx, SensorType,
     State, typed,
 };
-use crate::i18n::{t, t_args};
+use crate::i18n::t;
 use crate::platform::{Canvas, Launch, PathKind, file_name, without_extension};
 use crate::sampler::{Sample, Topic, TopicRequest};
 
@@ -283,13 +283,10 @@ impl Sensor for Shortcut {
         self.icon.draw(canvas, cx);
     }
 
-    fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
-        let text = if !self.props.title.is_empty() {
-            self.props.title.clone()
-        } else if self.unset() {
-            t("sensor.shortcut.hint.empty")
-        } else if cx.clicks() {
-            t_args("sensor.shortcut.hint.open", &[("title", &self.title())])
+    /// The title alone, which tells one icon from another, or what to do while there is none.
+    fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
+        let text = if self.props.title.is_empty() && self.unset() {
+            t("sensor.shortcut.hint.unset")
         } else {
             self.title()
         };
@@ -359,7 +356,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::config::model::ClicksWhenLocked;
     use crate::platform::Bitmap;
     use crate::platform::recording::RecordingCanvas;
     use crate::sampler::PathSample;
@@ -574,19 +570,17 @@ mod tests {
 
     #[test]
     fn hints() {
-        let mut h = Harness::new();
+        let h = Harness::new();
         let mut sensor = create(json!({ "target": "C:\\Tools\\app.exe" }));
-        assert_eq!(hint(&h, &sensor), "Open 'app'");
+        assert_eq!(hint(&h, &sensor), "app");
         let topic = Topic::Path("C:\\Tools\\app.exe".into());
         sensor.on_sample(&topic, &path(PathKind::File), &h.ctx());
         assert_eq!(sensor.accessible_value(&h.ctx()), "app");
-        // A set title is the whole hint.
         assert_eq!(hint(&h, &create(json!({ "title": "My tool" }))), "My tool");
-        assert_eq!(hint(&h, &create(json!({}))), "No target set");
-        // Clicks need Alt: only the title.
-        h.settings.locked = true;
-        h.settings.clicks_when_locked = ClicksWhenLocked::AltOnly;
-        assert_eq!(hint(&h, &sensor), "app");
+        assert_eq!(
+            hint(&h, &create(json!({}))),
+            "Choose a target in Properties"
+        );
     }
 
     #[test]

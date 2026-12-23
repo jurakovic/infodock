@@ -222,10 +222,11 @@ impl Sensor for FolderMenu {
         self.icon.draw(canvas, cx);
     }
 
-    /// The title (the bar shows no hints while the popup is open).
+    /// The title, or what to do while there is no folder (the bar shows no hints while the popup
+    /// is open).
     fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
         Some(HintContent::Text(if self.unset() {
-            t("sensor.folderMenu.hint.empty")
+            t("sensor.folderMenu.hint.unset")
         } else {
             self.title()
         }))
@@ -370,7 +371,7 @@ mod tests {
             assert_eq!(menu.click(cx), ClickResult::None);
             assert_eq!(
                 menu.hint(cx),
-                Some(HintContent::Text("No folder set".into()))
+                Some(HintContent::Text("Choose a folder in Properties".into()))
             );
             assert!(!menu.menu(cx)[0].enabled);
         });
