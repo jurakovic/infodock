@@ -244,13 +244,15 @@ Coordinates are logical (DIP) in layout and drawing; the platform converts to ph
 
 ```
 pad = 7, gap = settings.sensorSpacing
-left:   x = pad; each sensor placed at x, then x += width + gap
-center: total = Σ(width + gap); x = round((barWidth − total) / 2),
-        clamped between the end of left + gap and the start of right − gap − width of center
-right:  x = barWidth − pad; from the last: x −= width, placed, x −= gap
+span(zone) = Σ width + gap × (count − 1)
+left:   from x = pad
+center: from x = round((barWidth − span(center)) / 2),
+        clamped between the end of left + gap and the start of right − gap − span(center)
+right:  from x = barWidth − pad − span(right)
+in each zone, in order: a sensor placed at x, then x += width + gap
 ```
 
-The center total includes one trailing gap. When the zones do not fit side by side, sensors whose text can be cut give way, the center zone first, then left, then right, in proportion to what each can give, in whole px; a sensor given less than it measured is told so (`fit`) and lays out its text again with that width (DirectWrite trimming with an ellipsis). What still does not fit overlaps, with the center midway between its neighbors. Each sensor draws in the strip `bar.sensorPadding` leaves above and below (`Theme::sensor_top`, `sensor_height`). Values use tabular numerals and reserved widths, so changing numbers do not move the bar.
+So the center zone is centered on what it shows, from its first sensor's left edge to its last one's right edge. When the zones do not fit side by side, sensors whose text can be cut give way, the center zone first, then left, then right, in proportion to what each can give, in whole px; a sensor given less than it measured is told so (`fit`) and lays out its text again with that width (DirectWrite trimming with an ellipsis). What still does not fit overlaps, with the center midway between its neighbors. Each sensor draws in the strip `bar.sensorPadding` leaves above and below (`Theme::sensor_top`, `sensor_height`). Values use tabular numerals and reserved widths, so changing numbers do not move the bar.
 
 ### Input
 

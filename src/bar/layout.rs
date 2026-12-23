@@ -1,16 +1,18 @@
 //! Zone layout: where each sensor sits, from the widths the sensors measured.
 //!
 //! ```text
-//! left:   x = pad; for s in left: place(s, x); x += width(s) + gap
-//! center: total = Σ(width(s) + gap); x = round((barWidth − total) / 2); then as left
-//! right:  x = barWidth − pad; for s in reverse(right): x −= width(s); place(s, x); x −= gap
+//! span(zone) = Σ width(s) + gap × (count − 1)
+//! left:   from x = pad
+//! center: from x = round((barWidth − span(center)) / 2)
+//! right:  from x = barWidth − pad − span(right)
+//! in each zone, in order: place(s, x); x += width(s) + gap
 //! ```
 //!
-//! The center total deliberately includes one trailing gap. A center zone that would meet
-//! the left or right zone moves toward the side with room, as far as it needs. When the zones
-//! do not fit side by side, [`fit`] narrows the sensors that can shrink (text with an
-//! ellipsis), the center zone first, then the left, then the right; what still does not fit
-//! overlaps, and the center zone is drawn on top.
+//! So the middle of what the center zone shows is the bar's. A center zone that would meet the
+//! left or right zone moves toward the side with room, as far as it needs. When the zones do
+//! not fit side by side, [`fit`] narrows the sensors that can shrink (text with an ellipsis),
+//! the center zone first, then the left, then the right; what still does not fit overlaps, and
+//! the center zone is drawn on top.
 
 /// Sensor widths (input) or x positions (output) per zone: left, center, right; each in visual
 /// left-to-right order. Logical px.
@@ -66,13 +68,14 @@ fn shrink(widths: &mut [f32], mins: &[f32], amount: f32) -> f32 {
     (amount - (before - widths.iter().sum::<f32>())).max(0.0)
 }
 
-/// The x position of every sensor. The center zone is centered where it has room; where it would
-/// meet the left or the right zone, it moves toward the other side as far as it needs, and
-/// with no room either way it sits midway between them, over both.
+/// The x position of every sensor. The center zone is centered on the bar, from its first
+/// sensor's left edge to its last one's right edge, where it has room; where it would meet the
+/// left or the right zone, it moves toward the other side as far as it needs, and with no room
+/// either way it sits midway between them, over both.
 pub fn place(widths: &Zones, bar_width: f32, pad: f32, gap: f32) -> Zones {
     let [left, center, right] = widths;
-    let total: f32 = center.iter().map(|w| w + gap).sum();
-    let centered = ((bar_width - total) / 2.0).round();
+    let center_span = span(center, gap);
+    let right_x = bar_width - pad - span(right, gap);
     // Where the center zone may start: after the left zone and before the right one.
     let earliest = if left.is_empty() {
         pad
@@ -80,52 +83,35 @@ pub fn place(widths: &Zones, bar_width: f32, pad: f32, gap: f32) -> Zones {
         pad + span(left, gap) + gap
     };
     let end = if right.is_empty() {
-        bar_width - pad
+        right_x
     } else {
-        bar_width - pad - span(right, gap) - gap
+        right_x - gap
     };
-    let latest = end - span(center, gap);
-    let (earliest, latest) = (earliest.ceil(), latest.floor());
+    let (earliest, latest) = (earliest.ceil(), (end - center_span).floor());
     let center_x = if earliest <= latest {
-        centered.clamp(earliest, latest)
+        ((bar_width - center_span) / 2.0)
+            .round()
+            .clamp(earliest, latest)
     } else {
         ((earliest + latest) / 2.0).round()
     };
+    [
+        row(left, pad, gap),
+        row(center, center_x, gap),
+        row(right, right_x, gap),
+    ]
+}
 
-    let mut x = pad;
-    let left = left
+/// Where a zone's sensors go, side by side from `x`.
+fn row(widths: &[f32], mut x: f32, gap: f32) -> Vec<f32> {
+    widths
         .iter()
-        .map(|w| {
+        .map(|width| {
             let at = x;
-            x += w + gap;
+            x += width + gap;
             at
         })
-        .collect();
-
-    let mut x = center_x;
-    let center = center
-        .iter()
-        .map(|w| {
-            let at = x;
-            x += w + gap;
-            at
-        })
-        .collect();
-
-    let mut x = bar_width - pad;
-    let mut right: Vec<f32> = right
-        .iter()
-        .rev()
-        .map(|w| {
-            x -= w;
-            let at = x;
-            x -= gap;
-            at
-        })
-        .collect();
-    right.reverse();
-
-    [left, center, right]
+        .collect()
 }
 
 #[cfg(test)]
@@ -137,9 +123,9 @@ mod tests {
         let widths = [vec![50.0, 30.0], vec![27.0], vec![40.0, 20.0]];
         let [left, center, right] = place(&widths, 1000.0, 7.0, 10.0);
         assert_eq!(left, [7.0, 67.0]);
-        // (1000 − (27 + 10)) / 2 = 481.5 → 482.
-        assert_eq!(center, [482.0]);
-        // From the right edge: 1000 − 7 − 20 = 973; 973 − 10 − 40 = 923.
+        // (1000 − 27) / 2 = 486.5 → 487.
+        assert_eq!(center, [487.0]);
+        // Ending 7 px from the right: 1000 − 7 − 20 = 973; 973 − 10 − 40 = 923.
         assert_eq!(right, [923.0, 973.0]);
     }
 
@@ -174,7 +160,7 @@ mod tests {
     #[test]
     fn the_center_moves_before_anything_gives_way() {
         // Side by side they need 7 + 100 + 10 + 200 + 10 + 60 + 7 = 394 of 400: nothing is cut.
-        // Centered (at 95) the center would meet the left, which ends at 107; it moves right to
+        // Centered (at 100) the center would meet the left, which ends at 107; it moves right to
         // start after the left's gap, at 117, and still ends before the right's gap (323).
         let widths = [vec![100.0], vec![200.0], vec![60.0]];
         let min = mins(&widths, [&[30.0], &[30.0], &[30.0]]);
@@ -189,7 +175,7 @@ mod tests {
         assert_eq!(center[0] + 200.0 + 10.0, right[0]);
         // With room on both sides it stays centered.
         let [_, center, _] = place(&[vec![60.0], vec![200.0], vec![60.0]], 400.0, 7.0, 10.0);
-        assert_eq!(center[0], 95.0);
+        assert_eq!(center[0], 100.0);
     }
 
     #[test]
@@ -304,9 +290,15 @@ mod tests {
     }
 
     #[test]
-    fn center_includes_one_trailing_gap() {
-        let [_, center, _] = place(&[vec![], vec![10.0, 10.0], vec![]], 100.0, 7.0, 4.0);
-        // total = 28 → x = 36, then 50.
-        assert_eq!(center, [36.0, 50.0]);
+    fn the_center_zone_is_as_far_from_either_end() {
+        for gap in [1.0, 4.0, 20.0] {
+            let widths = [vec![], vec![10.0, 30.0, 20.0], vec![]];
+            let [_, center, _] = place(&widths, 400.0, 7.0, gap);
+            let after = 400.0 - (center[2] + 20.0);
+            assert_eq!(center[0], after, "with a gap of {gap}: {center:?}");
+        }
+        // Whole px: 77 px in 400 leave 323, 162 on the left and 161 on the right.
+        let [_, center, _] = place(&[vec![], vec![77.0], vec![]], 400.0, 7.0, 4.0);
+        assert_eq!(center, [162.0]);
     }
 }

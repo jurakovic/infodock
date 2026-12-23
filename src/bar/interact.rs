@@ -151,7 +151,7 @@ mod tests {
     fn zones() -> [Vec<(f32, f32)>; 3] {
         [
             vec![(7.0, 50.0), (67.0, 30.0)],
-            vec![(482.0, 27.0)],
+            vec![(487.0, 27.0)],
             vec![(923.0, 40.0), (973.0, 20.0)],
         ]
     }
@@ -194,7 +194,7 @@ mod tests {
             }
         );
         // Center third: after the center's last sensor.
-        assert_eq!(target(400.0).placer_x, 514.0);
+        assert_eq!(target(400.0).placer_x, 519.0);
         // Right third: before the right zone's first sensor.
         assert_eq!(
             target(800.0),
