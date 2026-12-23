@@ -10,7 +10,7 @@ use super::common::icon::{self, BarIcon, IconSize, Look, Own};
 use super::common::icon_label::IconLabel;
 use super::common::icon_set::{RECYCLE_EMPTY, RECYCLE_FULL};
 use super::common::two_line::TwoLine;
-use super::drop::{self, DragInfo, DropAction, Dropped};
+use super::drop::{DragInfo, DropAction, Dropped};
 use super::format;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
@@ -273,7 +273,7 @@ impl Sensor for Bin {
         Some(if drag.allowed.moves {
             DropAction {
                 effect: DropEffect::Move,
-                hint: Some(drop::hint("drop.delete", items, "")),
+                hint: Some(t("drop.recycle")),
             }
         } else {
             DropAction::REFUSED
@@ -450,7 +450,7 @@ mod tests {
             bin.drop_action(&files, all, &h.ctx()),
             Some(DropAction {
                 effect: DropEffect::Move,
-                hint: Some("Delete 2 items".into())
+                hint: Some("Drop to move to the Recycle Bin".into())
             })
         );
         let copy_only = DragInfo {

@@ -101,7 +101,7 @@ fn a_folder_menu_takes_dropped_files_with_a_hint() {
     // No volumes known: another volume, so a copy.
     assert_eq!(logic.on_drag(&window, enter), DropEffect::Copy);
     let (_, hint) = window.hint.borrow().clone().expect("the drop hint");
-    assert!(hint.contains("\"Copy 'report.pdf' to 'Inbox'\""), "{hint}");
+    assert!(hint.contains("\"Drop to copy into “Inbox”\""), "{hint}");
     let mut canvas = RecordingCanvas::new(1.0);
     logic.paint(&mut canvas, SizeF::new(WIDTH, 28.0));
     let dump = canvas.dump();
@@ -123,10 +123,7 @@ fn a_folder_menu_takes_dropped_files_with_a_hint() {
     };
     assert_eq!(logic.on_drag(&window, over), DropEffect::Link);
     let (_, hint) = window.hint.borrow().clone().expect("the drop hint");
-    assert!(
-        hint.contains("Create shortcut to 'report.pdf' in 'Inbox'"),
-        "{hint}"
-    );
+    assert!(hint.contains("Drop to put a shortcut in “Inbox”"), "{hint}");
     // Off the sensor: the placer again, no hint.
     let away = DragEvent::Over {
         at: PointF::new(850.0, 14.0),

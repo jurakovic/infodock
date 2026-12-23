@@ -403,26 +403,17 @@
   "sensor.startMenu.field.image.help": "ICO, PNG, GIF, JPEG or SVG. Leave empty for the Start Menu icon.",
   "sensor.startMenu.menu.open": "Open your shortcuts in Explorer",
   "sensor.startMenu.menu.openAll": "Open everyone's shortcuts in Explorer",
-  "drop.move": {
-    "one": "Move '{item}' to '{folder}'",
-    "other": "Move {count} items to '{folder}'"
-  },
-  "drop.copy": {
-    "one": "Copy '{item}' to '{folder}'",
-    "other": "Copy {count} items to '{folder}'"
-  },
+  "drop.move": "Drop to move into “{folder}”",
+  "drop.copy": "Drop to copy into “{folder}”",
   "drop.link": {
-    "one": "Create shortcut to '{item}' in '{folder}'",
-    "other": "Create {count} shortcuts in '{folder}'"
+    "one": "Drop to put a shortcut in “{folder}”",
+    "other": "Drop to put shortcuts in “{folder}”"
   },
-  "drop.urlShortcut": {
-    "one": "Create shortcut to '{item}' in '{folder}'",
-    "other": "Create {count} shortcuts in '{folder}'"
+  "drop.saveLink": {
+    "one": "Drop to save the link in “{folder}”",
+    "other": "Drop to save the links in “{folder}”"
   },
-  "drop.delete": {
-    "one": "Delete '{item}'",
-    "other": "Delete {count} items"
-  },
+  "drop.recycle": "Drop to move to the Recycle Bin",
   "sensor.ejectUsb.name": "Eject USB",
   "sensor.ejectUsb.description": "Lists the USB drives and discs that can be ejected, and ejects them.",
   "sensor.ejectUsb.hint.drives": {

@@ -84,35 +84,11 @@ impl DropAction {
     };
 }
 
-/// The longest source text a drop hint shows.
-const LABEL_MAX: usize = 100;
-
-/// What a hint calls `item`: a file or folder by its name, a link by its address, at most 100
-/// characters.
-pub fn label(item: &Dropped) -> String {
-    let text = match item {
-        Dropped::Drive(root) => root.as_str(),
-        Dropped::Path(path) => crate::platform::file_name(path),
-        Dropped::Url { url, .. } => url.as_str(),
-    };
-    if text.chars().count() > LABEL_MAX {
-        let cut: String = text.chars().take(LABEL_MAX - 1).collect();
-        format!("{cut}…")
-    } else {
-        text.to_owned()
-    }
-}
-
-/// The floating hint for `items`: `Move 'report.pdf' to 'Downloads'`, `Copy 3
-/// items to 'Downloads'`, `Delete 2 items`; `key` names the message (`drop.move` …), whose
-/// `one` form names the item.
-pub fn hint(key: &str, items: &[Dropped], folder: &str) -> String {
-    let item = items.first().map(label).unwrap_or_default();
-    t_count(
-        key,
-        items.len() as u64,
-        &[("item", &item), ("folder", folder)],
-    )
+/// The floating hint while `count` items are over `folder`: what letting go of them does, e.g.
+/// *Drop to move into “Downloads”*. `key` names the message (`drop.move` …). It does not name the
+/// items, which the source's drag image shows at the pointer.
+pub fn hint(key: &str, count: usize, folder: &str) -> String {
+    t_count(key, count as u64, &[("folder", folder)])
 }
 
 /// The file operation for a drop into a folder (as Explorer does it): Alt makes
@@ -133,6 +109,9 @@ pub fn file_op(modifiers: Modifiers, same_volume: bool, allowed: DropEffects) ->
     };
     preferred.into_iter().find(|&op| allows(op))
 }
+
+/// The longest file name given to an Internet shortcut, without `.url`.
+const STEM_MAX: usize = 100;
 
 /// The file name of an Internet shortcut for `url`: the page's title, or else the
 /// address with `:/\&+?*=.` replaced by `-`; characters Windows does not allow in names are
@@ -156,7 +135,7 @@ pub fn url_file_stem(url: &str, title: Option<&str>) -> String {
                 c
             }
         })
-        .take(LABEL_MAX)
+        .take(STEM_MAX)
         .collect();
     // Windows drops trailing dots and spaces from names.
     let name = name.trim_end_matches(['.', ' ']).trim_start();
@@ -283,34 +262,20 @@ mod tests {
     }
 
     #[test]
-    fn hints_name_one_item_or_count_them() {
-        let one = [Dropped::Path("C:\\Data\\report.pdf".into())];
+    fn hints_say_what_letting_go_does() {
+        let to = |key, count| hint(key, count, "Downloads");
+        assert_eq!(to("drop.move", 1), "Drop to move into “Downloads”");
+        assert_eq!(to("drop.copy", 3), "Drop to copy into “Downloads”");
+        assert_eq!(to("drop.link", 1), "Drop to put a shortcut in “Downloads”");
+        assert_eq!(to("drop.link", 2), "Drop to put shortcuts in “Downloads”");
         assert_eq!(
-            hint("drop.move", &one, "Downloads"),
-            "Move 'report.pdf' to 'Downloads'"
+            to("drop.saveLink", 1),
+            "Drop to save the link in “Downloads”"
         );
-        let three = [
-            Dropped::Path("C:\\a".into()),
-            Dropped::Path("C:\\b".into()),
-            Dropped::Path("C:\\c".into()),
-        ];
         assert_eq!(
-            hint("drop.copy", &three, "Downloads"),
-            "Copy 3 items to 'Downloads'"
+            to("drop.saveLink", 2),
+            "Drop to save the links in “Downloads”"
         );
-        let long = format!("https://example.com/{}", "a".repeat(200));
-        let link = [Dropped::Url {
-            url: long,
-            title: None,
-        }];
-        let text = hint("drop.urlShortcut", &link, "Downloads");
-        assert!(
-            text.starts_with("Create shortcut to 'https://example.com/aaa"),
-            "{text}"
-        );
-        assert!(text.contains("a…' in 'Downloads'"), "{text}");
-        assert_eq!(hint("drop.delete", &three, ""), "Delete 3 items");
-        assert_eq!(hint("drop.delete", &one, ""), "Delete 'report.pdf'");
     }
 
     #[test]

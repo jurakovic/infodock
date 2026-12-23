@@ -281,7 +281,7 @@ impl Sensor for FolderMenu {
                 } else {
                     DropEffect::Copy
                 },
-                hint: Some(drop::hint("drop.urlShortcut", items, &title)),
+                hint: Some(drop::hint("drop.saveLink", items.len(), &title)),
             },
             DropPlan::Files(op, _) => {
                 let key = match op {
@@ -291,7 +291,7 @@ impl Sensor for FolderMenu {
                 };
                 DropAction {
                     effect: op.effect(),
-                    hint: Some(drop::hint(key, items, &title)),
+                    hint: Some(drop::hint(key, items.len(), &title)),
                 }
             }
             DropPlan::Refused => DropAction::REFUSED,
@@ -394,14 +394,14 @@ mod tests {
                 menu.drop_action(&local, all, cx),
                 Some(DropAction {
                     effect: DropEffect::Move,
-                    hint: Some("Move 'report.pdf' to 'Downloads'".into())
+                    hint: Some("Drop to move into “Downloads”".into())
                 })
             );
             // Another volume: copied; with Alt: shortcuts.
             let usb = [file("E:\\a.txt"), Dropped::Path("E:\\Photos".into())];
             assert_eq!(
                 menu.drop_action(&usb, all, cx).and_then(|a| a.hint),
-                Some("Copy 2 items to 'Downloads'".into())
+                Some("Drop to copy into “Downloads”".into())
             );
             let alt = DragInfo {
                 modifiers: Modifiers {
@@ -411,8 +411,11 @@ mod tests {
                 ..all
             };
             assert_eq!(
-                menu.drop_action(&usb, alt, cx).map(|a| a.effect),
-                Some(DropEffect::Link)
+                menu.drop_action(&usb, alt, cx),
+                Some(DropAction {
+                    effect: DropEffect::Link,
+                    hint: Some("Drop to put shortcuts in “Downloads”".into())
+                })
             );
             // Already there, or the folder itself: refused.
             let here = [file("C:\\Users\\me\\Downloads\\x.zip")];
@@ -431,7 +434,7 @@ mod tests {
             }];
             assert_eq!(
                 menu.drop_action(&link, all, cx).and_then(|a| a.hint),
-                Some("Create shortcut to 'https://example.com/' in 'Downloads'".into())
+                Some("Drop to save the link in “Downloads”".into())
             );
             menu.drop_items(&local, all, cx);
             menu.drop_items(&usb, alt, cx);
