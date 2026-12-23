@@ -54,8 +54,6 @@ pub struct PopupCtx<'a> {
     pub waker: &'a UiWaker,
     /// The most room the content may take, logical px (the monitor beside the bar).
     pub room: SizeF,
-    /// The monitor's height, logical px.
-    pub monitor_height: f32,
     /// The bar's edge: the popup is above a bottom bar and below a top one.
     pub edge: Edge,
     /// The popup's left edge is the free one, not lined up with the sensor (its right edge is);

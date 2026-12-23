@@ -643,7 +643,6 @@ mod tests {
             icons: &Loading,
             waker: &waker,
             room: SizeF::new(1880.0, 1000.0),
-            monitor_height: 1080.0,
             edge: Edge::Bottom,
             free_left: false,
             animate: false,

@@ -14,7 +14,6 @@ impl BarLogic {
             popup,
             frame: None,
             room: SizeF::new(0.0, 0.0),
-            monitor_height: 0.0,
             free_left: false,
             captured: false,
         });
@@ -48,7 +47,6 @@ impl BarLogic {
             room.width = room.width.min(beside);
         }
         open.room = room;
-        open.monitor_height = anchor.monitor.height();
         self.with_popup(|open, cx| {
             let size = open.popup.layout(cx);
             open.place(size, &anchor, cx.theme);
@@ -149,7 +147,6 @@ impl BarLogic {
             icons: &self.icons.transient(),
             waker: &self.waker,
             room: open.room,
-            monitor_height: open.monitor_height,
             edge,
             free_left: open.free_left,
             animate: self.animate,

@@ -8,9 +8,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use super::eject;
-use super::folder_browser::centered;
 use super::icon;
 use super::icon_set::DRIVE;
+use super::popup_list::{self, ICON, INSET, ROW, SEPARATOR, TEXT_X, centered};
 use crate::i18n::t;
 use crate::look::theme::Theme;
 use crate::platform::{
@@ -24,11 +24,6 @@ use crate::sensors::{Fetched, disk};
 
 /// The popup's width, logical px.
 const WIDTH: f32 = 300.0;
-/// Rows (drives, the message, the footer) and their icons.
-const ROW: f32 = 28.0;
-const ICON: f32 = 16.0;
-const ICON_X: f32 = 6.0;
-const TEXT_X: f32 = ICON_X + ICON + 6.0;
 /// Space after the last thing in a row, and between the name, size and button.
 const END: f32 = 6.0;
 const GAP: f32 = 8.0;
@@ -36,8 +31,6 @@ const GAP: f32 = 8.0;
 const BUTTON_HEIGHT: f32 = 22.0;
 const BUTTON_PAD: f32 = 10.0;
 const BUTTON_RADIUS: f32 = 4.0;
-/// The line above the footer and the space around it.
-const SEPARATOR: f32 = 9.0;
 /// The footer's row id for screen readers; the drives' are their roots.
 const FOOTER: &str = "footer";
 /// The system's *Safely Remove Hardware* dialog.
@@ -382,7 +375,7 @@ impl Popup for EjectList {
             .volumes
             .is_empty()
             .then(|| cx.text.layout(&t("sensor.ejectUsb.nothing"), &style));
-        let footer_style = style.max_width((width - 2.0 * ICON_X).max(1.0));
+        let footer_style = style.max_width((width - 2.0 * INSET).max(1.0));
         self.view.footer = Some(
             cx.text
                 .layout(&t("sensor.ejectUsb.safelyRemove"), &footer_style),
@@ -398,11 +391,7 @@ impl Popup for EjectList {
         for (i, row) in view.rows.iter().enumerate() {
             let top = origin.y + i as f32 * ROW;
             if let Some(icon) = &row.icon {
-                let scale = canvas.scale();
-                let (w, h) = (icon.width() as f32 / scale, icon.height() as f32 / scale);
-                let x = canvas.snap(origin.x + ICON_X);
-                let y = canvas.snap(top + (ROW - h) / 2.0);
-                canvas.draw_bitmap(icon, RectF::new(x, y, x + w, y + h), 1.0);
+                popup_list::draw_icon(canvas, icon, PointF::new(origin.x, top));
             }
             let y = centered(canvas, top, ROW, &row.name);
             canvas.draw_text(&row.name, PointF::new(origin.x + TEXT_X, y), text);
@@ -445,9 +434,10 @@ impl Popup for EjectList {
             let y = centered(canvas, origin.y, ROW, message);
             canvas.draw_text(message, PointF::new(x, y), text);
         }
-        let line = origin.y + self.list_height() + (SEPARATOR - 1.0) / 2.0;
-        canvas.fill_rect(
-            RectF::new(origin.x, line, origin.x + width, line + 1.0),
+        popup_list::draw_separator(
+            canvas,
+            PointF::new(origin.x, origin.y + self.list_height()),
+            width,
             text.with_alpha(text.a * 0.25),
         );
         let footer = origin.y + self.footer_top();
@@ -459,7 +449,7 @@ impl Popup for EjectList {
         }
         if let Some(label) = &view.footer {
             let y = centered(canvas, footer, ROW, label);
-            canvas.draw_text(label, PointF::new(origin.x + ICON_X, y), text);
+            canvas.draw_text(label, PointF::new(origin.x + INSET, y), text);
         }
         canvas.pop();
     }
@@ -666,7 +656,7 @@ mod tests {
         let (mut list, _) = list(vec![stick("E:\\", "STICK"), stick("G:\\", "")]);
         assert_eq!(
             list.layout(&h.ctx()),
-            SizeF::new(300.0, 2.0 * ROW + 9.0 + ROW)
+            SizeF::new(300.0, 2.0 * ROW + SEPARATOR + ROW)
         );
         assert_eq!(
             texts(&drawn(&list)),
@@ -688,7 +678,10 @@ mod tests {
     fn nothing_to_eject() {
         let h = Harness::new();
         let (mut list, _) = list(Vec::new());
-        assert_eq!(list.layout(&h.ctx()), SizeF::new(300.0, ROW + 9.0 + ROW));
+        assert_eq!(
+            list.layout(&h.ctx()),
+            SizeF::new(300.0, ROW + SEPARATOR + ROW)
+        );
         assert_eq!(
             texts(&drawn(&list)),
             ["Nothing to eject", "Safely Remove Hardware…"]
@@ -784,7 +777,7 @@ mod tests {
         list.input(&key(Key::Down), &h.ctx());
         assert_eq!(list.current, Some(Target::Footer));
         let dump = drawn(&list);
-        assert!(dump.contains("fill rect 0,37 300×28 #FFFFFF/34%"), "{dump}");
+        assert!(dump.contains("fill rect 0,36 300×28 #FFFFFF/34%"), "{dump}");
         assert_eq!(list.input(&key(Key::Enter), &h.ctx()), PopupReply::Close);
         assert_eq!(
             h.platform.log(),
@@ -826,7 +819,12 @@ mod tests {
         assert_eq!(rows[1].rect, Some(RectF::new(0.0, ROW, 300.0, 2.0 * ROW)));
         assert_eq!(
             rows[2].rect,
-            Some(RectF::new(0.0, 2.0 * ROW + 9.0, 300.0, 3.0 * ROW + 9.0))
+            Some(RectF::new(
+                0.0,
+                2.0 * ROW + SEPARATOR,
+                300.0,
+                3.0 * ROW + SEPARATOR
+            ))
         );
         assert_eq!(list.accessible().selected, None);
         // Marked as by the keys: a drive's button, the footer; not a drive being ejected.

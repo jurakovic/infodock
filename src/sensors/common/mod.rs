@@ -10,4 +10,5 @@ pub mod icon;
 pub mod icon_label;
 pub mod icon_set;
 pub mod meter;
+pub mod popup_list;
 pub mod two_line;

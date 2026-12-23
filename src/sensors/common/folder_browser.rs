@@ -1,6 +1,6 @@
 //! The `folder-browser` popup, shared by Folder Menu and Start Menu: a header with
 //! the current folder's title over a list of its folders and files. Each folder is listed on a
-//! worker thread; rows show a 16 px shell icon, or a built-in one where the shell has none, and
+//! worker thread; rows show the shell's icon, or a built-in one where the shell has none, and
 //! the name. A click (or Enter) opens a file and closes the popup, or goes into a folder (the
 //! list slides); Back, ← or Backspace go up again. Alt reveals an item in Explorer; the header
 //! opens the current folder itself. Typing jumps to a name, the wheel scrolls smoothly, and
@@ -17,10 +17,11 @@ use serde_json::Value;
 
 use super::icon::{self, BuiltIn};
 use super::icon_set::{BACK, FILE, FOLDER, GLOBE};
+use super::popup_list::{self, ICON, INSET, ROW, SEPARATOR, TEXT_X, centered};
 use crate::config::model::Edge;
 use crate::i18n::t;
 use crate::look::anim::{Easing, FRAME};
-use crate::look::theme::Theme;
+use crate::look::theme::{GRID, Theme};
 use crate::platform::{
     AccessiblePopup, AccessibleRow, Bitmap, Canvas, Color, DirItem, Key, Platform, PointF,
     PointerButton, PopupCursor, PopupInput, RectF, SizeF, TextLayout, TextStyle, UiWaker,
@@ -28,25 +29,18 @@ use crate::platform::{
 use crate::sensors::popup::{Popup, PopupAlign, PopupCtx, PopupReply};
 use crate::sensors::{Fetched, Props};
 
-/// The header's height and the line below it, logical px.
-const HEADER: f32 = 24.0;
-const LINE: f32 = 2.0;
-/// Where the list starts.
-const LIST_TOP: f32 = HEADER + LINE + 2.0;
-/// Rows, their icons, and where icon and name start.
-const ROW: f32 = 20.0;
-const ICON: f32 = 16.0;
-const ICON_X: f32 = 4.0;
-const TEXT_X: f32 = ICON_X + ICON + 6.0;
-/// Space after the text, and before the header's.
-const END: f32 = 6.0;
-/// The Back button's width at the header's right.
+/// The header, a row like the others: it is clicked and highlighted as they are.
+const HEADER: f32 = ROW;
+/// The Back button at the header's right, a square.
 const BACK_WIDTH: f32 = HEADER;
-/// The popup's size limits: at least 130 px a side, at most 600 px wide and 70 %
-/// of the monitor tall.
-pub const MIN_SIZE: f32 = 130.0;
-pub const MAX_WIDTH: f32 = 600.0;
-const MAX_HEIGHT_SHARE: f32 = 0.7;
+/// Where the list starts, below the header and the line.
+const LIST_TOP: f32 = HEADER + SEPARATOR;
+/// The narrowest list, with room for some twenty letters of a name at the default text size.
+/// There is no widest, nor a tallest, but for the room beside the bar.
+const MIN_WIDTH: f32 = 40.0 * GRID;
+/// The lowest: four rows, one more than a turn of the wheel scrolls by default, so that none
+/// passes unseen.
+const MIN_HEIGHT: f32 = LIST_TOP + 4.0 * ROW;
 /// A grip reaches this far into the content from its edge, and over the bubble's whole padding
 /// outside it.
 const GRIP: f32 = 4.0;
@@ -462,31 +456,20 @@ impl FolderBrowser {
         }
     }
 
-    /// The largest the popup may be.
-    fn max_size(cx: &PopupCtx) -> SizeF {
-        let tallest = if cx.monitor_height > 0.0 {
-            (cx.monitor_height * MAX_HEIGHT_SHARE).min(cx.room.height)
-        } else {
-            cx.room.height
-        };
-        SizeF::new(MAX_WIDTH.min(cx.room.width), tallest)
-    }
-
     /// Drags the grip to `at` (content px): the free edge follows the pointer.
     fn drag(&mut self, resize: Resize, at: PointF, cx: &PopupCtx) -> PopupReply {
         let SizeF { width, height } = self.view.size;
-        let max = Self::max_size(cx);
         let size = match resize.grip {
             Grip::Width if cx.free_left => width - (at.x - resize.grab),
             Grip::Width => at.x - resize.grab,
             Grip::Height if cx.edge == Edge::Bottom => height - (at.y - resize.grab),
             Grip::Height => at.y - resize.grab,
         };
-        let (current, limit) = match resize.grip {
-            Grip::Width => (&mut self.width, max.width),
-            Grip::Height => (&mut self.height, max.height),
+        let (current, least, room) = match resize.grip {
+            Grip::Width => (&mut self.width, MIN_WIDTH, cx.room.width),
+            Grip::Height => (&mut self.height, MIN_HEIGHT, cx.room.height),
         };
-        let size = size.min(limit).max(MIN_SIZE).round();
+        let size = size.min(room).max(least).round();
         if size == *current {
             return PopupReply::Nothing;
         }
@@ -691,11 +674,6 @@ impl FolderBrowser {
     }
 }
 
-/// Text `text` centered vertically in a band `height` tall from `top`, on whole px.
-pub fn centered(canvas: &dyn Canvas, top: f32, height: f32, text: &TextLayout) -> f32 {
-    canvas.snap(top + (height - text.height()) / 2.0)
-}
-
 /// Draws `rows` of a list scrolled by `scroll`, shifted `dx` sideways (a slide), with row
 /// `current` highlighted.
 fn draw_rows(
@@ -716,11 +694,7 @@ fn draw_rows(
             );
         }
         if let Some(icon) = icon {
-            let scale = canvas.scale();
-            let (w, h) = (icon.width() as f32 / scale, icon.height() as f32 / scale);
-            let x = canvas.snap(left + ICON_X);
-            let y = canvas.snap(top + (ROW - h) / 2.0);
-            canvas.draw_bitmap(icon, RectF::new(x, y, x + w, y + h), 1.0);
+            popup_list::draw_icon(canvas, icon, PointF::new(left, top));
         }
         let y = centered(canvas, top, ROW, name);
         canvas.draw_text(name, PointF::new(canvas.snap(left + TEXT_X), y), color);
@@ -754,9 +728,8 @@ impl Popup for FolderBrowser {
             level.listing = Some(Listing::Pending { rx, since: cx.now });
             level.receive(FIRST_WAIT);
         }
-        let max = Self::max_size(cx);
-        let width = self.width.clamp(MIN_SIZE, MAX_WIDTH).min(max.width).floor();
-        let height = self.height.max(MIN_SIZE).min(max.height).floor();
+        let width = self.width.max(MIN_WIDTH).min(cx.room.width).floor();
+        let height = self.height.max(MIN_HEIGHT).min(cx.room.height).floor();
         let list_height = (height - LIST_TOP).max(ROW);
         self.view.size = SizeF::new(width, LIST_TOP + list_height);
         self.view.list_height = list_height;
@@ -767,7 +740,9 @@ impl Popup for FolderBrowser {
         let style = TextStyle::new(&cx.theme.popup_font, cx.theme.popup_font_size);
         let nested = self.levels.len() > 1;
         let back = if nested { BACK_WIDTH } else { 0.0 };
-        let header = style.clone().max_width((width - 2.0 * END - back).max(1.0));
+        let header = style
+            .clone()
+            .max_width((width - 2.0 * INSET - back).max(1.0));
         self.view.header = Some(cx.text.layout(&self.level().title, &header));
         let tint = cx.theme.popup_text;
         let px = icon::physical(ICON, cx.scale);
@@ -775,7 +750,7 @@ impl Popup for FolderBrowser {
             .then(|| BACK.render(px).map(|b| b.tinted(tint)))
             .flatten();
 
-        let row_style = style.clone().max_width((width - TEXT_X - END).max(1.0));
+        let row_style = style.clone().max_width((width - TEXT_X - INSET).max(1.0));
         let items = self.items();
         let scroll = self.level().scroll;
         let first = (scroll / ROW).floor() as usize;
@@ -825,22 +800,15 @@ impl Popup for FolderBrowser {
         }
         if let Some(header) = &view.header {
             let y = centered(canvas, origin.y, HEADER, header);
-            canvas.draw_text(header, PointF::new(origin.x + END, y), theme.popup_text);
+            canvas.draw_text(header, PointF::new(origin.x + INSET, y), theme.popup_text);
         }
         if let Some(icon) = &view.back {
-            let scale = canvas.scale();
-            let (w, h) = (icon.width() as f32 / scale, icon.height() as f32 / scale);
-            let x = canvas.snap(back_left + (BACK_WIDTH - w) / 2.0);
-            let y = canvas.snap(origin.y + (HEADER - h) / 2.0);
-            canvas.draw_bitmap(icon, RectF::new(x, y, x + w, y + h), 1.0);
+            popup_list::draw_icon(canvas, icon, PointF::new(back_left, origin.y));
         }
-        canvas.fill_rect(
-            RectF::new(
-                origin.x,
-                origin.y + HEADER,
-                origin.x + width,
-                origin.y + HEADER + LINE,
-            ),
+        popup_list::draw_separator(
+            canvas,
+            PointF::new(origin.x, origin.y + HEADER),
+            width,
             theme.popup_strong_text,
         );
         let list = RectF::new(
@@ -1171,7 +1139,6 @@ pub(crate) mod tests {
                 icons: &NoIcons,
                 waker: &self.waker,
                 room: self.room,
-                monitor_height: 1080.0,
                 edge: self.edge,
                 free_left: self.free_left,
                 animate: self.animate,
@@ -1256,9 +1223,14 @@ pub(crate) mod tests {
             ]
         );
         let dump = drawn(&b);
-        // The 2 px line below the header, in the strong text color; rows clipped to the list.
-        assert!(dump.contains("fill rect 0,24 240×2 #3A8ADB"), "{dump}");
-        assert!(dump.contains("clip 0,28 240×292"), "{dump}");
+        // The line in the 8 px below the header, in the strong text color; rows clipped to the
+        // list.
+        assert!(dump.contains("fill rect 0,32 240×1 #3A8ADB"), "{dump}");
+        assert!(dump.contains("clip 0,36 240×284"), "{dump}");
+        // The title starts where the icons do, the names after them.
+        assert!(dump.contains("text \"Data\" Segoe UI Variable Text 400 12px at 4,"));
+        assert!(dump.contains("bitmap 20×20 into 4,40 20×20"), "{dump}");
+        assert!(dump.contains("text \"archive\" Segoe UI Variable Text 400 12px at 32,"));
         assert_eq!(b.kind(), "folder-browser");
         assert_eq!(b.align(), PopupAlign::LeftEdge);
     }
@@ -1309,7 +1281,7 @@ pub(crate) mod tests {
         assert_eq!(empty.selected, None);
         assert_eq!(b.accessible_select(""), PopupReply::Nothing);
 
-        // 20 files in a list 292 px tall: rows 15 and later are out of view, 14 is cut.
+        // 20 files in a list 284 px tall: rows 11 and later are out of view, 10 is cut.
         for i in 0..20 {
             fs::write(dir.path().join(format!("f{i:02}")), b"x").expect("a file");
         }
@@ -1325,12 +1297,12 @@ pub(crate) mod tests {
                 .into_owned()
         };
         assert_eq!(list.rows[0].id, path(0));
-        assert_eq!(list.rows[0].rect, Some(RectF::new(0.0, 28.0, 240.0, 48.0)));
+        assert_eq!(list.rows[0].rect, Some(RectF::new(0.0, 36.0, 240.0, 64.0)));
         assert_eq!(
-            list.rows[14].rect,
-            Some(RectF::new(0.0, 308.0, 240.0, 320.0))
+            list.rows[10].rect,
+            Some(RectF::new(0.0, 316.0, 240.0, 320.0))
         );
-        assert_eq!(list.rows[15].rect, None);
+        assert_eq!(list.rows[11].rect, None);
         assert_eq!(list.selected, None);
         // The keys mark a row; a screen reader can too, which scrolls it into view.
         b.input(&key(Key::Down), &h.ctx());
@@ -1341,7 +1313,7 @@ pub(crate) mod tests {
         assert_eq!(list.selected, Some(19));
         assert_eq!(
             list.rows[19].rect,
-            Some(RectF::new(0.0, 300.0, 240.0, 320.0))
+            Some(RectF::new(0.0, 292.0, 240.0, 320.0))
         );
         assert_eq!(list.rows[0].rect, None, "scrolled away");
         assert_eq!(b.accessible_select("elsewhere"), PopupReply::Nothing);
@@ -1439,13 +1411,13 @@ pub(crate) mod tests {
         }
         let mut long = browser(&dir.path().to_string_lossy());
         long.layout(&h.ctx());
-        assert_eq!(long.max_scroll(), 40.0 * 20.0 - 292.0);
+        assert_eq!(long.max_scroll(), 40.0 * 28.0 - 284.0);
         let wheel = PopupInput::Wheel {
             lines: -3.0,
             at: PointF::new(10.0, 100.0),
         };
         assert_eq!(long.input(&wheel, &h.ctx()), PopupReply::Relayout);
-        assert_eq!(long.level().scroll, 60.0, "without animations: at once");
+        assert_eq!(long.level().scroll, 84.0, "without animations: at once");
         long.layout(&h.ctx());
         assert_eq!(texts(&drawn(&long))[1], "f3", "scrolled by three rows");
         // Less room: a smaller popup.
@@ -1481,11 +1453,11 @@ pub(crate) mod tests {
         h.wait(50);
         b.layout(&h.ctx());
         let halfway = b.level().scroll;
-        assert!(halfway > 60.0 && halfway < 120.0, "{halfway}");
+        assert!(halfway > 84.0 && halfway < 168.0, "{halfway}");
         assert!(b.wake_at().is_some(), "another frame");
         h.wait(60);
         b.layout(&h.ctx());
-        assert_eq!(b.level().scroll, 120.0, "two turns of three lines");
+        assert_eq!(b.level().scroll, 168.0, "two turns of three lines");
         assert!(b.wake_at().is_none());
     }
 
@@ -1500,7 +1472,7 @@ pub(crate) mod tests {
             PopupReply::Redraw
         );
         let dump = drawn(&b);
-        assert!(dump.contains("fill rect 0,48 240×20 #FFFFFF/34%"), "{dump}");
+        assert!(dump.contains("fill rect 0,64 240×28 #FFFFFF/34%"), "{dump}");
         let path = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
         assert_eq!(click(&mut b, &h, row(3), false), PopupReply::Close);
         assert_eq!(click(&mut b, &h, row(4), true), PopupReply::Close);
@@ -1654,12 +1626,12 @@ pub(crate) mod tests {
         let moved = PopupInput::PointerMove(PointF::new(289.0, 100.0));
         assert_eq!(b.input(&moved, &h.ctx()), PopupReply::Relayout);
         assert_eq!(b.layout(&h.ctx()).width, 290.0);
-        // Far beyond the limit: at most 600 px.
+        // Far beyond the room beside the bar: as wide as that.
         b.input(
             &PopupInput::PointerMove(PointF::new(2000.0, 100.0)),
             &h.ctx(),
         );
-        assert_eq!(b.layout(&h.ctx()).width, 600.0);
+        assert_eq!(b.layout(&h.ctx()).width, 1000.0);
         b.input(
             &PopupInput::PointerUp {
                 button: PointerButton::Left,
@@ -1681,7 +1653,7 @@ pub(crate) mod tests {
         let saved = b.take_props().expect("the size is saved");
         assert_eq!(
             Value::Object(saved),
-            serde_json::json!({ "popupWidth": 600, "popupHeight": 370 })
+            serde_json::json!({ "popupWidth": 1000, "popupHeight": 370 })
         );
         assert_eq!(b.take_props(), None, "taken once");
         // Below a top bar, lined up on the right: the left edge and the bottom are free.
@@ -1712,13 +1684,17 @@ pub(crate) mod tests {
             b.grip_at(PointF::new(100.0, 319.0), &h.ctx()),
             Some(Grip::Height)
         );
-        // Never smaller than 130 px.
+        // Never narrower than a short name needs, nor lower than four rows.
         press(&mut b, &h, PointF::new(1.0, 100.0));
         b.input(
             &PopupInput::PointerMove(PointF::new(500.0, 100.0)),
             &h.ctx(),
         );
-        assert_eq!(b.layout(&h.ctx()).width, 130.0);
+        assert_eq!(b.layout(&h.ctx()).width, 160.0);
+        b.input(&PopupInput::CaptureLost, &h.ctx());
+        press(&mut b, &h, PointF::new(100.0, 319.0));
+        b.input(&PopupInput::PointerMove(PointF::new(100.0, 20.0)), &h.ctx());
+        assert_eq!(b.layout(&h.ctx()).height, 36.0 + 4.0 * 28.0);
     }
 
     #[test]

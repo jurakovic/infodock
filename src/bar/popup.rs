@@ -53,8 +53,6 @@ pub struct Open {
     pub frame: Option<HintFrame>,
     /// The room it was laid out in.
     pub room: SizeF,
-    /// The monitor's height, logical px.
-    pub monitor_height: f32,
     /// Its left edge is the free one (its right edge is lined up with the sensor).
     pub free_left: bool,
     /// Whether the window captures the pointer for it.
@@ -125,7 +123,6 @@ impl Open {
         // Lined up on the left unless its right edge had to be.
         self.free_left = matches!(align, PopupAlign::LeftEdge | PopupAlign::RightEdge)
             && (left - anchor.rect.left).abs() > 0.5;
-        self.monitor_height = anchor.monitor.height();
         self.frame = Some(frame);
     }
 }
@@ -202,7 +199,6 @@ mod tests {
                 popup: Box::new(Square),
                 frame: None,
                 room: SizeF::new(0.0, 0.0),
-                monitor_height: 0.0,
                 free_left: false,
                 captured: false,
             }),
@@ -226,7 +222,6 @@ mod tests {
             popup: Box::new(Square),
             frame: None,
             room: SizeF::new(0.0, 0.0),
-            monitor_height: 0.0,
             free_left: false,
             captured: false,
         };
@@ -245,7 +240,6 @@ mod tests {
         // Left edges lined up: the window starts a shadow's width further left.
         assert_eq!(frame.window.left + 6.0, 900.0);
         assert!(!open.free_left);
-        assert_eq!(open.monitor_height, 1080.0);
         // The bubble is above the pointer, with the shadow around it.
         let origin = open.origin().expect("placed");
         assert_eq!(origin, PointF::new(14.0, 14.0));
@@ -272,7 +266,6 @@ mod tests {
             popup: Box::new(Square),
             frame: None,
             room: SizeF::new(0.0, 0.0),
-            monitor_height: 0.0,
             free_left: false,
             captured: false,
         };

@@ -283,7 +283,7 @@ fn screen_readers_list_a_folder_menus_rows_and_mark_them() {
     );
     assert_eq!(
         described.rows[1].rect,
-        Some(RectF::new(14.0, 62.0, 254.0, 82.0))
+        Some(RectF::new(14.0, 78.0, 254.0, 106.0))
     );
     assert_eq!(described.selected, None);
 
