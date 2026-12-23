@@ -79,7 +79,7 @@
   "settings.bar.height": "Height",
   "settings.bar.height.help": "The theme default is {height} px.",
   "settings.bar.sensorPadding": "Space above and below sensors",
-  "settings.bar.sensorPadding.help": "Icons, images, graphs and meters get smaller; text keeps its size.",
+  "settings.bar.sensorPadding.help": "Images, the battery and the icons of programs, drives and the Recycle Bin get smaller; graphs, meters and the other icons only above 4 px. Text keeps its size.",
   "settings.bar.highlightOnHover": "Highlight on hover",
   "settings.bar.highlightOnHover.help": "The bar becomes more opaque while the pointer is over it.",
   "settings.bar.shadow": "Shadow",
