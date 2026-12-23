@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn shows_the_modes_icon_21_px_tall() {
+    fn shows_the_modes_icon_as_tall_as_a_meter() {
         let mut sensor = create(json!({ "mode": "shutDown", "opacity": 60 }));
         assert_eq!(measure(sensor.as_mut()), 20.0);
         assert_eq!(
