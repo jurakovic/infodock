@@ -448,6 +448,7 @@ The fixtures are `tests/fixtures/legacy/` (`example.xml` with its expected resul
 - Arguments fill a message's `{name}` placeholders in one pass (`i18n::fill`): a value is copied as it is, so one that holds `{…}` (a file name) is never filled in, and a `{name}` no argument gives stays.
 - Dates and numbers come from the platform locale, never from the catalogs (see [Sensors](#sensors)).
 - Slint draws a character its font lacks as a gap, so messages use beyond ASCII only `i18n::NON_ASCII`.
+- Wording the sensors share: a sensor's own menu items start with a verb; the help of a property that something stands in for while it is empty (a title, an image) starts with *Optional; otherwise* and says what.
 - Tests: every key used in `.slint`, every literal key in the Rust code and every key built from ids exists in `en.json`; the catalog holds no other non-ASCII characters; on Windows, Segoe UI Variable and Segoe UI have every one of them.
 
 ## Windows data sources

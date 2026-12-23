@@ -21,7 +21,8 @@ pub const INTERVAL: PropField = PropField::new(
     },
     "sensor.field.interval",
     Lit::Int(1),
-);
+)
+.describe("sensor.graph.field.interval.help");
 pub const WIDTH: PropField = PropField::new(
     "width",
     FieldKind::Slider {

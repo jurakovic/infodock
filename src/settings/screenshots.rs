@@ -700,7 +700,7 @@ fn render_settings_pages() {
     super::properties::open_form(&app, &shortcut, true);
     // Without a target or a web address it cannot be saved.
     assert!(!state.get_props_valid());
-    render_sized("settings-properties-shortcut", 900);
+    render_sized("settings-properties-shortcut", 950);
     state.invoke_prop_text("url".into(), "https://example.com".into());
     assert!(state.get_props_valid());
     state.invoke_props_cancel();
