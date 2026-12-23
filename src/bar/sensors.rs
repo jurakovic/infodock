@@ -776,9 +776,9 @@ mod tests {
         assert_eq!(
             places,
             [
-                (12.0, 75.0),   // CPU Graph: 50 px plot, 5 px gap, "100%"
-                (88.0, 32.0),   // Memory Meter: the bar, the gap and "100%"
-                (121.0, 110.0), // Network Graph: 50 px plot, 5 px gap, "999.9 MiB/s"
+                (12.0, 74.0),   // CPU Graph: 50 px plot, 4 px gap, "100%"
+                (87.0, 32.0),   // Memory Meter: the bar, the gap and "100%"
+                (120.0, 109.0), // Network Graph: 50 px plot, 4 px gap, "999.9 MiB/s"
                 (349.0, 103.0), // logo: round((800 − 103) / 2)
                 (787.0, 0.0),   // date
                 (788.0, 0.0)    // time, ending 12 px from the right

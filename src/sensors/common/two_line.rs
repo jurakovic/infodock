@@ -5,13 +5,6 @@
 use crate::look::theme::Theme;
 use crate::platform::{Canvas, Color, PointF, TextEngine, TextLayout, TextStyle};
 
-/// Where a line goes: starting at an x, or ending at one (right-aligned), logical px.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Align {
-    Left(f32),
-    Right(f32),
-}
-
 /// Two laid-out lines.
 pub struct TwoLine {
     pub top: TextLayout,
@@ -49,20 +42,11 @@ impl TwoLine {
         self.top.width().max(self.bottom.width())
     }
 
-    /// Draws both lines in `color`; `strip` is the sensor rect's top and height.
-    pub fn draw(
-        &self,
-        canvas: &mut dyn Canvas,
-        strip: (f32, f32),
-        (top, bottom): (Align, Align),
-        color: Color,
-    ) {
+    /// Draws both lines in `color`, starting at `x`; `strip` is the sensor rect's top and
+    /// height.
+    pub fn draw(&self, canvas: &mut dyn Canvas, strip: (f32, f32), x: f32, color: Color) {
         let [first, second] = baselines(&self.top, strip.1);
-        for (layout, align, baseline) in [(&self.top, top, first), (&self.bottom, bottom, second)] {
-            let x = match align {
-                Align::Left(x) => x,
-                Align::Right(x) => x - layout.width(),
-            };
+        for (layout, baseline) in [(&self.top, first), (&self.bottom, second)] {
             let y = canvas.snap(strip.0 + baseline - layout.baseline());
             canvas.draw_text(layout, PointF::new(canvas.snap(x), y), color);
         }
@@ -101,24 +85,19 @@ mod tests {
     }
 
     #[test]
-    fn draws_a_label_and_a_right_aligned_value() {
+    fn draws_a_label_over_a_value() {
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
         let block = TwoLine::new(&FixedMetrics, &theme, "CPU", "37%");
         // Fixed metrics: 5 px per character at 10 px.
         assert_eq!(block.width(), 15.0);
         let mut canvas = RecordingCanvas::new(1.0);
         let white = Color::WHITE;
-        block.draw(
-            &mut canvas,
-            (0.0, 28.0),
-            (Align::Left(8.0), Align::Right(32.0)),
-            white,
-        );
+        block.draw(&mut canvas, (0.0, 28.0), 8.0, white);
         let dump = canvas.dump();
         let lines: Vec<&str> = dump.lines().collect();
         // Baselines (11.25 and 23.75) minus the fixed metrics' baseline (the font size), snapped.
         assert!(lines[0].starts_with("text \"CPU\""), "{dump}");
         assert!(lines[0].contains(" 10px at 8,1 "), "{dump}");
-        assert!(lines[1].contains(" 10px at 17,14 "), "{dump}");
+        assert!(lines[1].contains(" 10px at 8,14 "), "{dump}");
     }
 }

@@ -87,15 +87,21 @@ pub fn rate(bytes_per_second: f64, numbers: Numbers) -> String {
     t_args(RATE_UNITS[unit], &[("value", &numbers.fixed(value, 1))])
 }
 
-/// The longest text [`bytes`] gives, for a column that has room for every size.
-pub fn longest_size(numbers: Numbers) -> String {
-    // M is the widest of the units' letters.
-    t_args("format.mib", &[("value", &numbers.fixed(999.9, 1))])
+/// The longest text [`bytes`] gives in each unit, for a column that has room for every size:
+/// which is the widest depends on the font.
+pub fn longest_sizes(numbers: Numbers) -> Vec<String> {
+    longest(&SIZE_UNITS, numbers)
 }
 
-/// The longest text [`rate`] gives.
-pub fn longest_rate(numbers: Numbers) -> String {
-    t_args("format.rate.mib", &[("value", &numbers.fixed(999.9, 1))])
+/// The longest text [`rate`] gives in each unit.
+pub fn longest_rates(numbers: Numbers) -> Vec<String> {
+    longest(&RATE_UNITS, numbers)
+}
+
+fn longest(units: &[&str], numbers: Numbers) -> Vec<String> {
+    let value = numbers.fixed(999.9, 1);
+    let text = |unit: &&str| t_args(unit, &[("value", &value)]);
+    units.iter().map(text).collect()
 }
 
 /// Days, hours and minutes of `seconds`.
@@ -210,16 +216,19 @@ mod tests {
     #[test]
     fn no_size_or_rate_is_longer_than_the_longest() {
         let numbers = Numbers::default();
-        let (size, speed) = (longest_size(numbers), longest_rate(numbers));
-        assert_eq!(
-            (size.as_str(), speed.as_str()),
-            ("999.9 MiB", "999.9 MiB/s")
-        );
+        let (sizes, rates) = (longest_sizes(numbers), longest_rates(numbers));
+        assert_eq!(sizes[1..3], ["999.9 KiB", "999.9 MiB"]);
+        assert_eq!(rates[..2], ["999.9 KiB/s", "999.9 MiB/s"]);
+        let fits = |longest: &[String], text: String| {
+            let unit = |s: &str| s.split(' ').next_back().map(str::to_owned);
+            let of_its_unit = longest.iter().find(|l| unit(l) == unit(&text));
+            of_its_unit.is_some_and(|l| text.len() <= l.len())
+        };
         // Every size up to 999.9 TiB, in steps of 1 %.
         let mut n = 1.0;
         while n < 999.9 * TIB as f64 {
-            assert!(bytes(n as u64, numbers).len() <= size.len(), "{n}");
-            assert!(rate(n, numbers).len() <= speed.len(), "{n}");
+            assert!(fits(&sizes, bytes(n as u64, numbers)), "{n}");
+            assert!(fits(&rates, rate(n, numbers)), "{n}");
             n *= 1.01;
         }
     }

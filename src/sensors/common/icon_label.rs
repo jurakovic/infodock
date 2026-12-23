@@ -2,7 +2,7 @@
 //! centered vertically, then a two-line block after a small gap.
 
 use super::icon::BarIcon;
-use super::two_line::{Align, TwoLine};
+use super::two_line::TwoLine;
 use crate::platform::{Canvas, Color, RectF};
 use crate::sensors::DrawCtx;
 
@@ -55,12 +55,8 @@ impl IconLabel {
             },
         );
         let x = cx.rect.left + self.text_x();
-        self.text.draw(
-            canvas,
-            (cx.rect.top, cx.rect.height()),
-            (Align::Left(x), Align::Left(x)),
-            color,
-        );
+        self.text
+            .draw(canvas, (cx.rect.top, cx.rect.height()), x, color);
     }
 }
 

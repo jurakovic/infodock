@@ -440,8 +440,8 @@ impl Sensor for UsageGraph {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let value = self.value(cx.numbers);
         let reserve = match self.props.display {
-            Display::Bytes => format::longest_size(cx.numbers),
-            Display::Percent => percent(100.0),
+            Display::Bytes => format::longest_sizes(cx.numbers),
+            Display::Percent => vec![percent(100.0)],
         };
         let text = GraphText::new(cx.text, cx.theme, &self.kind.label(), &value, &reserve);
         let width = text.sensor_width(self.props.style.plot_width());
@@ -451,7 +451,7 @@ impl Sensor for UsageGraph {
 
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let style = &self.props.style;
-        let plot = graph::plot_rect(cx.rect, style.plot_width());
+        let plot = graph::plot_rect(cx, style.plot_width());
         let mut backdrop = style.backdrop(cx.theme);
         let mut columns = style.columns(cx.theme);
         if let Some(how) = dimmed(self.reading.as_ref(), cx) {
@@ -553,17 +553,17 @@ mod tests {
         graph.on_sample(&Topic::Memory, &memory(5 * GB + GB / 5, 16.3), &h.ctx());
         let (width, dump) = h.drawn(graph.as_mut());
         // A 50 px plot, the gap and a column for "999.9 MiB" (9 characters at 5 px).
-        assert_eq!(width, 50.0 + 5.0 + 45.0);
+        assert_eq!(width, 50.0 + 4.0 + 45.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // 16.3 % of the 24 px plot.
-        assert_eq!(lines[0], "fill rect 49,22 1×4 #70A9E6/55%");
+        // 16.3 % of the 20 px plot.
+        assert_eq!(lines[0], "fill rect 49,21 1×3 #70A9E6/55%");
         assert!(lines[1].starts_with("text \"RAM\""), "{dump}");
         assert!(lines[2].starts_with("text \"5.2 GiB\""), "{dump}");
 
         let mut graph = created(&MEMORY_GRAPH, json!({ "display": "percent" }));
         graph.on_sample(&Topic::Memory, &memory(5 * GB, 16.3), &h.ctx());
         let (width, dump) = h.drawn(graph.as_mut());
-        assert_eq!(width, 75.0, "a column for 100%");
+        assert_eq!(width, 74.0, "a column for 100%");
         assert!(dump.contains("text \"16%\""), "{dump}");
     }
 
@@ -692,7 +692,7 @@ mod tests {
         assert!(graph.inactive());
         let (_, dump) = h.drawn(graph.as_mut());
         assert!(
-            dump.starts_with("fill rect 0,2 50×24 #000000/78%"),
+            dump.starts_with("fill rect 0,4 50×20 #000000/78%"),
             "{dump}"
         );
         assert!(dump.contains("text \"n/a\""), "{dump}");

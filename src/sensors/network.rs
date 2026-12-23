@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::common::dual_graph::{self, Series};
 use super::common::graph::{self, GraphText, PlotStyle};
 use super::common::history::History;
-use super::format::{Numbers, longest_rate, rate};
+use super::format::{Numbers, longest_rates, rate};
 use super::legacy::{self, LegacyCtx, LegacyKey};
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -274,7 +274,7 @@ impl NetworkGraph {
 impl Sensor for NetworkGraph {
     fn measure(&mut self, cx: &LayoutCtx) -> f32 {
         let (rx, tx) = self.rates(cx.numbers);
-        let reserve = longest_rate(cx.numbers);
+        let reserve = longest_rates(cx.numbers);
         let text = GraphText::new(cx.text, cx.theme, &rx, &tx, &reserve);
         let width = text.sensor_width(self.props.plot.plot_width());
         self.text = Some(text);
@@ -283,7 +283,7 @@ impl Sensor for NetworkGraph {
 
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let p = &self.props;
-        let plot = graph::plot_rect(cx.rect, p.plot.plot_width());
+        let plot = graph::plot_rect(cx, p.plot.plot_width());
         graph::draw_backdrop(canvas, plot, p.plot.backdrop(cx.theme));
         let (rx_scale, tx_scale) = self.scales();
         let colors = cx.theme.graph;
@@ -423,13 +423,13 @@ mod tests {
         graph.on_sample(&AUTO, &net(1.0 * MB, 200.0 * KB), &h.ctx());
         let (width, dump) = h.drawn(graph.as_mut());
         // A 50 px plot, the gap and a column for "999.9 MiB/s" (11 characters).
-        assert_eq!(width, 50.0 + 5.0 + 55.0);
+        assert_eq!(width, 50.0 + 4.0 + 55.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // Halves of 11 px. Receive is scaled to its 2 MiB/s peak, so the newest 1 MiB/s is half
+        // Halves of 9 px. Receive is scaled to its 2 MiB/s peak, so the newest 1 MiB/s is half
         // of the upper half; send to 200 KiB/s, so the newest fills the lower half.
-        assert_eq!(lines[0], "fill rect 49,8 1×5 #70A9E6/86%");
-        assert_eq!(lines[1], "fill rect 48,2 1×11 #70A9E6/86%");
-        assert_eq!(lines[2], "fill rect 49,15 1×11 #FFFFFF/86%");
+        assert_eq!(lines[0], "fill rect 49,9 1×4 #70A9E6/86%");
+        assert_eq!(lines[1], "fill rect 48,4 1×9 #70A9E6/86%");
+        assert_eq!(lines[2], "fill rect 49,15 1×9 #FFFFFF/86%");
         assert!(lines[4].starts_with("text \"1.0 MiB/s\""), "{dump}");
         assert!(lines[5].starts_with("text \"200.0 KiB/s\""), "{dump}");
         assert!(

@@ -14,7 +14,7 @@ use super::common::icon_label::GAP;
 use super::common::icon_set::{
     BATTERY_BACK, BATTERY_CHARGED, BATTERY_CHARGING, BATTERY_FRONT, BATTERY_NONE,
 };
-use super::common::two_line::{Align, TwoLine};
+use super::common::two_line::TwoLine;
 use super::format;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
@@ -789,7 +789,7 @@ impl Sensor for BatterySensor {
         view.text.draw(
             canvas,
             (cx.rect.top, cx.rect.height()),
-            (Align::Left(x), Align::Left(x)),
+            x,
             cx.theme.sensor_text,
         );
     }

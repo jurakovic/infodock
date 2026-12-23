@@ -377,7 +377,7 @@ impl Sensor for CpuGraph {
             cx.theme,
             &label,
             &value(self.sample.as_ref()),
-            &percent(100.0),
+            &[percent(100.0)],
         );
         let width = text.sensor_width(self.props.style.plot_width());
         self.text = Some(text);
@@ -386,7 +386,7 @@ impl Sensor for CpuGraph {
 
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let style = &self.props.style;
-        let plot = graph::plot_rect(cx.rect, style.plot_width());
+        let plot = graph::plot_rect(cx, style.plot_width());
         graph::draw_backdrop(canvas, plot, style.backdrop(cx.theme));
         let columns = style.columns(cx.theme);
         graph::draw_columns(canvas, plot, &self.history, 100.0, columns, Growth::Up);
@@ -509,7 +509,7 @@ impl Sensor for CpuDual {
             cx.theme,
             &label,
             &value(self.sample.as_ref()),
-            &percent(100.0),
+            &[percent(100.0)],
         );
         let width = text.sensor_width(self.props.plot.plot_width());
         self.text = Some(text);
@@ -518,7 +518,7 @@ impl Sensor for CpuDual {
 
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let p = &self.props;
-        let plot = graph::plot_rect(cx.rect, p.plot.plot_width());
+        let plot = graph::plot_rect(cx, p.plot.plot_width());
         graph::draw_backdrop(canvas, plot, p.plot.backdrop(cx.theme));
         let colors = cx.theme.graph;
         let top = Series {
@@ -613,12 +613,12 @@ mod tests {
         }
         let (width, dump) = h.drawn(graph.as_mut());
         // A 55 px plot (57 rounds down), the gap, and a column for "100%".
-        assert_eq!(width, 55.0 + 5.0 + 20.0);
+        assert_eq!(width, 55.0 + 4.0 + 20.0);
         let lines: Vec<&str> = dump.lines().collect();
         // Transparent background and grid; the columns in the accent color, made lighter for a
         // dark bar, at 55 %.
-        assert_eq!(lines[0], "fill rect 54,14 1×12 #70A9E6/55%");
-        assert_eq!(lines[1], "fill rect 53,2 1×24 #70A9E6/55%");
+        assert_eq!(lines[0], "fill rect 54,14 1×10 #70A9E6/55%");
+        assert_eq!(lines[1], "fill rect 53,4 1×20 #70A9E6/55%");
         assert!(lines[2].starts_with("text \"CPU\""), "{dump}");
         assert!(lines[3].starts_with("text \"50%\""), "{dump}");
     }
@@ -637,11 +637,11 @@ mod tests {
         graph.on_sample(&Topic::Cpu, &cpu(100.0), &h.ctx());
         let (_, dump) = h.drawn(graph.as_mut());
         assert!(
-            dump.starts_with("fill rect 0,2 50×24 #000000/50%\n"),
+            dump.starts_with("fill rect 0,4 50×20 #000000/50%\n"),
             "{dump}"
         );
-        assert!(dump.contains("fill rect 5,2 1×24 #FFFFFF\n"), "{dump}");
-        assert!(dump.contains("fill rect 49,2 1×24 #FF99A4/55%"), "{dump}");
+        assert!(dump.contains("fill rect 5,4 1×20 #FFFFFF\n"), "{dump}");
+        assert!(dump.contains("fill rect 49,4 1×20 #FF99A4/55%"), "{dump}");
     }
 
     #[test]
@@ -656,9 +656,9 @@ mod tests {
         let mut graph = created(&CpuGraphType, shown);
         graph.on_sample(&Topic::Cpu, &cpu(100.0), &h.ctx());
         let (_, dump) = h.drawn(graph.as_mut());
-        assert!(dump.starts_with("fill rect 0,2 50×24 #FFFFFF\n"), "{dump}");
-        assert!(dump.contains("fill rect 5,2 1×24 #1A1A1A/20%\n"), "{dump}");
-        assert!(dump.contains("fill rect 49,2 1×24 #004076/55%"), "{dump}");
+        assert!(dump.starts_with("fill rect 0,4 50×20 #FFFFFF\n"), "{dump}");
+        assert!(dump.contains("fill rect 5,4 1×20 #1A1A1A/20%\n"), "{dump}");
+        assert!(dump.contains("fill rect 49,4 1×20 #004076/55%"), "{dump}");
     }
 
     #[test]
@@ -673,12 +673,12 @@ mod tests {
         });
         dual.on_sample(&Topic::Cpu, &sample, &h.ctx());
         let (width, dump) = h.drawn(dual.as_mut());
-        assert_eq!(width, 75.0);
+        assert_eq!(width, 74.0);
         let lines: Vec<&str> = dump.lines().collect();
-        // Halves of 11 px (2..13 and 15..26): core0 at 100 % fills the top one up from the
-        // middle; core7 does not exist here, so the bottom shows the total (30 %, 3.3 px) down
+        // Halves of 9 px (4..13 and 15..24): core0 at 100 % fills the top one up from the
+        // middle; core7 does not exist here, so the bottom shows the total (30 %, 2.7 px) down
         // from the middle.
-        assert_eq!(lines[0], "fill rect 49,2 1×11 #70A9E6/86%");
+        assert_eq!(lines[0], "fill rect 49,4 1×9 #70A9E6/86%");
         assert_eq!(lines[1], "fill rect 49,15 1×3 #FFFFFF/86%");
         assert!(lines[2].starts_with("text \"CPUs\""), "{dump}");
         let user = CpuSample {

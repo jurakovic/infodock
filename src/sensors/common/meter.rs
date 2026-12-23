@@ -6,7 +6,7 @@
 //! [▮] value
 //! ```
 
-use super::two_line::{self, Align, TwoLine};
+use super::two_line::{self, TwoLine};
 use crate::look::theme::{GRID, Inactive, Theme};
 use crate::platform::{Canvas, Color, RectF, TextEngine};
 use crate::sensors::DrawCtx;
@@ -78,8 +78,8 @@ impl Meter {
         if fill_top < bottom {
             canvas.fill_rect(RectF::new(left, fill_top, right, bottom), dim(fill));
         }
-        let x = Align::Left(r.left + TEXT_X);
-        self.text.draw(canvas, (r.top, r.height()), (x, x), text);
+        self.text
+            .draw(canvas, (r.top, r.height()), r.left + TEXT_X, text);
     }
 }
 

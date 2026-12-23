@@ -5,8 +5,8 @@
 use serde::Deserialize;
 
 use super::history::History;
-use super::two_line::{self, Align, TwoLine};
-use crate::look::theme::{self, StatusColors, Theme};
+use super::two_line::{self, TwoLine};
+use crate::look::theme::{self, GRID, StatusColors, Theme};
 use crate::platform::{Canvas, Color, RectF, TextEngine};
 use crate::sensors::color;
 use crate::sensors::schema::{FieldKind, Lit, PropField};
@@ -165,8 +165,8 @@ impl GraphStyle {
     }
 }
 
-/// Between the plot and the text, logical px.
-pub const GAP: f32 = 5.0;
+/// Between the plot and the text, logical px, as between a meter and its text.
+pub const GAP: f32 = GRID;
 /// The grid's cells, logical px.
 const GRID_CELL: f32 = 5.0;
 
@@ -195,15 +195,10 @@ pub enum Growth {
     Down,
 }
 
-/// The plot of a graph `width` logical px wide in the sensor's `rect`: 4 px shorter than the
-/// bar, at y = 2.
-pub fn plot_rect(rect: RectF, width: f32) -> RectF {
-    RectF::new(
-        rect.left,
-        rect.top + 2.0,
-        rect.left + width,
-        rect.bottom - 2.0,
-    )
+/// The plot of a graph `width` logical px wide, at the sensor's left and as tall as a meter.
+pub fn plot_rect(cx: &DrawCtx, width: f32) -> RectF {
+    let (top, bottom) = cx.theme.graphic(cx.rect);
+    RectF::new(cx.rect.left, top, cx.rect.left + width, bottom)
 }
 
 /// One physical px, in logical px.
@@ -290,8 +285,8 @@ pub fn draw_columns(
     }
 }
 
-/// A graph sensor's text: a two-line block right-aligned in a column wide enough for
-/// `reserve` (e.g. `100%`) or the text, whichever is wider.
+/// A graph sensor's text: two lines starting together, in a column wide enough for each of the
+/// texts in `reserve` (e.g. `100%`) in the sensors' font, or for the lines if they are wider.
 pub struct GraphText {
     pub text: TwoLine,
     pub column: f32,
@@ -303,11 +298,14 @@ impl GraphText {
         theme: &Theme,
         top: &str,
         bottom: &str,
-        reserve: &str,
+        reserve: &[String],
     ) -> Self {
         let text = TwoLine::new(engine, theme, top, bottom);
-        let reserve = engine.layout(reserve, &two_line::style(theme)).width();
-        let column = reserve.max(text.width());
+        let style = two_line::style(theme);
+        let column = reserve
+            .iter()
+            .map(|widest| engine.layout(widest, &style).width())
+            .fold(text.width(), f32::max);
         Self { text, column }
     }
 
@@ -316,16 +314,12 @@ impl GraphText {
         (plot_width + GAP + self.column).ceil()
     }
 
-    /// Draws both lines right-aligned to the sensor's right edge.
+    /// Draws both lines from the start of their column, at the sensor's right.
     pub fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let r = cx.rect;
-        let end = Align::Right(r.right);
-        self.text.draw(
-            canvas,
-            (r.top, r.height()),
-            (end, end),
-            cx.theme.sensor_text,
-        );
+        let x = r.right - self.column;
+        self.text
+            .draw(canvas, (r.top, r.height()), x, cx.theme.sensor_text);
     }
 }
 
@@ -344,8 +338,14 @@ mod tests {
     #[test]
     fn columns_newest_at_the_right() {
         let mut canvas = RecordingCanvas::new(1.0);
-        let plot = plot_rect(RectF::new(10.0, 0.0, 60.0, 28.0), 50.0);
-        assert_eq!(plot, RectF::new(10.0, 2.0, 60.0, 26.0));
+        let theme = theme();
+        let rect = RectF::new(10.0, 0.0, 60.0, 28.0);
+        let cx = DrawCtx {
+            theme: &theme,
+            rect,
+        };
+        let plot = plot_rect(&cx, 50.0);
+        assert_eq!(plot, RectF::new(10.0, 4.0, 60.0, 24.0));
         let blue = Color::rgba(0x40, 0x80, 0xC0, 0.55);
         let h = history(&[100.0, 0.0, 50.0], 50);
         draw_columns(
@@ -358,7 +358,7 @@ mod tests {
         );
         assert_eq!(
             canvas.dump(),
-            "fill rect 59,14 1×12 #4080C0/55%\nfill rect 57,2 1×24 #4080C0/55%\n"
+            "fill rect 59,14 1×10 #4080C0/55%\nfill rect 57,4 1×20 #4080C0/55%\n"
         );
     }
 
@@ -449,11 +449,17 @@ mod tests {
     #[test]
     fn text_column_fits_the_reserve() {
         let theme = theme();
-        let text = GraphText::new(&FixedMetrics, &theme, "CPU", "7%", "100%");
+        let text = GraphText::new(
+            &FixedMetrics,
+            &theme,
+            "CPU",
+            "7%",
+            &["9%".into(), "100%".into()],
+        );
         assert_eq!(text.column, 20.0);
-        assert_eq!(text.sensor_width(50.0), 75.0);
+        assert_eq!(text.sensor_width(50.0), 74.0);
         let mut canvas = RecordingCanvas::new(1.0);
-        let rect = RectF::new(0.0, 0.0, 75.0, 28.0);
+        let rect = RectF::new(0.0, 0.0, 74.0, 28.0);
         text.draw(
             &mut canvas,
             &DrawCtx {
@@ -463,11 +469,11 @@ mod tests {
         );
         let dump = canvas.dump();
         assert!(
-            dump.contains("\"CPU\"") && dump.contains(" at 60,1 "),
+            dump.contains("\"CPU\"") && dump.contains(" at 54,1 "),
             "{dump}"
         );
         assert!(
-            dump.contains("\"7%\"") && dump.contains(" at 65,14 "),
+            dump.contains("\"7%\"") && dump.contains(" at 54,14 "),
             "{dump}"
         );
     }

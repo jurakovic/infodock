@@ -235,7 +235,8 @@ mod tests {
             x = strip.right + theme.gap;
 
             // Graph: one column per px in the dynamic ramp's colors, over a grid and a background.
-            let plot = RectF::new(x, 2.0, x + 60.0, h - 2.0);
+            let (top, bottom) = theme.graphic(strip);
+            let plot = RectF::new(x, top, x + 60.0, bottom);
             canvas.fill_rect(plot, theme.graph.background.with_alpha(0.3));
             let mut gx = plot.left;
             while gx < plot.right {
