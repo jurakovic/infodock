@@ -188,7 +188,7 @@ enum Mode {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DiskProps {
-    /// Empty: `HD: C:\`.
+    /// Empty: the drive's letter, `C:`.
     title: String,
     drive: String,
     mode: Mode,
@@ -211,9 +211,11 @@ fn used_fraction(s: &DiskSample) -> f32 {
 }
 
 impl DiskMeter {
+    /// The title, or the drive's letter, which tells one drive from another in the room the value
+    /// has anyway.
     fn label(&self) -> String {
         if self.props.title.is_empty() {
-            t_args("sensor.disk.label", &[("drive", &self.props.drive)])
+            self.props.drive.trim_end_matches('\\').to_owned()
         } else {
             self.props.title.clone()
         }
@@ -382,13 +384,12 @@ mod tests {
             "another drive"
         );
         let (width, dump) = h.drawn(meter.as_mut());
-        // "HD: C:\" is 7 characters: 12 + 35 px.
-        assert_eq!(width, 47.0);
+        // As wide as a CPU Meter: "C:" needs less than the "100%" there is room for, 12 + 20 px.
+        assert_eq!(width, 32.0);
         let lines: Vec<&str> = dump.lines().collect();
         // 75 % of the 20 px bar.
         assert_eq!(lines[1], "fill rect 0,9 8×15 #FFFFFF");
-        // The recording canvas escapes the backslash.
-        assert!(lines[2].starts_with(r#"text "HD: C:\\""#), "{dump}");
+        assert!(lines[2].starts_with("text \"C:\""), "{dump}");
         assert!(lines[3].starts_with("text \"75%\""), "{dump}");
     }
 
