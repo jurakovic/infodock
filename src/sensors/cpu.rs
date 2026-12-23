@@ -48,7 +48,15 @@ pub(super) fn task_manager_line(cx: &SensorCtx) -> String {
 }
 
 const METER_SCHEMA: &[PropField] = &[
-    graph::INTERVAL,
+    PropField::new(
+        "interval",
+        FieldKind::Interval {
+            min: 1.0,
+            max: 10.0,
+        },
+        "sensor.field.interval",
+        Lit::Int(1),
+    ),
     PropField::new(
         "color",
         FieldKind::ColorMode { dynamic: true },

@@ -350,6 +350,25 @@ mod tests {
         assert!(missing.is_empty(), "missing in en.json: {missing:?}");
     }
 
+    #[test]
+    fn only_a_graphs_interval_has_the_help_about_columns() {
+        let help = Some("sensor.graph.field.interval.help");
+        let helped: Vec<_> = (super::registry().types.iter())
+            .filter(|ty| ty.schema().iter().any(|f| f.description == help))
+            .map(|ty| ty.id())
+            .collect();
+        assert_eq!(
+            helped,
+            [
+                "cpu-graph",
+                "cpu-graph-dual",
+                "memory-graph",
+                "swap-graph",
+                "network-graph"
+            ]
+        );
+    }
+
     /// A select's options and the type's props (a serde enum, mostly) are two lists that must
     /// agree: an option the props cannot take would make a placeholder when chosen. Power modes
     /// and CPU series, which Settings lists from the machine, too.
