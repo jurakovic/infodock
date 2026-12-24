@@ -20,8 +20,6 @@ use crate::sensors::{
     ClickResult, DrawCtx, HintContent, LayoutCtx, MenuId, MenuItem, Props, Sensor, SensorCtx, State,
 };
 
-/// A pressed sensor is drawn 40 % fainter.
-const PRESSED_OPACITY: f32 = 0.6;
 /// A sensor whose data cannot be read is drawn this faint while the inactive style is a
 /// color, which its text could not be read in: the default opacity.
 const FAILED_OPACITY: f32 = 0.78;
@@ -296,8 +294,7 @@ impl BarSensors {
     }
 
     /// Draws every sensor in its place: left, right, then the center on top. A
-    /// pressed sensor is dimmed by 40 %, one whose data cannot be read is drawn
-    /// inactive.
+    /// pressed sensor is dimmed, one whose data cannot be read is drawn inactive.
     pub fn draw(&self, canvas: &mut dyn Canvas, theme: &Theme, bar_height: f32) {
         for zone in [0, 2, 1] {
             for p in &self.zones[zone] {
@@ -329,7 +326,7 @@ impl BarSensors {
                 }
                 let mut opacity = 1.0;
                 if self.pressed.as_deref() == Some(p.entry.id.as_str()) {
-                    opacity *= PRESSED_OPACITY;
+                    opacity *= theme.pressed;
                 }
                 if !p.errors.is_empty() {
                     opacity *= failed_opacity(theme.inactive);

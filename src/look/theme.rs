@@ -111,6 +111,17 @@ fn marking_band(text: Color, background: Color) -> Color {
     band(percent)
 }
 
+/// How strong a sensor is drawn while it is pressed, 0–1. The press has to show against how the
+/// sensor looked before, and the sensor against the bar, where it stays while it is dragged; so
+/// its text goes halfway, in contrast, from its color to the bar's `background`, opaque.
+fn pressed_opacity(text: Color, background: Color) -> f32 {
+    let halfway = |strength: &f32| {
+        let drawn = text.with_alpha(*strength).over(background);
+        text.contrast(drawn) >= drawn.contrast(background)
+    };
+    (0..=100).rev().map(percent).find(halfway).unwrap_or(1.0)
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
     pub id: ThemeId,
@@ -137,6 +148,8 @@ pub struct Theme {
     pub sensor_text: Color,
     /// Behind the sensor that takes what is dragged over it.
     pub drop_target: Color,
+    /// The opacity of a pressed sensor.
+    pub pressed: f32,
     /// The status colors that suit the sensor text.
     pub status: StatusColors,
     pub graph: GraphColors,
@@ -267,6 +280,7 @@ impl Theme {
             gap: s.sensor_spacing as f32,
             sensor_text,
             drop_target: marking_band(sensor_text, background),
+            pressed: pressed_opacity(sensor_text, background),
             status: StatusColors::beside(sensor_text),
             graph: GraphColors::of(os.accent, sensor_text, background),
             sensor_font: Font::new(
@@ -668,6 +682,30 @@ mod tests {
             assert!(target.contrast(bar) >= 3.0);
             assert!(t.sensor_text.contrast(target) >= 4.5);
         }
+    }
+
+    /// Over the themes' own bars, opaque: WCAG's 3:1, both to how the text looked before the
+    /// press and to the bar.
+    #[test]
+    fn a_press_shows_and_so_does_the_pressed_sensor() {
+        for (settings, os, pressed) in [
+            (Settings::modern(), DARK, 0.42),
+            (Settings::modern(), LIGHT, 0.56),
+            (Settings::default(), DARK, 0.41),
+        ] {
+            let t = Theme::resolve(&settings, os);
+            assert_eq!(t.pressed, pressed);
+            let bar = t.bar_background.with_alpha(1.0);
+            let text = t.sensor_text.with_alpha(t.pressed).over(bar);
+            let (before, behind) = (text.contrast(t.sensor_text), text.contrast(bar));
+            assert!(before >= 3.0 && behind >= 3.0, "{before} {behind}");
+        }
+        // Colors with little contrast between them share what there is.
+        let mut s = Settings::modern();
+        s.background.color_mode = BackgroundColorMode::Custom;
+        s.background.color = Some("#777777".into());
+        let t = Theme::resolve(&s, DARK);
+        assert!(t.pressed > 0.0 && t.pressed < 1.0, "{}", t.pressed);
     }
 
     #[test]

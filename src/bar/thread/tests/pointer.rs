@@ -4,7 +4,8 @@ use super::*;
 fn dimmed(logic: &mut BarLogic) -> bool {
     let mut canvas = RecordingCanvas::new(1.0);
     logic.paint(&mut canvas, SizeF::new(WIDTH, 28.0));
-    canvas.dump().contains("opacity 0.6")
+    let pressed = format!("opacity {}", logic.theme.pressed);
+    canvas.dump().lines().any(|l| l == pressed)
 }
 
 fn drag_to(logic: &mut BarLogic, window: &FakeWindow, from: PointF, to: PointF) -> bool {
