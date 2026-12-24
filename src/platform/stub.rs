@@ -66,6 +66,7 @@ impl BarWindow for NoWindow {
         _rect: Rect,
         _scale: f32,
         _name: &str,
+        _fade: std::time::Duration,
         _paint: &mut dyn FnMut(&mut dyn Canvas),
     ) {
     }
@@ -77,6 +78,7 @@ impl BarWindow for NoWindow {
         _rect: Rect,
         _scale: f32,
         _name: &str,
+        _fade: std::time::Duration,
         _paint: &mut dyn FnMut(&mut dyn Canvas),
         _describe: &dyn Fn() -> super::AccessiblePopup,
     ) {

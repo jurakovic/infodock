@@ -640,6 +640,7 @@ mod tests {
                 POPUP,
                 1.0,
                 &popup.name,
+                Duration::ZERO,
                 &mut |canvas| canvas.fill_rect(RectF::new(0.0, 0.0, 260.0, 100.0), Color::WHITE),
                 &|| popup.clone(),
             );

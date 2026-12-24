@@ -72,6 +72,7 @@ impl BarLogic {
             rect,
             scale,
             &name,
+            anim::time(ANSWER, self.animate),
             &mut |canvas| popup::paint(canvas, open, theme),
             &|| open.accessible(&name),
         );

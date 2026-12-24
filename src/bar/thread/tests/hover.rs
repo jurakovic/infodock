@@ -39,6 +39,23 @@ fn hint_shows_after_the_delay_above_the_sensor() {
 }
 
 #[test]
+fn hints_and_popups_fade_in_as_quickly_as_anything_answers_the_pointer() {
+    use crate::config::model::Animations;
+    use crate::look::anim::ANSWER;
+    for (animations, fade) in [(Animations::On, ANSWER), (Animations::Off, Duration::ZERO)] {
+        let mut settings = Settings::default();
+        settings.bar.animations = animations;
+        let (mut logic, window, _, config) = bar(settings);
+        hover(&mut logic, &window, LOGO);
+        hint_timer(&mut logic, &window);
+        assert_eq!(window.fade.take(), Some(fade), "a hint");
+        let (popup, _, _) = new_probe();
+        logic.open_popup(&window, &config.layout.center[0].id, Box::new(popup));
+        assert_eq!(window.fade.take(), Some(fade), "a popup");
+    }
+}
+
+#[test]
 fn hint_closes_on_a_press_and_stays_closed() {
     let (mut logic, window, _, _) = bar(Settings::default());
     hover(&mut logic, &window, LOGO);

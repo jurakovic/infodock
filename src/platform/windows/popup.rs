@@ -2,13 +2,13 @@
 //! topmost, a tool window owned by the bar, and focusable, so it reads the keyboard. Created on
 //! first use and reused. Its input goes to the bar logic as [`UiEvent::Popup`]; it hides itself
 //! and says so when it loses the activation (a click elsewhere, Alt+F4). A popup that appears
-//! fades in over 120 ms, stepped by the bar window's timer. Screen readers see it as a list of
-//! the popup's rows (`uia_popup.rs`).
+//! fades in, stepped by the bar window's timer. Screen readers see it as a list of the popup's
+//! rows (`uia_popup.rs`).
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
 use std::mem::size_of;
-use std::time::Instant;
+use std::time::Duration;
 
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, ScreenToClient};
@@ -33,7 +33,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, Result, w};
 
-use super::hint::FADE;
+use super::hint::FadeIn;
 use super::render::Renderer;
 use super::uia::WM_UIA;
 use super::uia_popup::PopupUia;
@@ -314,8 +314,7 @@ pub(super) struct PopupWindow {
     name: RefCell<String>,
     shared: &'static Shared,
     renderer: RefCell<Renderer>,
-    /// When the current fade-in started.
-    fading_since: Cell<Option<Instant>>,
+    fade: FadeIn,
 }
 
 impl PopupWindow {
@@ -362,19 +361,21 @@ impl PopupWindow {
                 name: RefCell::new(String::new()),
                 shared,
                 renderer: RefCell::new(Renderer::new()?),
-                fading_since: Cell::new(None),
+                fade: FadeIn::default(),
             })
         }
     }
 
     /// Renders and shows the popup at `rect` (physical screen px), activated and titled `name`
-    /// for screen readers, who list what `describe` says once they asked for the window.
-    /// Returns whether a fade-in started (the caller then steps it with [`Self::fade_step`]).
+    /// for screen readers, who list what `describe` says once they asked for the window; one
+    /// that appears fades in over `fade`. Returns whether a fade-in started (the caller then
+    /// steps it with [`Self::fade_step`]).
     pub(super) fn show(
         &self,
         rect: Rect,
         scale: f32,
         name: &str,
+        fade: Duration,
         paint: &mut dyn FnMut(&mut dyn Canvas),
         describe: &dyn Fn() -> AccessiblePopup,
     ) -> Result<bool> {
@@ -386,7 +387,10 @@ impl PopupWindow {
             .draw(width, height, scale, |canvas| paint(canvas))?;
         self.shared.scale.set(scale);
         let appearing = !self.shared.visible.get();
-        let alpha = if appearing { 0 } else { self.alpha() };
+        if appearing {
+            self.fade.start(fade);
+        }
+        let alpha = self.fade.alpha();
         // SAFETY: plain calls on our own window; the frame's DC stays valid until the next draw.
         unsafe {
             UpdateLayeredWindow(
@@ -425,21 +429,12 @@ impl PopupWindow {
                     tracing::debug!("the popup could not take the foreground");
                 }
                 let _ = SetFocus(Some(self.hwnd));
-                self.fading_since.set(Some(Instant::now()));
             }
         }
         if let Some(uia) = self.shared.uia.get() {
             uia.update(describe, scale, appearing);
         }
-        Ok(appearing)
-    }
-
-    /// The opacity the fade has reached.
-    fn alpha(&self) -> u8 {
-        self.fading_since.get().map_or(255, |since| {
-            let progress = since.elapsed().as_secs_f32() / FADE.as_secs_f32();
-            (progress.min(1.0) * 255.0) as u8
-        })
+        Ok(appearing && !fade.is_zero())
     }
 
     /// Advances the fade-in; returns whether it goes on.
@@ -447,7 +442,7 @@ impl PopupWindow {
         if !self.shared.visible.get() {
             return false;
         }
-        let alpha = self.alpha();
+        let alpha = self.fade.alpha();
         // SAFETY: changes only the window's opacity; position, size and content stay.
         let _ = unsafe {
             UpdateLayeredWindow(
@@ -463,7 +458,7 @@ impl PopupWindow {
             )
         };
         if alpha == 255 {
-            self.fading_since.set(None);
+            self.fade.stop();
         }
         alpha < 255
     }
@@ -490,7 +485,7 @@ impl PopupWindow {
     /// Hides the popup; no deactivation is reported.
     pub(super) fn hide(&self) {
         if self.shared.visible.replace(false) {
-            self.fading_since.set(None);
+            self.fade.stop();
             self.shared.tracking_leave.set(false);
             // SAFETY: plain call on our own window.
             unsafe {

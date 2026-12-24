@@ -101,6 +101,7 @@ impl BarLogic {
             hint.rect(),
             anchor.scale,
             &hint::spoken(text),
+            anim::time(ANSWER, self.animate),
             &mut |canvas| {
                 hint.paint(canvas, theme);
             },

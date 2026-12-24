@@ -8,8 +8,8 @@ use crate::config::model::{Animations, BarMode, BarSettings};
 /// The frame interval while something animates.
 pub const FRAME: Duration = Duration::from_millis(16);
 
-/// How long a control takes to answer the pointer, and how long it takes to let go of it: the
-/// two shorter durations of WinUI's controls.
+/// How long what answers the pointer or a click takes to show, a hint or a popup included, and
+/// how long it takes to go: the two shorter durations of WinUI's controls.
 pub const ANSWER: Duration = Duration::from_millis(83);
 pub const RELEASE: Duration = Duration::from_millis(167);
 
@@ -20,6 +20,11 @@ pub fn enabled(setting: Animations, os: bool) -> bool {
         Animations::On => true,
         Animations::Off => false,
     }
+}
+
+/// How long a transition takes: `full`, or no time when nothing animates.
+pub fn time(full: Duration, animate: bool) -> Duration {
+    if animate { full } else { Duration::ZERO }
 }
 
 /// Whether the bar slides out before it takes `new`'s place: a docked bar that
@@ -174,5 +179,7 @@ mod tests {
         assert!(!enabled(Animations::Auto, false));
         assert!(enabled(Animations::On, false));
         assert!(!enabled(Animations::Off, true));
+        assert_eq!(time(ANSWER, true), ANSWER);
+        assert_eq!(time(ANSWER, false), Duration::ZERO);
     }
 }

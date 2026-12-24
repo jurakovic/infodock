@@ -727,6 +727,7 @@ impl BarWindow for WindowState {
         rect: Rect,
         scale: f32,
         name: &str,
+        fade: Duration,
         paint: &mut dyn FnMut(&mut dyn Canvas),
     ) {
         let hint = self.hint.get_or_init(|| {
@@ -737,7 +738,7 @@ impl BarWindow for WindowState {
         let Ok(hint) = hint else {
             return;
         };
-        match hint.show(rect, scale, name, paint) {
+        match hint.show(rect, scale, name, fade, paint) {
             Ok(true) => {
                 // About 60 steps a second while it fades in.
                 // SAFETY: plain call on our own window.
@@ -759,6 +760,7 @@ impl BarWindow for WindowState {
         rect: Rect,
         scale: f32,
         name: &str,
+        fade: Duration,
         paint: &mut dyn FnMut(&mut dyn Canvas),
         describe: &dyn Fn() -> crate::platform::AccessiblePopup,
     ) {
@@ -773,7 +775,7 @@ impl BarWindow for WindowState {
         let Ok(popup) = popup else {
             return;
         };
-        match popup.show(rect, scale, name, paint, describe) {
+        match popup.show(rect, scale, name, fade, paint, describe) {
             Ok(true) => {
                 // About 60 steps a second while it fades in.
                 // SAFETY: plain call on our own window.

@@ -1522,20 +1522,29 @@ pub trait BarWindow {
     /// previous timer with this id; `None` cancels it.
     fn set_timer(&self, id: TimerId, delay: Option<std::time::Duration>);
     /// Shows the hint window at `rect` (physical screen px) with what `paint` draws
-    /// at `scale`: fading in when it was hidden, updated in place when it was shown. `name` is
-    /// its title, which screen readers read.
-    fn show_hint(&self, rect: Rect, scale: f32, name: &str, paint: &mut dyn FnMut(&mut dyn Canvas));
+    /// at `scale`: fading in over `fade` when it was hidden (zero: there at once), updated in
+    /// place when it was shown. `name` is its title, which screen readers read.
+    fn show_hint(
+        &self,
+        rect: Rect,
+        scale: f32,
+        name: &str,
+        fade: std::time::Duration,
+        paint: &mut dyn FnMut(&mut dyn Canvas),
+    );
     fn hide_hint(&self);
     /// Shows the popup window at `rect` (physical screen px) with what `paint`
-    /// draws at `scale` and gives it the keyboard focus: fading in when it was hidden, updated
-    /// in place (and moved) when it was shown. Its input arrives as [`UiEvent::Popup`]. `name`
-    /// is its title, which screen readers read; `describe` says what they list in it,
-    /// asked once a UI Automation client asked for the popup window.
+    /// draws at `scale` and gives it the keyboard focus: fading in over `fade` when it was
+    /// hidden (zero: there at once), updated in place (and moved) when it was shown. Its input
+    /// arrives as [`UiEvent::Popup`]. `name` is its title, which screen readers read;
+    /// `describe` says what they list in it, asked once a UI Automation client asked for the
+    /// popup window.
     fn show_popup(
         &self,
         rect: Rect,
         scale: f32,
         name: &str,
+        fade: std::time::Duration,
         paint: &mut dyn FnMut(&mut dyn Canvas),
         describe: &dyn Fn() -> AccessiblePopup,
     );

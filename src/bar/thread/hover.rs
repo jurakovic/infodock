@@ -68,7 +68,8 @@ impl BarLogic {
             return false;
         };
         let theme = &self.theme;
-        window.show_hint(hint.rect(), anchor.scale, &name, &mut |canvas| {
+        let fade = anim::time(ANSWER, self.animate);
+        window.show_hint(hint.rect(), anchor.scale, &name, fade, &mut |canvas| {
             hint.paint(canvas, theme);
         });
         true

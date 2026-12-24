@@ -40,7 +40,7 @@ use crate::config::model::{
 };
 use crate::config::store::Revision;
 use crate::i18n::{t, t_args};
-use crate::look::anim::{self, Easing, Fade};
+use crate::look::anim::{self, ANSWER, Easing, Fade};
 use crate::look::skins::{self, SkinCache};
 use crate::look::theme::Theme;
 use crate::platform::geometry::{DEFAULT_FLOATING_WIDTH, nearer_edge};

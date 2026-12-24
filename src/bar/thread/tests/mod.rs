@@ -53,6 +53,8 @@ struct FakeWindow {
     /// The shown popup: where, and what it draws; and how often it was drawn.
     popup: RefCell<Option<(Rect, String)>>,
     popup_draws: Cell<u32>,
+    /// How long the hint or popup last shown takes to fade in.
+    fade: Cell<Option<std::time::Duration>>,
     popup_timer: Cell<Option<std::time::Duration>>,
     probe_timer: Cell<Option<std::time::Duration>>,
     popup_cursor: Cell<crate::platform::PopupCursor>,
@@ -98,8 +100,10 @@ impl BarWindow for FakeWindow {
         rect: Rect,
         scale: f32,
         name: &str,
+        fade: std::time::Duration,
         paint: &mut dyn FnMut(&mut dyn Canvas),
     ) {
+        self.fade.set(Some(fade));
         let mut canvas = RecordingCanvas::new(scale);
         paint(&mut canvas);
         *self.hint.borrow_mut() = Some((rect, canvas.dump()));
@@ -110,9 +114,11 @@ impl BarWindow for FakeWindow {
         rect: Rect,
         scale: f32,
         name: &str,
+        fade: std::time::Duration,
         paint: &mut dyn FnMut(&mut dyn Canvas),
         describe: &dyn Fn() -> crate::platform::AccessiblePopup,
     ) {
+        self.fade.set(Some(fade));
         let mut canvas = RecordingCanvas::new(scale);
         paint(&mut canvas);
         *self.popup.borrow_mut() = Some((rect, canvas.dump()));
