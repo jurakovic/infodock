@@ -329,8 +329,11 @@ impl Default for PopupSettings {
             font_style: None,
             font_size: 12,
             shadow: true,
-            show_delay_ms: 600,
-            hide_delay_ms: 100,
+            // Windows' own measure of a pointer that rests (`SPI_GETMOUSEHOVERTIME`), after
+            // which the taskbar shows its previews too; longer than one passing by stays.
+            show_delay_ms: 400,
+            // Time to notice that the pointer slipped off, about 200 ms, and to come back.
+            hide_delay_ms: 300,
         }
     }
 }

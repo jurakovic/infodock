@@ -213,7 +213,7 @@ fn the_focused_sensors_hint_shows_after_the_delay() {
     logic.focus_bar(&window);
     key(&mut logic, &window, Key::Home, false);
     key(&mut logic, &window, Key::End, false);
-    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(600)));
+    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(400)));
     hint_timer(&mut logic, &window);
     assert!(window.hint.borrow().is_some(), "the Time's hint");
     // Esc: the hint goes with the ring.

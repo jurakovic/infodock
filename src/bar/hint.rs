@@ -493,8 +493,8 @@ mod tests {
         assert!(lines[2].starts_with("text \"Hi\" Segoe UI Variable Text 400 12px at 14,8"));
     }
 
-    const SHOW: Duration = Duration::from_millis(600);
-    const HIDE: Duration = Duration::from_millis(100);
+    const SHOW: Duration = Duration::from_millis(400);
+    const HIDE: Duration = Duration::from_millis(300);
 
     fn over(h: &mut Hover, id: Option<&str>) -> Step {
         h.over(id, SHOW, HIDE)

@@ -6,7 +6,7 @@ fn hint_shows_after_the_delay_above_the_sensor() {
     hover(&mut logic, &window, LOGO);
     assert_eq!(
         window.hint_timer.get(),
-        Some(Duration::from_millis(600)),
+        Some(Duration::from_millis(400)),
         "the show delay runs"
     );
     assert!(window.hint.borrow().is_none());
@@ -32,7 +32,7 @@ fn hint_shows_after_the_delay_above_the_sensor() {
 
     // Leaving: hidden after the hide delay.
     logic.on_event(&window, UiEvent::PointerLeave);
-    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(100)));
+    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(300)));
     assert!(window.hint.borrow().is_some());
     hint_timer(&mut logic, &window);
     assert!(window.hint.borrow().is_none());
