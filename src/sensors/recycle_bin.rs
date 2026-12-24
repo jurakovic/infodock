@@ -12,6 +12,7 @@ use super::common::icon_set::{RECYCLE_EMPTY, RECYCLE_FULL};
 use super::common::two_line::TwoLine;
 use super::drop::{DragInfo, DropAction, Dropped};
 use super::format;
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -207,19 +208,17 @@ impl Sensor for Bin {
     }
 
     fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
-        let mut text = self.title();
-        if let Some(bin) = self.bin {
-            let numbers = cx.numbers;
-            let size = format::bytes(bin.bytes, numbers);
-            for (label, value) in [
-                ("sensor.recycleBin.hint.items", bin.items.to_string()),
-                ("sensor.recycleBin.hint.size", size),
-            ] {
-                text.push_str(&format!("\n{}\t{value}", t(label)));
-            }
-        }
-        Some(HintContent::Text(
-            cx.with_click_line(text, "sensor.recycleBin.hint.click"),
+        // The bar has the count, and the user's title for it.
+        let block = HintBlock::new(t("sensor.recycleBin.title"));
+        let block = match self.bin {
+            Some(bin) if bin.items > 0 => block.row(
+                t("sensor.recycleBin.hint.size"),
+                format::bytes(bin.bytes, cx.numbers),
+            ),
+            _ => block,
+        };
+        Some(HintContent::Block(
+            block.click(cx, || t("sensor.recycleBin.hint.items")),
         ))
     }
 
@@ -316,7 +315,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::config::model::ClicksWhenLocked;
     use crate::sensors::test_support::{Harness, draw, measure, resolved};
 
     fn create(stored: serde_json::Value) -> Bin {
@@ -325,13 +323,6 @@ mod tests {
             props: typed(&props).expect("valid props"),
             bin: None,
             view: None,
-        }
-    }
-
-    fn hint(h: &Harness, sensor: &Bin) -> String {
-        match sensor.hint(&h.ctx()) {
-            Some(HintContent::Text(text)) => text,
-            other => panic!("{other:?}"),
         }
     }
 
@@ -390,20 +381,22 @@ mod tests {
     }
 
     #[test]
-    fn hint_lists_items_and_size() {
+    fn hint_says_how_much_room_the_items_take() {
         let mut h = Harness::new();
-        let mut bin = create(json!({}));
-        assert_eq!(hint(&h, &bin), "Recycle Bin\nClick to open the Recycle Bin");
+        let mut bin = create(json!({ "title": "Trash" }));
+        let nothing = Some("Recycle Bin, Click: Deleted items");
+        assert_eq!(h.hint(&bin).as_deref(), nothing, "not read yet");
+        bin.on_sample(&Topic::RecycleBin, &sample(0, 0), &h.ctx());
+        assert_eq!(h.hint(&bin).as_deref(), nothing);
         bin.on_sample(&Topic::RecycleBin, &sample(12, 431 << 20), &h.ctx());
         assert_eq!(
-            hint(&h, &bin),
-            "Recycle Bin\nItems:\t12\nSpace used:\t431.0 MiB\nClick to open the Recycle Bin"
+            h.hint(&bin).as_deref(),
+            Some("Recycle Bin, Takes up: 431.0 MiB, Click: Deleted items")
         );
-        h.settings.locked = true;
-        h.settings.clicks_when_locked = ClicksWhenLocked::AltOnly;
+        h.lock_clicks();
         assert_eq!(
-            hint(&h, &bin),
-            "Recycle Bin\nItems:\t12\nSpace used:\t431.0 MiB"
+            h.hint(&bin).as_deref(),
+            Some("Recycle Bin, Takes up: 431.0 MiB")
         );
     }
 

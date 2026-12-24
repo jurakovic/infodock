@@ -16,6 +16,7 @@ use super::common::icon_set::{
 };
 use super::common::two_line::TwoLine;
 use super::format;
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -698,38 +699,35 @@ impl BatterySensor {
         }
     }
 
-    /// Which battery it is, its charge, and how long until it is empty or full; when it is
-    /// neither used nor charged, that the charger powers the computer. On battery also since
-    /// when, if the sensor saw the charger go.
-    fn hint_text(&self) -> Option<String> {
+    /// Which battery it is, how long until it is empty or full, its charge, and how long the
+    /// computer has run on it, if the sensor saw the charger go. The time comes first: it is
+    /// what a battery is looked at for, and the bar shows the charge unless told otherwise.
+    fn hint_block(&self) -> Option<HintBlock> {
         let status = self.status()?;
-        let line = |key, name, value: &str| t_args(key, &[(name, value)]);
-        let mut lines = vec![self.name()];
-        if status == Status::NoBattery {
-            lines.push(t("sensor.battery.hint.missing"));
-            return Some(lines.join("\n"));
-        }
-        lines.push(line(
-            "sensor.battery.hint.charge",
-            "percent",
-            &self.percent(),
-        ));
-        lines.push(match status {
-            Status::Draining { .. } => {
-                let time = duration(self.time_to_empty());
-                line("sensor.battery.hint.emptyIn", "time", &time)
-            }
-            Status::Charging => {
-                let time = duration(self.time_to_full());
-                line("sensor.battery.hint.fullIn", "time", &time)
-            }
-            Status::Full | Status::NoBattery => t("sensor.battery.hint.power"),
-        });
-        if let Some(unplugged) = self.track.unplugged_for {
-            let time = format::duration_compact(unplugged.as_secs());
-            lines.push(line("sensor.battery.hint.unplugged", "time", &time));
-        }
-        Some(lines.join("\n"))
+        let block = HintBlock::new(self.name());
+        let time = match status {
+            Status::NoBattery => return Some(block.note(t("sensor.hint.notConnected"))),
+            Status::Draining { .. } => Some(duration(self.time_to_empty())),
+            Status::Charging => Some(duration(self.time_to_full())),
+            Status::Full => None,
+        };
+        let unplugged = self.track.unplugged_for;
+        let unplugged = unplugged.map(|time| format::duration_compact(time.as_secs()));
+        Some(
+            block
+                .facts(self.showing(Show::Time), [time, None])
+                .row(t("sensor.battery.hint.charge"), self.percent())
+                .facts(t("sensor.battery.hint.unplugged"), [unplugged, None]),
+        )
+    }
+
+    /// What the sensor shows as `show` in the current state, as its settings name it.
+    fn showing(&self, show: Show) -> String {
+        t(match (show, self.status()) {
+            (Show::Percent, _) => "sensor.battery.show.percent",
+            (Show::Time, Some(Status::Draining { .. })) => "sensor.battery.show.timeToEmpty",
+            (Show::Time, _) => "sensor.battery.show.timeToFull",
+        })
     }
 
     /// The icon's layers for the current status, `px` physical px tall, tinted with `tint`,
@@ -794,8 +792,17 @@ impl Sensor for BatterySensor {
         );
     }
 
-    fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
-        self.hint_text().map(HintContent::Text)
+    fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
+        let block = self.hint_block()?;
+        // What a click shows instead; a full battery shows the same either way.
+        let shown = match self.status()? {
+            Status::Draining { .. } => self.props.on_battery_show,
+            Status::Charging => self.props.charging_show,
+            Status::Full | Status::NoBattery => return Some(HintContent::Block(block)),
+        };
+        Some(HintContent::Block(
+            block.click(cx, || self.showing(shown.toggled())),
+        ))
     }
 
     /// Switches between the percentage and the time for the current state and saves it.
@@ -857,7 +864,7 @@ impl Sensor for BatterySensor {
         let Sample::Battery(sample) = sample else {
             return false;
         };
-        let before = (self.label(), self.value(), self.hint_text());
+        let before = (self.label(), self.value(), self.hint_block());
         let status = status(sample, self.props.assume_charged_at());
         self.track.update(sample, status, Instant::now());
         self.sample = Some(sample.clone());
@@ -874,7 +881,7 @@ impl Sensor for BatterySensor {
                 &t_args("sensor.battery.alert", &[("percent", &percent)]),
             );
         }
-        before != (self.label(), self.value(), self.hint_text())
+        before != (self.label(), self.value(), self.hint_block())
     }
 }
 
@@ -1203,8 +1210,8 @@ mod tests {
         feed(&h, &mut battery, to_full);
         assert_eq!(battery.value(), "52m");
         assert_eq!(
-            battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCharge: 73%\nFull in: 52m")
+            h.hint(&battery).as_deref(),
+            Some("SMP 5B10, Time until full: 52m, Charge: 73%, Click: Percent full")
         );
     }
 
@@ -1373,44 +1380,42 @@ mod tests {
     }
 
     #[test]
-    fn hint_lines() {
-        let h = Harness::new();
+    fn hint_rows() {
+        let mut h = Harness::new();
         let mut battery = create(json!({}));
-        assert_eq!(battery.hint(&h.ctx()), None);
+        assert_eq!(h.hint(&battery), None);
         feed(
             &h,
             &mut battery,
             sample(73.0, false, BatteryState::Discharging),
         );
         assert_eq!(
-            battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCharge: 73%\nEmpty in: unknown")
+            h.hint(&battery).as_deref(),
+            Some(
+                "SMP 5B10, Time until empty: unknown, Charge: 73%, \
+                 Click: Time until empty"
+            )
         );
         feed(&h, &mut battery, sample(100.0, true, BatteryState::Full));
-        assert_eq!(
-            battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCharge: 100%\nPower: charger")
-        );
-        // Unplugged while watched: the time on battery joins.
+        assert_eq!(h.hint(&battery).as_deref(), Some("SMP 5B10, Charge: 100%"));
+        // Unplugged while watched: the time on battery joins. No click reaches the sensor.
+        h.lock_clicks();
         let unplugged = BatterySample {
             time_to_empty: Some(Duration::from_secs(161 * 60)),
             ..sample(99.0, false, BatteryState::Discharging)
         };
         feed(&h, &mut battery, unplugged);
         assert_eq!(
-            battery.hint_text().as_deref(),
-            Some("SMP 5B10\nCharge: 99%\nEmpty in: 2h 41m\nUnplugged: 0m ago")
+            h.hint(&battery).as_deref(),
+            Some("SMP 5B10, Time until empty: 2h 41m, Charge: 99%, On battery: 0m")
         );
         let unnamed = BatterySample {
             name: String::new(),
             ..sample(50.0, false, BatteryState::Discharging)
         };
         feed(&h, &mut battery, unnamed);
-        assert!(
-            battery
-                .hint_text()
-                .is_some_and(|t| t.starts_with("Battery 1\n"))
-        );
+        let text = h.hint(&battery).expect("a hint");
+        assert!(text.starts_with("Battery 1, "), "{text}");
         let missing = BatterySample {
             present: false,
             name: String::new(),
@@ -1418,8 +1423,8 @@ mod tests {
         };
         feed(&h, &mut battery, missing);
         assert_eq!(
-            battery.hint_text().as_deref(),
-            Some("Battery 1\nThis battery is missing")
+            h.hint(&battery).as_deref(),
+            Some("Battery 1, Not connected")
         );
     }
 

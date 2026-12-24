@@ -9,6 +9,7 @@ use serde::Deserialize;
 use super::common::eject_list::{Drives, EjectList, ejectable};
 use super::common::icon::{self, BarIcon, IconSize, Look};
 use super::common::icon_set::USB;
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::PropField;
 use super::{
@@ -88,14 +89,11 @@ impl EjectUsb {
     }
 
     /// `Eject USB`, and how many drives there are to eject.
-    fn text(&self) -> String {
+    fn hint_block(&self) -> HintBlock {
+        let block = HintBlock::new(t("sensor.ejectUsb.name"));
         match self.count() {
-            0 => t("sensor.ejectUsb.name"),
-            n => format!(
-                "{}\n{}",
-                t("sensor.ejectUsb.name"),
-                t_count("sensor.ejectUsb.hint.drives", n as u64, &[])
-            ),
+            0 => block,
+            n => block.note(t_count("sensor.ejectUsb.hint.drives", n as u64, &[])),
         }
     }
 }
@@ -111,7 +109,7 @@ impl Sensor for EjectUsb {
     }
 
     fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
-        Some(HintContent::Text(self.text()))
+        Some(HintContent::Block(self.hint_block()))
     }
 
     /// Opens the `eject-list` popup.
@@ -127,7 +125,7 @@ impl Sensor for EjectUsb {
     }
 
     fn accessible_value(&self, _cx: &SensorCtx) -> String {
-        self.text().replace('\n', ", ")
+        self.hint_block().spoken()
     }
 
     fn has_popup(&self) -> bool {
@@ -188,7 +186,8 @@ mod tests {
             "bitmap 29×20 into 12,4 29×20 opacity 0.5\n"
         );
         with_ctx(|cx| {
-            assert_eq!(usb.hint(cx), Some(HintContent::Text("Eject USB".into())));
+            let name = HintBlock::new("Eject USB");
+            assert_eq!(usb.hint(cx), Some(HintContent::Block(name)));
             let volumes = vec![
                 Volume::new("C:\\", DriveKind::Fixed, ""),
                 Volume::new("E:\\", DriveKind::Removable, "STICK"),
@@ -196,12 +195,8 @@ mod tests {
             let sample = Sample::Volumes(volumes.clone());
             assert!(usb.on_sample(&Topic::Volumes, &sample, cx));
             assert!(!usb.on_sample(&Topic::Volumes, &sample, cx), "no change");
-            assert_eq!(
-                usb.hint(cx),
-                Some(HintContent::Text(
-                    "Eject USB\n1 drive can be ejected".into()
-                ))
-            );
+            let one = HintBlock::new("Eject USB").note("1 drive can be ejected");
+            assert_eq!(usb.hint(cx), Some(HintContent::Block(one)));
             let mut two = volumes;
             two.push(Volume::new("D:\\", DriveKind::Optical, "DISC"));
             usb.on_sample(&Topic::Volumes, &Sample::Volumes(two), cx);

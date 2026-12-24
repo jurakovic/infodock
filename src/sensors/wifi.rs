@@ -11,11 +11,12 @@ use super::common::icon_label::IconLabel;
 use super::common::icon_set::WIFI;
 use super::common::two_line::TwoLine;
 use super::format;
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
-    Capability, Category, ClickResult, DrawCtx, HintContent, LayoutCtx, Props, Sensor, SensorCtx,
-    SensorType, State, typed,
+    Capability, Category, ClickResult, DrawCtx, HintContent, LayoutCtx, MsgKey, Props, Sensor,
+    SensorCtx, SensorType, State, typed,
 };
 use crate::i18n::{t, t_args};
 use crate::platform::{Canvas, WifiStatus};
@@ -181,6 +182,16 @@ fn band_channel(mhz: u32) -> Option<(&'static str, u32)> {
     })
 }
 
+/// The message `key` with `n` as its `{name}`.
+fn with_number(key: MsgKey, name: &str, n: impl ToString) -> String {
+    t_args(key, &[(name, &n.to_string())])
+}
+
+/// The received power, e.g. `-58 dBm`.
+fn dbm(value: i32) -> String {
+    with_number("sensor.wifi.dbm", "value", value)
+}
+
 struct Wifi {
     props: WifiProps,
     /// From the `wifi` topic; `None` before its first sample.
@@ -234,62 +245,44 @@ impl Wifi {
             Display::Name if !self.props.title.is_empty() => {
                 status.ssid.clone().unwrap_or_else(|| Self::percent(status))
             }
-            Display::Dbm => status.rssi_dbm.map_or_else(
-                || Self::percent(status),
-                |dbm| t_args("sensor.wifi.dbm", &[("value", &dbm.to_string())]),
-            ),
+            Display::Dbm => status.rssi_dbm.map_or_else(|| Self::percent(status), dbm),
             Display::Name | Display::Percent => Self::percent(status),
         }
     }
 
-    /// `802.11ax, 5 GHz, channel 36, 1201 Mbps`, as far as known.
-    fn info(status: &WifiStatus) -> String {
-        let mut parts: Vec<String> = status.phy.iter().map(|p| (*p).to_owned()).collect();
-        if let Some((band, channel)) = status.frequency_mhz.and_then(band_channel) {
-            parts.push(t(band));
-            parts.push(t_args(
-                "sensor.wifi.channel",
-                &[("channel", &channel.to_string())],
-            ));
-        }
-        if let Some(mbps) = status.link_mbps {
-            parts.push(t_args("sensor.wifi.mbps", &[("value", &mbps.to_string())]));
-        }
-        parts.join(", ")
-    }
-
-    fn hint_text(&self, cx: &SensorCtx) -> String {
-        let mut lines = vec![t("sensor.wifi.hint.title")];
-        match self.status.as_ref() {
-            None => {}
-            Some(s) if !s.radio_on && s.available => lines.push(t("sensor.wifi.hint.radioOff")),
-            Some(s) if !online(s) => lines.push(t("sensor.wifi.hint.offline")),
+    /// The network, then what a slow connection can come from: the signal, the band and the
+    /// link; or why there is none of it.
+    fn hint_block(&self, cx: &SensorCtx) -> HintBlock {
+        let block = HintBlock::new(self.network());
+        let block = match self.status.as_ref() {
+            None => block,
+            Some(s) if !s.radio_on && s.available => block.note(t("sensor.wifi.hint.radioOff")),
+            Some(s) if !online(s) => block.note(t("sensor.hint.notConnected")),
             Some(s) => {
-                let mut rows = Vec::new();
-                if let Some(ssid) = &s.ssid {
-                    rows.push(("sensor.wifi.hint.network", ssid.clone()));
-                }
-                let info = Self::info(s);
-                if !info.is_empty() {
-                    rows.push(("sensor.wifi.hint.info", info));
-                }
-                if let Some(dbm) = s.rssi_dbm {
-                    let value = t_args("sensor.wifi.dbm", &[("value", &dbm.to_string())]);
-                    rows.push(("sensor.wifi.hint.level", value));
-                }
-                rows.push(("sensor.wifi.hint.percent", Self::percent(s)));
-                lines.extend(rows.into_iter().map(|(k, v)| format!("{}\t{v}", t(k))));
-                if s.location_denied {
-                    lines.push(t("sensor.wifi.hint.location"));
-                }
+                let block = if s.location_denied {
+                    block.note(t("sensor.wifi.hint.unnamed"))
+                } else {
+                    block
+                };
+                let place = s.frequency_mhz.and_then(band_channel);
+                let place = place.map(|(band, n)| {
+                    let channel = with_number("sensor.wifi.channel", "channel", n);
+                    (t(band), channel)
+                });
+                let (band, channel) = place.unzip();
+                let speed = s.link_mbps;
+                let speed = speed.map(|mbps| with_number("sensor.wifi.mbps", "value", mbps));
+                let standard = s.phy.map(str::to_owned);
+                block
+                    .facts(
+                        t("sensor.wifi.hint.signal"),
+                        [Some(Self::percent(s)), s.rssi_dbm.map(dbm)],
+                    )
+                    .facts(t("sensor.wifi.hint.band"), [band, channel])
+                    .facts(t("sensor.wifi.hint.link"), [speed, standard])
             }
-        }
-        let click = if self.location_denied() {
-            "sensor.wifi.hint.clickLocation"
-        } else {
-            "sensor.wifi.hint.click"
         };
-        cx.with_click_line(lines.join("\n"), click)
+        block.click(cx, || t("sensor.hint.windowsSettings"))
     }
 }
 
@@ -313,7 +306,7 @@ impl Sensor for Wifi {
     }
 
     fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
-        Some(HintContent::Text(self.hint_text(cx)))
+        Some(HintContent::Block(self.hint_block(cx)))
     }
 
     /// Opens the Wi-Fi settings, or the location settings while they withhold the name.
@@ -367,7 +360,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::config::model::ClicksWhenLocked;
     use crate::sensors::test_support::{Harness, draw, measure, resolved};
 
     fn create(stored: serde_json::Value) -> Wifi {
@@ -474,8 +466,8 @@ mod tests {
             ("Wi-Fi", "offline")
         );
         assert_eq!(
-            wifi.hint_text(&h.ctx()),
-            "Wi-Fi Signal\nOffline\nClick to open the Wi-Fi settings"
+            h.hint(&wifi).as_deref(),
+            Some("Wi-Fi, Not connected, Click: Windows Settings")
         );
         let radio_off = WifiStatus {
             radio_on: false,
@@ -483,7 +475,10 @@ mod tests {
         };
         feed(&h, &mut wifi, radio_off);
         assert!(wifi.inactive());
-        assert!(wifi.hint_text(&h.ctx()).contains("\nWi-Fi is turned off\n"));
+        assert_eq!(
+            h.hint(&wifi).as_deref(),
+            Some("Wi-Fi, The radio is off, Click: Windows Settings")
+        );
         measure(&mut wifi);
         assert!(draw(&wifi, 60.0).starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.78"));
     }
@@ -494,14 +489,16 @@ mod tests {
         let mut wifi = create(json!({}));
         feed(&h, &mut wifi, connected());
         assert_eq!(
-            wifi.hint_text(&h.ctx()),
-            "Wi-Fi Signal\nNetwork:\tHomeNet\nInfo:\t802.11ax, 5 GHz, channel 36, 1201 Mbps\n\
-             Signal level:\t-58 dBm\nSignal percentage:\t78%\nClick to open the Wi-Fi settings"
+            h.hint(&wifi).as_deref(),
+            Some(
+                "HomeNet, Signal: 78%, -58 dBm, Band: 5 GHz, channel 36, \
+                 Link: 1201 Mbps, 802.11ax, Click: Windows Settings"
+            )
         );
         assert_eq!(wifi.click(&h.ctx()), ClickResult::Handled);
-        h.settings.locked = true;
-        h.settings.clicks_when_locked = ClicksWhenLocked::AltOnly;
-        assert!(!wifi.hint_text(&h.ctx()).contains("Click"));
+        h.lock_clicks();
+        let locked = h.hint(&wifi).expect("a hint");
+        assert!(locked.ends_with("802.11ax"), "{locked}");
         assert_eq!(h.platform.log(), ["open ms-settings:network-wifi"]);
     }
 
@@ -525,10 +522,11 @@ mod tests {
         );
         assert!(!wifi.inactive());
         assert_eq!(
-            wifi.hint_text(&h.ctx()),
-            "Wi-Fi Signal\nSignal level:\t-58 dBm\nSignal percentage:\t84%\n\
-             Allow location access to show the network name\n\
-             Click to open the location settings"
+            h.hint(&wifi).as_deref(),
+            Some(
+                "Wi-Fi, Its name shows once apps may use your location, \
+                 Signal: 84%, -58 dBm, Click: Windows Settings"
+            )
         );
         wifi.click(&h.ctx());
         assert_eq!(h.platform.log(), ["open ms-settings:privacy-location"]);

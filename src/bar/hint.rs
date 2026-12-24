@@ -1,7 +1,7 @@
 //! The hover hint: a rounded bubble with a pointer triangle toward the sensor and an optional
-//! soft shadow, around a block of a title and rows (`hint_block.rs`) or multi-line text whose
-//! tab-separated cells line up in columns ("label:\tvalue"). The hint window (platform) shows
-//! what this draws; timing lives in `thread/hover.rs`, placement in `placement.rs`.
+//! soft shadow, around a block of a title and rows (`hint_block.rs`) or plain lines of text. The
+//! hint window (platform) shows what this draws; timing lives in `thread/hover.rs`, placement
+//! in `placement.rs`.
 
 use std::time::Duration;
 
@@ -22,17 +22,13 @@ use crate::sensors::{HintContent, RichHint};
 const MIN_WIDTH: f32 = 10.0 * GRID;
 /// The pointer triangle's width and height, which is drawn as whole physical px.
 pub(super) const POINTER: SizeF = SizeF::new(13.0, 7.0);
-/// Space between tab-separated columns.
-const COLUMN_GAP: f32 = 12.0;
 /// The shadow's reach around the bubble; also the window's margin when there is a shadow, as
 /// whole physical px.
 const SHADOW: f32 = 6.0;
 
-/// Text laid out in rows of cells.
+/// Plain text laid out in lines.
 pub struct HintText {
-    rows: Vec<Vec<TextLayout>>,
-    /// Where each column starts, from the text's left edge.
-    columns: Vec<f32>,
+    lines: Vec<TextLayout>,
     line_height: f32,
     size: SizeF,
 }
@@ -40,52 +36,24 @@ pub struct HintText {
 impl HintText {
     pub fn new(text: &str, engine: &dyn TextEngine, theme: &Theme) -> Self {
         let style = TextStyle::new(&theme.popup_font, theme.popup_font_size);
-        let rows: Vec<Vec<TextLayout>> = text
+        let lines: Vec<TextLayout> = text
             .split('\n')
-            .map(|line| {
-                line.split('\t')
-                    .map(|cell| engine.layout(cell, &style))
-                    .collect()
-            })
+            .map(|line| engine.layout(line, &style))
             .collect();
         let line_height = engine.layout("Ag", &style).height();
-        // Each column is as wide as its widest cell, except that the last cell of a row may
-        // run on.
-        let count = rows.iter().map(Vec::len).max().unwrap_or(0);
-        let mut widths = vec![0.0_f32; count];
-        for row in &rows {
-            for (i, cell) in row.iter().enumerate().take(row.len().saturating_sub(1)) {
-                widths[i] = widths[i].max(cell.width());
-            }
-        }
-        let mut columns = Vec::with_capacity(count);
-        let mut x = 0.0;
-        for width in &widths {
-            columns.push(x);
-            x += width + COLUMN_GAP;
-        }
-        let width = rows
-            .iter()
-            .map(|row| {
-                row.last()
-                    .map_or(0.0, |cell| columns[row.len() - 1] + cell.width())
-            })
-            .fold(0.0, f32::max);
-        let size = SizeF::new(width.ceil(), rows.len() as f32 * line_height);
+        let width = lines.iter().map(TextLayout::width).fold(0.0, f32::max);
+        let size = SizeF::new(width.ceil(), lines.len() as f32 * line_height);
         Self {
-            rows,
-            columns,
+            lines,
             line_height,
             size,
         }
     }
 
     fn draw(&self, canvas: &mut dyn Canvas, origin: PointF, color: Color) {
-        for (r, row) in self.rows.iter().enumerate() {
-            let y = canvas.snap(origin.y + r as f32 * self.line_height);
-            for (cell, x) in row.iter().zip(&self.columns) {
-                canvas.draw_text(cell, PointF::new(origin.x + x, y), color);
-            }
+        for (i, line) in self.lines.iter().enumerate() {
+            let y = canvas.snap(origin.y + i as f32 * self.line_height);
+            canvas.draw_text(line, PointF::new(origin.x, y), color);
         }
     }
 }
@@ -238,19 +206,12 @@ fn fill_bubble(canvas: &mut dyn Canvas, frame: &HintFrame, radius: f32, grow: f3
     canvas.fill(&Shape::Polygon(points), &Brush::Solid(color));
 }
 
-/// A hint's text as the hint window's title, which screen readers read: its lines
-/// joined by commas and its columns by spaces.
+/// A hint's text as the hint window's title, which screen readers read: its lines joined by
+/// commas.
 pub fn spoken(text: &str) -> String {
-    text.lines()
-        .map(|line| {
-            line.split('\t')
-                .map(str::trim)
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ")
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let lines: Vec<&str> = lines.into_iter().filter(|line| !line.is_empty()).collect();
+    lines.join(", ")
 }
 
 /// A hint ready to show: its content laid out and framed beside its sensor.
@@ -465,24 +426,15 @@ mod tests {
 
     #[test]
     fn a_hint_is_read_as_one_line() {
-        assert_eq!(
-            spoken("CPU:\t37%\nKernel time:\t5%\n\nClick to open Task Manager"),
-            "CPU: 37%, Kernel time: 5%, Click to open Task Manager"
-        );
+        assert_eq!(spoken("My logo\n\nSecond line"), "My logo, Second line");
         assert_eq!(spoken("Infodock 1.0"), "Infodock 1.0");
     }
 
     #[test]
-    fn tab_separated_cells_line_up() {
+    fn lines_stand_under_each_other() {
         // 12 px popup text: 6 px per character, 15 px lines.
-        let text = HintText::new(
-            "CPU:\t37%\nKernel time:\t5%\nA longer line",
-            &FixedMetrics,
-            &theme(true),
-        );
-        // "Kernel time:" is 12 characters: the values start at 72 + 12.
-        assert_eq!(text.columns, [0.0, 84.0]);
-        assert_eq!(text.size, SizeF::new(102.0, 45.0));
+        let text = HintText::new("A line\nA longer line", &FixedMetrics, &theme(true));
+        assert_eq!(text.size, SizeF::new(78.0, 30.0));
     }
 
     #[test]

@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::common::eject;
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
 use super::common::icon_set::DRIVE;
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -184,19 +185,14 @@ impl Sensor for Disk {
     /// The name, which tells one drive from another, and what is missing where a click would
     /// open nothing.
     fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
-        let mut text = self.name();
-        let missing = if self.absent() {
-            Some(t("sensor.diskLauncher.hint.absent"))
+        let block = HintBlock::new(self.name());
+        Some(HintContent::Block(if self.absent() {
+            block.note(t("sensor.diskLauncher.hint.absent"))
         } else if self.present().is_some_and(|v| !v.media) {
-            Some(t("sensor.diskLauncher.hint.noMedia"))
+            block.note(t("sensor.diskLauncher.hint.noMedia"))
         } else {
-            None
-        };
-        if let Some(missing) = missing {
-            text.push('\n');
-            text.push_str(&missing);
-        }
-        Some(HintContent::Text(text))
+            block
+        }))
     }
 
     fn clickable(&self, _cx: &SensorCtx) -> bool {
@@ -333,13 +329,6 @@ mod tests {
         Sample::Volumes(list)
     }
 
-    fn hint(h: &Harness, sensor: &Disk) -> String {
-        match sensor.hint(&h.ctx()) {
-            Some(HintContent::Text(text)) => text,
-            other => panic!("{other:?}"),
-        }
-    }
-
     #[test]
     fn the_drives_shell_icon_and_name() {
         let h = Harness::new();
@@ -348,14 +337,14 @@ mod tests {
         assert_eq!(measure_with(&mut sensor, &icons), 24.0);
         assert_eq!(drawn(&sensor), "bitmap 24×24 into 12,2 24×24 opacity 1\n");
         assert_eq!(
-            hint(&h, &sensor),
-            "C:\\",
+            h.hint(&sensor).as_deref(),
+            Some("C:\\"),
             "the drive until the list arrives"
         );
         let c = Volume::new("C:\\", DriveKind::Fixed, "System");
         assert!(sensor.on_sample(&Topic::Volumes, &volumes(vec![c.clone()]), &h.ctx()));
         assert!(!sensor.on_sample(&Topic::Volumes, &volumes(vec![c]), &h.ctx()));
-        assert_eq!(hint(&h, &sensor), "System (C:)");
+        assert_eq!(h.hint(&sensor).as_deref(), Some("System (C:)"));
         assert_eq!(
             create(json!({ "drive": "C:\\", "title": "Work" })).name(),
             "Work"
@@ -370,10 +359,16 @@ mod tests {
         let c = Volume::new("C:\\", DriveKind::Fixed, "");
         sensor.on_sample(&Topic::Volumes, &volumes(vec![c.clone()]), &h.ctx());
         assert!(sensor.inactive());
-        assert_eq!(hint(&h, &sensor), "E:\\\nConnect this drive to open it");
+        assert_eq!(
+            h.hint(&sensor).as_deref(),
+            Some("E:\\, Connect this drive to open it")
+        );
         let mut titled = create(json!({ "drive": "E:\\", "title": "Backup" }));
         titled.on_sample(&Topic::Volumes, &volumes(vec![c.clone()]), &h.ctx());
-        assert_eq!(hint(&h, &titled), "Backup\nConnect this drive to open it");
+        assert_eq!(
+            h.hint(&titled).as_deref(),
+            Some("Backup, Connect this drive to open it")
+        );
         assert_eq!(sensor.click(&h.ctx()), ClickResult::None);
         measure_with(&mut sensor, &icons);
         // The built-in drive icon, faded.
@@ -402,11 +397,14 @@ mod tests {
         };
         sensor.on_sample(&Topic::Volumes, &volumes(vec![empty]), &h.ctx());
         assert!(!sensor.inactive());
-        assert_eq!(hint(&h, &sensor), "CD Drive (D:)\nNo disc or card in it");
+        assert_eq!(
+            h.hint(&sensor).as_deref(),
+            Some("CD Drive (D:), No disc or card in it")
+        );
         let disc = Volume::new("D:\\", DriveKind::Optical, "MOVIE");
         sensor.on_sample(&Topic::Volumes, &volumes(vec![disc]), &h.ctx());
         assert!(sensor.refresh_icon, "a disc has its own icon");
-        assert_eq!(hint(&h, &sensor), "MOVIE (D:)");
+        assert_eq!(h.hint(&sensor).as_deref(), Some("MOVIE (D:)"));
     }
 
     #[test]
