@@ -10,15 +10,16 @@ use super::common::dual_graph::{self, Series};
 use super::common::graph::{self, GraphStyle, GraphText, Growth, PlotStyle};
 use super::common::history::History;
 use super::common::meter::Meter;
-use super::format::{Numbers, percent, percent_digits};
+use super::format::percent;
+use super::hint::{HintBlock, app_name};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
     Category, ClickResult, ColorChoice, DefaultsCtx, DrawCtx, HintContent, LayoutCtx, Props,
     Sensor, SensorCtx, SensorType, State, color, typed,
 };
-use crate::i18n::{t, t_args, t_count};
-use crate::platform::{Canvas, Capability, file_name, without_extension};
+use crate::i18n::{t, t_args};
+use crate::platform::{Canvas, Capability};
 use crate::sampler::{CpuSample, Sample, Topic, TopicRequest};
 
 /// Task Manager, opened by a click unless `apps.taskManager` names another app.
@@ -35,16 +36,9 @@ pub(super) fn open_task_manager(cx: &SensorCtx) -> ClickResult {
     ClickResult::Handled
 }
 
-/// The hint's "Click to …" line for [`open_task_manager`]: Task Manager, or the app set in its
-/// place by its file name without the extension, as a Shortcut names its target.
-pub(super) fn task_manager_line(cx: &SensorCtx) -> String {
-    match task_manager(cx) {
-        None => t("sensor.cpu.hint.click"),
-        Some(app) => t_args(
-            "sensor.cpu.hint.clickApp",
-            &[("app", without_extension(file_name(app)))],
-        ),
-    }
+/// What [`open_task_manager`] opens, by its name.
+pub(super) fn task_manager_name(cx: &SensorCtx) -> String {
+    task_manager(cx).map_or_else(|| t("sensor.cpu.hint.taskManager"), app_name)
 }
 
 const METER_SCHEMA: &[PropField] = &[
@@ -164,24 +158,27 @@ fn series_value(series: &str, sample: &CpuSample) -> f32 {
     }
 }
 
-/// The hint of every CPU sensor: the processor count and the busy, user, system
-/// and idle shares with one decimal (the caller adds what a click does). User and system are
-/// clamped so that they add up to at most 100.
-pub fn hint(sample: &CpuSample, numbers: Numbers) -> String {
-    let share = |value: f32| percent_digits(f64::from(value), 1, numbers);
+/// The hint of every CPU sensor: how much of the processors' time programs and Windows itself
+/// take, and how busy the busiest processor is, since a program that keeps only one busy hardly
+/// shows in the total. The two shares are of the processors' times, which the busy share on the
+/// bar may not come from (`providers/cpu.rs`), so they need not add up to it; they are clamped
+/// so that they add up to at most 100.
+fn hint(sample: &CpuSample, cx: &SensorCtx) -> HintBlock {
+    let share = |value: f32| percent(f64::from(value));
     let user = sample.user.clamp(0.0, 100.0);
     let system = sample.kernel.clamp(0.0, 100.0 - user);
-    let lines = [
-        ("sensor.cpu.hint.activity", sample.total),
-        ("sensor.cpu.hint.user", user),
-        ("sensor.cpu.hint.system", system),
-        ("sensor.cpu.hint.idle", sample.idle),
-    ];
-    let mut text = t_count("sensor.cpu.hint.uses", u64::from(sample.logical), &[]);
-    for (label, value) in lines {
-        text.push_str(&format!("\n   {}\t{}", t(label), share(value)));
-    }
-    text
+    let block = HintBlock::new(t("sensor.cpu.hint.title"))
+        .row(t("sensor.cpu.series.user"), share(user))
+        .row(t("sensor.cpu.series.system"), share(system));
+    let cores = sample.cores.len();
+    let busiest = sample.cores.iter().copied().fold(f32::NAN, f32::max);
+    let block = if cores > 1 && busiest.is_finite() {
+        let label = t_args("sensor.cpu.hint.busiest", &[("n", &cores.to_string())]);
+        block.row(label, share(busiest))
+    } else {
+        block
+    };
+    block.click(cx, || task_manager_name(cx))
 }
 
 fn topics(interval: u64) -> Vec<TopicRequest> {
@@ -199,11 +196,7 @@ fn cpu(sample: &Sample) -> Option<&CpuSample> {
 }
 
 fn shared_hint(sample: Option<&CpuSample>, cx: &SensorCtx) -> Option<HintContent> {
-    let numbers = cx.numbers;
-    let text = hint(sample?, numbers);
-    Some(HintContent::Text(
-        cx.with_click(text, || task_manager_line(cx)),
-    ))
+    Some(HintContent::Block(hint(sample?, cx)))
 }
 
 fn value(sample: Option<&CpuSample>) -> String {
@@ -705,37 +698,38 @@ mod tests {
 
     #[test]
     fn hint_and_click() {
-        let h = Harness::new();
+        let mut h = Harness::new();
         let mut meter = created(&CpuMeterType, json!({}));
-        assert!(meter.hint(&h.ctx()).is_none(), "nothing read yet");
-        meter.on_sample(&Topic::Cpu, &cpu(37.0), &h.ctx());
+        assert_eq!(h.hint(meter.as_ref()), None, "nothing read yet");
+        let read = |cores: &[f32], user, kernel| {
+            Sample::Cpu(CpuSample {
+                user,
+                kernel,
+                cores: cores.to_vec(),
+                ..CpuSample::default()
+            })
+        };
+        let cores = [12.0, 83.6, f32::NAN, 40.0];
+        meter.on_sample(&Topic::Cpu, &read(&cores, 25.1, 11.9), &h.ctx());
         assert_eq!(
-            meter.hint(&h.ctx()),
-            Some(HintContent::Text(
-                "8 CPUs use\n   activity:\t37.0%\n   by user tasks:\t25.1%\n   \
-                 by system:\t11.9%\n   idle:\t63.0%\nClick to open Task Manager"
-                    .into()
-            ))
+            h.hint(meter.as_ref()).as_deref(),
+            Some(
+                "Processor (CPU), Programs: 25%, System: 12%, Busiest of 4: 84%, \
+                 Click: Task Manager"
+            )
         );
         assert_eq!(meter.click(&h.ctx()), ClickResult::Handled);
         assert_eq!(h.platform.log(), ["open taskmgr.exe"]);
-        let one = CpuSample {
-            logical: 1,
-            user: 80.0,
-            kernel: 40.0,
-            ..CpuSample::default()
-        };
-        let text = hint(&one, Numbers::default());
-        assert!(text.starts_with("1 CPU uses"), "{text}");
-        assert!(text.contains("by system:\t20.0%"), "clamped: {text}");
-        // Locked with clicks only while Alt is held: no click line.
-        let mut h = h;
-        h.settings.locked = true;
-        h.settings.clicks_when_locked = crate::config::model::ClicksWhenLocked::AltOnly;
-        let Some(HintContent::Text(locked)) = meter.hint(&h.ctx()) else {
-            panic!("a hint");
-        };
-        assert!(locked.ends_with("idle:\t63.0%"), "{locked}");
+        // The two parts add up to 100 at most; a single processor is not the busiest of any,
+        // and none is while they cannot be read. Without clicks, nothing about one.
+        h.lock_clicks();
+        for cores in [&[90.0][..], &[f32::NAN, f32::NAN], &[]] {
+            meter.on_sample(&Topic::Cpu, &read(cores, 80.0, 40.0), &h.ctx());
+            assert_eq!(
+                h.hint(meter.as_ref()).as_deref(),
+                Some("Processor (CPU), Programs: 80%, System: 20%")
+            );
+        }
     }
 
     #[test]
@@ -749,15 +743,10 @@ mod tests {
         ] {
             let mut sensor = created(kind, json!({}));
             sensor.on_sample(&Topic::Cpu, &cpu(37.0), &h.ctx());
-            let Some(HintContent::Text(text)) = sensor.hint(&h.ctx()) else {
-                panic!("a hint");
-            };
-            assert!(text.ends_with("\nClick to open 'procexp64'"), "{text}");
+            let text = h.hint(sensor.as_ref()).expect("a hint");
+            assert!(text.ends_with(", Click: procexp64"), "{text}");
             assert_eq!(sensor.click(&h.ctx()), ClickResult::Handled);
         }
         assert_eq!(h.platform.log(), [r"open C:\Tools\procexp64.exe"; 3]);
-        // An address is named as it is.
-        h.settings.apps.task_manager = "ms-settings:".into();
-        assert_eq!(task_manager_line(&h.ctx()), "Click to open 'ms-settings:'");
     }
 }

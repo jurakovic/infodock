@@ -1,10 +1,11 @@
-//! The hover hint's content: a rounded bubble with a pointer triangle toward the
-//! sensor and an optional soft shadow, around multi-line text whose tab-separated cells line
-//! up in columns ("label:\tvalue"). The hint window (platform) shows what this draws; timing
-//! lives in `thread/hover.rs`, placement in `placement.rs`.
+//! The hover hint: a rounded bubble with a pointer triangle toward the sensor and an optional
+//! soft shadow, around a block of a title and rows (`hint_block.rs`) or multi-line text whose
+//! tab-separated cells line up in columns ("label:\tvalue"). The hint window (platform) shows
+//! what this draws; timing lives in `thread/hover.rs`, placement in `placement.rs`.
 
 use std::time::Duration;
 
+use super::hint_block::BlockLayout;
 use super::placement::{
     Anchor, Bubble, Placement, physical_rect, place, place_left_edge, place_right_edge,
 };
@@ -92,6 +93,7 @@ impl HintText {
 /// What a hint shows, laid out.
 pub enum HintBody {
     Text(HintText),
+    Block(BlockLayout),
     Rich(Box<dyn RichHint>, SizeF),
 }
 
@@ -101,6 +103,7 @@ impl HintBody {
         match content {
             HintContent::Text(text) if text.is_empty() => None,
             HintContent::Text(text) => Some(Self::Text(HintText::new(&text, engine, theme))),
+            HintContent::Block(block) => Some(Self::Block(BlockLayout::new(&block, engine, theme))),
             HintContent::Rich(mut rich) => {
                 let size = rich.layout(engine, theme);
                 Some(Self::Rich(rich, size))
@@ -111,6 +114,7 @@ impl HintBody {
     pub fn size(&self) -> SizeF {
         match self {
             Self::Text(text) => text.size,
+            Self::Block(block) => block.size(),
             Self::Rich(_, size) => *size,
         }
     }
@@ -118,6 +122,7 @@ impl HintBody {
     fn draw(&self, canvas: &mut dyn Canvas, origin: PointF, theme: &Theme) {
         match self {
             Self::Text(text) => text.draw(canvas, origin, theme.popup_text),
+            Self::Block(block) => block.draw(canvas, origin, theme),
             Self::Rich(rich, _) => rich.draw(canvas, origin, theme),
         }
     }

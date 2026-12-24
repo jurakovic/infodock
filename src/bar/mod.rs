@@ -4,6 +4,7 @@
 mod drop;
 mod focus;
 mod hint;
+mod hint_block;
 mod icons;
 mod interact;
 mod layout;

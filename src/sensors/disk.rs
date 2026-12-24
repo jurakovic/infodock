@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::common::meter::Meter;
 use super::format::{self, Numbers, percent};
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -281,23 +282,18 @@ impl Sensor for DiskMeter {
 
     fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
         let s = self.sample?;
-        let numbers = cx.numbers;
-        let mut text = t_args("sensor.disk.hint.title", &[("drive", &self.props.drive)]);
-        if !s.present {
-            text.push('\n');
-            text.push_str(&t("sensor.disk.hint.absent"));
-            return Some(HintContent::Text(text));
-        }
-        let bytes = |n: u64| format::bytes(n, numbers);
-        let used = percent(100.0 * f64::from(used_fraction(&s)));
-        for (label, value) in [
-            ("sensor.disk.hint.total", bytes(s.total)),
-            ("sensor.disk.hint.free", bytes(s.free)),
-            ("sensor.disk.hint.used", used),
-        ] {
-            text.push_str(&format!("\n{}\t{value}", t(label)));
-        }
-        Some(HintContent::Text(text))
+        // The drive's own letter, which a title of the user's hides.
+        let letter = self.props.drive.trim_end_matches('\\');
+        let block = HintBlock::new(t_args("sensor.disk.hint.title", &[("drive", letter)]));
+        Some(HintContent::Block(if s.present {
+            let used = s.total - s.free.min(s.total);
+            let share = 100.0 * f64::from(used_fraction(&s));
+            block
+                .usage(used, s.total, share, cx.numbers)
+                .click(cx, || t("sensor.disk.hint.explorer"))
+        } else {
+            block.note(t("sensor.disk.hint.absent"))
+        }))
     }
 
     fn clickable(&self, _cx: &SensorCtx) -> bool {
@@ -430,30 +426,31 @@ mod tests {
         );
         assert!(dump.contains("text \"n/a\""), "{dump}");
         assert_eq!(
-            meter.hint(&h.ctx()),
-            Some(HintContent::Text(
-                "Disk Meter for E:\\\nThe drive is not available".into()
-            ))
+            h.hint(meter.as_ref()).as_deref(),
+            Some("Drive E:, Not connected, or no disc or card in it")
         );
         assert_eq!(meter.click(&h.ctx()), ClickResult::None);
     }
 
     #[test]
     fn hint_and_click() {
-        let h = Harness::new();
-        let mut meter = create(json!({}));
+        let mut h = Harness::new();
+        // The hint has the letter, which the title hides on the bar.
+        let mut meter = create(json!({ "title": "System", "mode": "freeBytes" }));
         assert!(meter.hint(&h.ctx()).is_none());
         meter.on_sample(&c(), &disk(953 * GB, 241 * GB), &h.ctx());
         assert_eq!(
-            meter.hint(&h.ctx()),
-            Some(HintContent::Text(
-                "Disk Meter for C:\\\nTotal Space:\t953.0 GiB\nFree Space:\t241.0 GiB\n\
-                 Disk Space Used:\t75%"
-                    .into()
-            ))
+            h.hint(meter.as_ref()).as_deref(),
+            Some(
+                "Drive C:, Used: 712.0 GiB, 75%, Left: 241.0 GiB, 25%, Total: 953.0 GiB, \
+                 Click: Explorer"
+            )
         );
         assert_eq!(meter.click(&h.ctx()), ClickResult::Handled);
         assert_eq!(h.platform.log(), ["open C:\\"]);
+        h.lock_clicks();
+        let locked = h.hint(meter.as_ref()).expect("a hint");
+        assert!(locked.ends_with("Total: 953.0 GiB"), "{locked}");
     }
 
     #[test]

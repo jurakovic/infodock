@@ -22,6 +22,7 @@ pub mod drop;
 pub mod eject_usb;
 pub mod folder_menu;
 pub mod format;
+pub mod hint;
 pub mod image;
 pub mod import;
 pub mod legacy;
@@ -279,9 +280,8 @@ pub struct SensorCtx<'a> {
 }
 
 impl SensorCtx<'_> {
-    /// Whether a click would reach the sensor now: hints end with their
-    /// "Click to …" line only then. Hints are built without Alt held, so with Lock and
-    /// *Alt only* they have none.
+    /// Whether a click would reach the sensor now: a hint says what a click leads to only
+    /// then. Hints are built without Alt held, so with Lock and *Alt only* they do not.
     pub fn clicks(&self) -> bool {
         self.settings
             .clicks_when_locked
@@ -307,14 +307,19 @@ impl SensorCtx<'_> {
 pub enum HintContent {
     /// Plain text; `\n` breaks lines, tabs align "label: value" columns.
     Text(String),
+    Block(hint::HintBlock),
     /// Content that lays itself out and draws itself, e.g. Date's calendar.
     Rich(Box<dyn RichHint>),
 }
 
 impl PartialEq for HintContent {
-    /// Text compares by its text; rich content is never equal.
+    /// Rich content is never equal.
     fn eq(&self, other: &Self) -> bool {
-        matches!((self, other), (Self::Text(a), Self::Text(b)) if a == b)
+        match (self, other) {
+            (Self::Text(a), Self::Text(b)) => a == b,
+            (Self::Block(a), Self::Block(b)) => a == b,
+            _ => false,
+        }
     }
 }
 
@@ -322,6 +327,7 @@ impl std::fmt::Debug for HintContent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Text(text) => f.debug_tuple("Text").field(text).finish(),
+            Self::Block(block) => block.fmt(f),
             Self::Rich(_) => f.write_str("Rich(..)"),
         }
     }

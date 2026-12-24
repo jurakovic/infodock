@@ -11,6 +11,7 @@ use super::common::dual_graph::{self, Series};
 use super::common::graph::{self, GraphText, PlotStyle};
 use super::common::history::History;
 use super::format::{Numbers, longest_rates, rate};
+use super::hint::HintBlock;
 use super::legacy::{self, LegacyCtx, LegacyKey};
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -305,42 +306,38 @@ impl Sensor for NetworkGraph {
 
     fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
         let s = self.sample.as_ref()?;
-        let numbers = cx.numbers;
-        let name = if !s.present {
-            adapter_name(self.props.adapter.clone())
-        } else if s.description.is_empty() || s.description == s.alias {
+        let name = if s.present {
             s.alias.clone()
         } else {
-            t_args(
-                "sensor.network.hint.named",
-                &[("alias", &s.alias), ("description", &s.description)],
-            )
+            adapter_name(self.props.adapter.clone())
         };
-        let status = t(if s.present && s.up {
-            "sensor.network.hint.active"
+        let block = HintBlock::new(name);
+        let block = if s.present && s.up {
+            // The bar's two lines have no names, and the graph's halves no scale.
+            let (rx_scale, tx_scale) = self.scales();
+            let traffic = |now: f64, top: f32| {
+                [now, f64::from(top)].map(|value| Some(rate(value, cx.numbers)))
+            };
+            let block = if s.description.is_empty() || s.description == s.alias {
+                block
+            } else {
+                block.note(&s.description)
+            };
+            block
+                .heads(
+                    t("sensor.network.hint.now"),
+                    t("sensor.network.hint.fullHeight"),
+                )
+                .facts(
+                    t("sensor.network.hint.receive"),
+                    traffic(s.rx_rate, rx_scale),
+                )
+                .facts(t("sensor.network.hint.send"), traffic(s.tx_rate, tx_scale))
         } else {
-            "sensor.network.hint.inactive"
-        });
-        let (rx_scale, tx_scale) = self.scales();
-        let traffic = |value: f64, max: f32| {
-            t_args(
-                "sensor.network.hint.rate",
-                &[
-                    ("rate", &rate(value, numbers)),
-                    ("max", &rate(f64::from(max), numbers)),
-                ],
-            )
+            block.note(t("sensor.hint.notConnected"))
         };
-        let mut text = t_args("sensor.network.hint.adapter", &[("name", &name)]);
-        for (label, value) in [
-            ("sensor.network.hint.status", status),
-            ("sensor.network.hint.receive", traffic(s.rx_rate, rx_scale)),
-            ("sensor.network.hint.send", traffic(s.tx_rate, tx_scale)),
-        ] {
-            text.push_str(&format!("\n   {}\t{value}", t(label)));
-        }
-        Some(HintContent::Text(
-            cx.with_click_line(text, "sensor.network.hint.click"),
+        Some(HintContent::Block(
+            block.click(cx, || t("sensor.network.hint.connections")),
         ))
     }
 
@@ -462,13 +459,12 @@ mod tests {
         assert!(graph.hint(&h.ctx()).is_none());
         graph.on_sample(&AUTO, &net(1.24 * MB, 86.0 * KB), &h.ctx());
         assert_eq!(
-            graph.hint(&h.ctx()),
-            Some(HintContent::Text(
-                "Adapter: Wi-Fi (Intel(R) Wi-Fi 6E AX211)\n   Status:\tactive\n   \
-                 Receive:\t1.2 MiB/s (max. 11.8 MiB/s)\n   Send:\t86.0 KiB/s (max. 2.3 MiB/s)\n\
-                 Click to open Network Connections"
-                    .into()
-            ))
+            h.hint(graph.as_ref()).as_deref(),
+            Some(
+                "Wi-Fi, Intel(R) Wi-Fi 6E AX211, \
+                 Receive: Now 1.2 MiB/s, Full height 11.8 MiB/s, \
+                 Send: Now 86.0 KiB/s, Full height 2.3 MiB/s, Click: Network Connections"
+            )
         );
         assert_eq!(
             graph.accessible_value(&h.ctx()),
@@ -479,20 +475,26 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_adapter_is_inactive_in_the_hint() {
+    fn a_connection_without_a_link_has_no_rates_in_its_hint() {
         let h = Harness::new();
         let chosen = json!({ "adapter": { "id": "ETH", "name": "Ethernet 2" } });
         let mut graph = create(chosen);
         let topic = Topic::Net(Some("ETH".into()));
         assert_eq!(graph.topics()[0].topic, topic);
-        graph.on_sample(&topic, &Sample::Net(NetSample::default()), &h.ctx());
-        let Some(HintContent::Text(hint)) = graph.hint(&h.ctx()) else {
-            panic!("a hint");
+        // Gone, or there but down.
+        let down = NetSample {
+            present: true,
+            alias: "Ethernet 2".into(),
+            description: "Realtek PCIe GbE Family Controller".into(),
+            ..NetSample::default()
         };
-        assert!(
-            hint.starts_with("Adapter: Ethernet 2\n   Status:\tinactive\n"),
-            "{hint}"
-        );
+        for net in [NetSample::default(), down] {
+            graph.on_sample(&topic, &Sample::Net(net), &h.ctx());
+            assert_eq!(
+                h.hint(graph.as_ref()).as_deref(),
+                Some("Ethernet 2, Not connected, Click: Network Connections")
+            );
+        }
         let (props, _) = resolve(SCHEMA, &Props::new(), &Props::new());
         assert_eq!(
             NetworkGraphType.summary(&props).as_deref(),

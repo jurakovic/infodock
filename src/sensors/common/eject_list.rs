@@ -438,7 +438,7 @@ impl Popup for EjectList {
             canvas,
             PointF::new(origin.x, origin.y + self.list_height()),
             width,
-            text.with_alpha(text.a * 0.25),
+            popup_list::footer_line(text),
         );
         let footer = origin.y + self.footer_top();
         if self.current == Some(Target::Footer) {

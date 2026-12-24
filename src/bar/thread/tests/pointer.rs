@@ -342,7 +342,7 @@ fn the_hand_shows_over_sensors_a_click_reaches() {
     logic.on_event(&window, UiEvent::PointerLeave);
     assert_eq!(window.cursor.get(), PopupCursor::Arrow);
 
-    // Locked with clicks only while Alt is held: no hand, as no "Click to …" line.
+    // Locked with clicks only while Alt is held: no hand, as the hint names no click.
     let settings = Settings {
         locked: true,
         clicks_when_locked: ClicksWhenLocked::AltOnly,

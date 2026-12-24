@@ -552,7 +552,7 @@ fn adapters(interfaces: &[NetInterface], stored: Option<&Value>) -> Vec<(Value, 
             i.alias.clone()
         } else {
             t_args(
-                "sensor.network.hint.named",
+                "sensor.network.named",
                 &[("alias", &i.alias), ("description", &i.description)],
             )
         };

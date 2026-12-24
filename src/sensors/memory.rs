@@ -11,8 +11,9 @@ use serde::Deserialize;
 use super::common::graph::{self, Columns, GraphStyle, GraphText, Growth};
 use super::common::history::History;
 use super::common::meter::Meter;
-use super::cpu::{open_task_manager, task_manager_line};
+use super::cpu::{open_task_manager, task_manager_name};
 use super::format::{self, Numbers, percent};
+use super::hint::HintBlock;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -29,7 +30,6 @@ use crate::sampler::{Sample, Topic, TopicRequest};
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Reading {
     total: u64,
-    available: u64,
     used: u64,
     load: f32,
 }
@@ -66,13 +66,11 @@ impl Kind {
         match (self, sample) {
             (Kind::Memory, Sample::Memory(m)) => Some(Reading {
                 total: m.total,
-                available: m.available,
                 used: m.used,
                 load: m.load,
             }),
             (Kind::Swap, Sample::Swap(s)) => Some(Reading {
                 total: s.total,
-                available: s.total.saturating_sub(s.used),
                 used: s.used,
                 load: s.load,
             }),
@@ -80,35 +78,19 @@ impl Kind {
         }
     }
 
-    /// The hint: total, available and load (the caller adds what a click
-    /// does); for swap without a page file, just that.
-    fn hint(self, r: &Reading, numbers: Numbers) -> String {
-        if self == Kind::Swap && r.absent() {
-            return t("sensor.swap.hint.none");
-        }
-        let bytes = |n: u64| format::bytes(n, numbers);
-        let keys = match self {
-            Kind::Memory => [
-                "sensor.memory.hint.total",
-                "sensor.memory.hint.available",
-                "sensor.memory.hint.load",
-            ],
-            Kind::Swap => [
-                "sensor.swap.hint.total",
-                "sensor.swap.hint.available",
-                "sensor.swap.hint.load",
-            ],
+    /// The hint: what is used of it, what is left and the total; without a page file, that
+    /// there is none.
+    fn hint(self, r: &Reading, cx: &SensorCtx) -> HintBlock {
+        let block = HintBlock::new(t(match self {
+            Kind::Memory => "sensor.memory.hint.title",
+            Kind::Swap => "sensor.swap.hint.title",
+        }));
+        let block = if r.absent() {
+            block.note(t("sensor.swap.hint.none"))
+        } else {
+            block.usage(r.used, r.total, f64::from(r.load), cx.numbers)
         };
-        let values = [
-            bytes(r.total),
-            bytes(r.available),
-            percent(f64::from(r.load)),
-        ];
-        let lines = keys.into_iter().zip(values);
-        let lines: Vec<String> = lines
-            .map(|(label, value)| format!("{}\t{value}", t(label)))
-            .collect();
-        lines.join("\n")
+        block.click(cx, || task_manager_name(cx))
     }
 }
 
@@ -183,16 +165,7 @@ fn topics(kind: Kind, interval: u64) -> Vec<TopicRequest> {
 }
 
 fn hint(kind: Kind, reading: Option<&Reading>, cx: &SensorCtx) -> Option<HintContent> {
-    let numbers = cx.numbers;
-    let reading = reading?;
-    let text = kind.hint(reading, numbers);
-    Some(HintContent::Text(
-        if kind == Kind::Swap && reading.absent() {
-            text
-        } else {
-            cx.with_click(text, || task_manager_line(cx))
-        },
-    ))
+    Some(HintContent::Block(kind.hint(reading?, cx)))
 }
 
 /// The meter's value, and the graph's in percent mode: the load; `n/a` when absent, nothing
@@ -618,22 +591,19 @@ mod tests {
         });
         meter.on_sample(&Topic::Memory, &sample, &h.ctx());
         assert_eq!(
-            meter.hint(&h.ctx()),
-            Some(HintContent::Text(
-                "Total Physical:\t31.7 GiB\nAvailable Physical:\t18.2 GiB\nMemory Load:\t43%\n\
-                 Click to open Task Manager"
-                    .into()
-            ))
+            h.hint(meter.as_ref()).as_deref(),
+            Some(
+                "Memory (RAM), Used: 13.5 GiB, 43%, Left: 18.2 GiB, 57%, Total: 31.7 GiB, \
+                 Click: Task Manager"
+            )
         );
         assert_eq!(meter.click(&h.ctx()), ClickResult::Handled);
         assert_eq!(h.platform.log(), ["open taskmgr.exe"]);
         // Another task manager set in Settings ▸ Applications.
         let mut h = h;
         h.settings.apps.task_manager = r"C:\Tools\procexp64.exe".into();
-        let Some(HintContent::Text(text)) = meter.hint(&h.ctx()) else {
-            panic!("a hint");
-        };
-        assert!(text.ends_with("\nClick to open 'procexp64'"), "{text}");
+        let text = h.hint(meter.as_ref()).expect("a hint");
+        assert!(text.ends_with(", Click: procexp64"), "{text}");
         let mut graph = created(&SWAP_GRAPH, json!({}));
         assert_eq!(graph.click(&h.ctx()), ClickResult::Handled);
         assert_eq!(
@@ -658,12 +628,11 @@ mod tests {
         assert!(dump.contains("text \"Swap\""), "{dump}");
         assert!(dump.contains("text \"8%\""), "{dump}");
         assert_eq!(
-            meter.hint(&h.ctx()),
-            Some(HintContent::Text(
-                "Total Virtual:\t8.0 GiB\nAvailable Virtual:\t7.4 GiB\nSwap Load:\t8%\n\
-                 Click to open Task Manager"
-                    .into()
-            ))
+            h.hint(meter.as_ref()).as_deref(),
+            Some(
+                "Page file (swap), Used: 614.4 MiB, 8%, Left: 7.4 GiB, 92%, Total: 8.0 GiB, \
+                 Click: Task Manager"
+            )
         );
         let mut graph = created(&SWAP_GRAPH, json!({}));
         graph.on_sample(&Topic::Swap, &swap, &h.ctx());
@@ -684,8 +653,8 @@ mod tests {
         assert_eq!(lines[0], "fill rect 0,4 8×20 #FFFFFF/16%");
         assert!(lines[2].starts_with("text \"n/a\""), "{dump}");
         assert_eq!(
-            meter.hint(&h.ctx()),
-            Some(HintContent::Text("No page file configured".into()))
+            h.hint(meter.as_ref()).as_deref(),
+            Some("Page file (swap), This computer has none, Click: Task Manager")
         );
         let mut graph = created(&SWAP_GRAPH, json!({ "bkOpacity": 100 }));
         graph.on_sample(&Topic::Swap, &none, &h.ctx());

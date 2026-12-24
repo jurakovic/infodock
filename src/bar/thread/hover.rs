@@ -63,6 +63,7 @@ impl BarLogic {
         // sensor's value.
         let name = match &content {
             crate::sensors::HintContent::Text(text) => hint::spoken(text),
+            crate::sensors::HintContent::Block(block) => block.spoken(),
             crate::sensors::HintContent::Rich(_) => self.sensors.value(id, &env),
         };
         let Some(hint) = Prepared::new(content, self.text.as_ref(), &anchor, &self.theme) else {

@@ -169,8 +169,8 @@ impl BarLogic {
     }
 
     /// The pointer's look over the bar: the resize cursor at a floating bar's ends,
-    /// the hand over a sensor a plain click reaches (the rule of the hint's "Click to …"
-    /// line), also while it is pressed, and the arrow elsewhere and while dragging.
+    /// the hand over a sensor a plain click reaches (as its hint says what a click leads to),
+    /// also while it is pressed, and the arrow elsewhere and while dragging.
     fn pointer_cursor(&self, resizes: bool) -> PopupCursor {
         let hand = self.moving.is_none()
             && self.drag.is_none()

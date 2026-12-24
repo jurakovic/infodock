@@ -1,6 +1,6 @@
 //! What the popups' lists share (`folder_browser.rs`, `eject_list.rs`): where a row's icon and
-//! text go, and the line between the rows and what stays in place above or below them. All of it
-//! is whole steps of the theme's grid.
+//! text go, and the line between the rows and what stays in place above or below them, which a
+//! hint has too over what a click leads to. All of it is whole steps of the theme's grid.
 
 use crate::look::theme::GRID;
 use crate::platform::{Bitmap, Canvas, Color, PointF, RectF, TextLayout};
@@ -31,6 +31,12 @@ pub fn draw_icon(canvas: &mut dyn Canvas, icon: &Bitmap, corner: PointF) {
     let x = canvas.snap(corner.x + (ROW - w) / 2.0);
     let y = canvas.snap(corner.y + (ROW - h) / 2.0);
     canvas.draw_bitmap(icon, RectF::new(x, y, x + w, y + h), 1.0);
+}
+
+/// The color of the line over a footer in text of the color `text`: faint, since what is under it
+/// reads on its own.
+pub fn footer_line(text: Color) -> Color {
+    text.with_alpha(text.a * 0.25)
 }
 
 /// Draws the line in the middle of the [`SEPARATOR`] from `corner`, `width` long: one logical px

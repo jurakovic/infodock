@@ -1354,7 +1354,7 @@ mod tests {
             }
         }
 
-        // Hints: a two-column hint above a bottom bar, one below a top bar, and
+        // Hints: a block with all its parts above a bottom bar, one below a top bar, and
         // Date's calendar (a rich hint).
         use crate::bar::hint::Prepared;
         use crate::bar::placement::Anchor;
@@ -1362,6 +1362,7 @@ mod tests {
         use crate::platform::{Locale, RectF};
         use crate::sensors::HintContent;
         use crate::sensors::date::MonthCalendar;
+        use crate::sensors::hint::{HintBlock, HintRow};
         for (name, settings, os, edge, calendar) in [
             ("hint-modern", Settings::modern(), dark, Edge::Bottom, false),
             (
@@ -1398,8 +1399,21 @@ mod tests {
                     let names = Locale::en_us().weekdays_short;
                     HintContent::Rich(Box::new(MonthCalendar::new(today, 0, names)))
                 } else {
-                    let text = "Processor: 37%\nUser:\t25%\nKernel:\t12%\nCores:\t8 (16 threads)";
-                    HintContent::Text(text.into())
+                    let row = |label: &str, value: &str, detail: Option<&str>| HintRow {
+                        label: label.into(),
+                        value: value.into(),
+                        detail: detail.map(str::to_owned),
+                    };
+                    HintContent::Block(HintBlock {
+                        title: "Wi-Fi".into(),
+                        note: Some("Intel(R) Wi-Fi 6E AX211".into()),
+                        heads: Some(["Now".into(), "Full height".into()]),
+                        rows: vec![
+                            row("Receive", "1.2 MiB/s", Some("11.8 MiB/s")),
+                            row("Send", "86.0 KiB/s", Some("2.3 MiB/s")),
+                        ],
+                        click: Some(row("Click", "Network Connections", None)),
+                    })
                 };
                 let hint =
                     Prepared::new(content, text.as_ref(), &anchor, &theme).expect("not empty");

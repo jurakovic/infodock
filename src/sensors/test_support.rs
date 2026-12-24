@@ -8,10 +8,10 @@ use serde_json::{Value, json};
 
 use super::schema::{FieldKind, Lit, PropField, resolve};
 use super::{
-    Category, DefaultsCtx, DrawCtx, Fetched, IconSource, LayoutCtx, NoIcons, Props, Sensor,
-    SensorCtx, SensorType, State, legacy,
+    Category, DefaultsCtx, DrawCtx, Fetched, HintContent, IconSource, LayoutCtx, NoIcons, Props,
+    Sensor, SensorCtx, SensorType, State, legacy,
 };
-use crate::config::model::Settings;
+use crate::config::model::{ClicksWhenLocked, Settings};
 use crate::look::theme::Theme;
 use crate::platform::recording::{FixedMetrics, RecordingCanvas};
 use crate::platform::{Bitmap, Canvas, OsAppearance, Platform, RectF, TextEngine, TextStyle};
@@ -84,6 +84,21 @@ impl Harness {
             },
         );
         (width, canvas.dump())
+    }
+
+    /// What `sensor`'s hint says: its text, or a block as screen readers read it.
+    pub fn hint(&self, sensor: &dyn Sensor) -> Option<String> {
+        Some(match sensor.hint(&self.ctx())? {
+            HintContent::Text(text) => text,
+            HintContent::Block(block) => block.spoken(),
+            HintContent::Rich(_) => panic!("a rich hint"),
+        })
+    }
+
+    /// Locks the bar with clicks only while Alt is held, which it is not.
+    pub fn lock_clicks(&mut self) {
+        self.settings.locked = true;
+        self.settings.clicks_when_locked = ClicksWhenLocked::AltOnly;
     }
 
     /// What the sensor's actions reported changed, in order.

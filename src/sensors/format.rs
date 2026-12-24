@@ -164,15 +164,6 @@ pub fn percent(value: f64) -> String {
     t_args("format.percent", &[("value", &format!("{value:.0}"))])
 }
 
-/// A percentage with `digits` decimals: `37.0%`.
-pub fn percent_digits(value: f64, digits: usize, numbers: Numbers) -> String {
-    let value = if value.is_finite() { value } else { 0.0 };
-    t_args(
-        "format.percent",
-        &[("value", &numbers.fixed(value, digits))],
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,7 +245,5 @@ mod tests {
         assert_eq!(percent(99.5), "100%");
         assert_eq!(percent(f64::NAN), "0%");
         assert_eq!(percent(-0.3), "0%", "not -0%");
-        assert_eq!(percent_digits(37.04, 1, Numbers::default()), "37.0%");
-        assert_eq!(percent_digits(37.04, 1, Numbers { decimal: ',' }), "37,0%");
     }
 }

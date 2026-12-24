@@ -79,7 +79,8 @@ src/
     resize.rs       resizing a floating bar by its ends, pure
     placement.rs    where hints and popups go, pure
     drop.rs         drops from other apps: what each item is
-    hint.rs, popup.rs   the hover hint and the interactive popup host
+    hint.rs, hint_block.rs   the hover hint; the block of a title and rows most hints are
+    popup.rs        the interactive popup host
     menus.rs, tray.rs   the context menus and the tray menu
     icons.rs        shell icons and image files, read on a worker
     paint.rs        the bar's background; the screenshot and budget tests
@@ -95,6 +96,7 @@ src/
     ops.rs, import.rs   the operations Settings uses; imported sensors checked by their types
     legacy.rs       legacy properties to props
     format.rs, color.rs, dates.rs   formatting, colors and the dynamic ramp, dates in the locale's patterns
+    hint.rs         what a hint's block holds: title, note, rows, what a click leads to
     popup.rs, drop.rs   the Popup trait; the sensor a drop makes, drops onto sensors
     placeholder.rs  unknown and unsupported types
     test_support.rs the sensor tests' Harness
@@ -257,7 +259,7 @@ So the center zone is centered on what it shows, from its first sensor's left ed
 ### Input
 
 - **Pointer** (`bar/interact.rs`, `bar/thread/pointer.rs`): presses, clicks and the Lock rules (`clicksWhenLocked`), the reorder drag (4 px threshold, the placer line, the move index counted with the sensor already removed), moving and resizing a floating bar. A sensor's click returns a `ClickResult`: nothing, handled, a confirmation the bar asks, or a popup the bar shows.
-- **Hover** (`bar/thread/hover.rs`, `bar/hint.rs`): the hint after its show delay; `HintContent` is text (lines split at `\n`, cells at `\t`) or rich (a sensor draws it, e.g. the calendar).
+- **Hover** (`bar/thread/hover.rs`, `bar/hint.rs`): the hint after its show delay; `HintContent` is a block (see [Hints and popups](#hints-and-popups)), text (lines split at `\n`, cells at `\t`) or rich (a sensor draws it, e.g. the calendar).
 - **Menus** (`bar/menus.rs`, `bar/thread/menu.rs`, `bar/tray.rs`): the bar's, each sensor's (its `menu()` items added) and the tray's, as native menus, which show each label as it is, an `&` in a drive's name included.
 - **Keyboard** (`bar/focus.rs`, pure; `bar/thread/keyboard.rs`): see [Accessibility](#accessibility).
 - **Drops from other apps** (`bar/drop.rs`, `bar/thread/external_drop.rs`, `platform/windows/droptarget.rs`): an `IDropTarget` registered on the bar window reads `CF_HDROP` paths and URLs. Over a sensor that takes the items (`Sensor::drop_action`), it is highlighted (`Theme::drop_target`) and a floating hint says what would happen; elsewhere the placer shows where new sensors would go (`sensors/drop.rs` makes them: a Folder Menu for a folder, a Disk for a drive, a Shortcut for a file or URL).
@@ -265,6 +267,15 @@ So the center zone is centered on what it shows, from its first sensor's left ed
 ### Hints and popups
 
 `bar/placement.rs` (pure) puts a hint or popup beside the bar, away from the nearer screen edge for a floating bar, within the monitor: at least `Theme::pad`, the space at the bar's ends, from its edges, so one with no room to be centered on a docked bar's first or last sensor lines up with it. `bar/hint.rs` frames both in the same bubble with a pointer: `Theme::hint_pad` around a hint's content (12 px at the sides, 8 px above and below), `Theme::popup_pad` around a popup's (8 px, no less than the corners' radius); it is at least 40 px wide, so that a hint of a letter or two still looks like a bubble, with its content centered. The shadow and the pointer, which are not on the 4 px grid, take whole physical px beside the bubble, so it starts on one at every scale, and a popup's content does too; a popup is as large as a whole number of them (`PopupCtx::whole_px`), and its rows, their bands and the lines between are drawn on them, also while the list scrolls or slides. A popup (`sensors/popup.rs`, `bar/popup.rs`, `platform/windows/popup.rs`) is a `Box<dyn Popup>` a click returned: it lays itself out in the room beside the bar, draws into the popup window and gets its input as `PopupInput`; folder listings and icons arrive from workers.
+
+A hint with readings is a `HintBlock` (`sensors/hint.rs`), which `bar/hint_block.rs` lays out the same way for every sensor:
+
+- **Title**: the thing itself in full, where the bar has a short name for it or the user's own title, in the popup font at weight 600, or its own if that is heavier; as plain as any line where nothing stands under it.
+- **Note**, a line under it: more of a name, or why there are no rows.
+- **Rows**: a label at the left edge, and a value, with a second one beside it that says the same in another measure or more of it, at the right edge. So the decimals of sizes stand under each other, and what is left of the width lies between label and value. Columns are at least 16 px apart; digits are tabular. `heads` names the two values where their units don't. `HintBlock::usage` gives the rows of everything that fills up: used, left and the total they add up to.
+- **Click**: under a line, as a popup's footer is, the name of what a click leads to, only while a click would reach the sensor (`SensorCtx::clicks`).
+
+A block says what the bar has no room for, and repeats what the bar shows only where the other values need it. The hint window's title, which screen readers read, is the block in one line (`HintBlock::spoken`).
 
 ### Animation, shadow, material
 
@@ -318,13 +329,13 @@ Every method but the identity ones, `create`, `measure` and `draw` has a default
 - `icon.rs`: every icon a sensor shows: the user's image if set and readable, else a shell icon or a built-in one (`BuiltIn`, drawn as [Artwork](#artwork) says); sized by `IconSize`, drawn by `BarIcon` at the physical height, tinted, faded and drawn inactive; its square stays free while it loads.
 - `icon_set.rs`: the built-in icons, each a `BuiltIn` with its drawings (see [Artwork](#artwork)).
 - `icon_label.rs`: an icon, a 3 px gap and a two-line block.
-- `popup_list.rs`: what the rows of the two popups below share, all of it on the theme's grid: a row is 28 px, a 20 px icon (as tall as the sensors' own on the modern bar) with 4 px above and below it and at the row's end, the text 8 px after it; an 8 px space with a 1 px line in its middle sets the header or footer apart from the rows.
+- `popup_list.rs`: what the rows of the two popups below share, all of it on the theme's grid: a row is 28 px, a 20 px icon (as tall as the sensors' own on the modern bar) with 4 px above and below it and at the row's end, the text 8 px after it; an 8 px space with a 1 px line in its middle sets the header or footer apart from the rows, and in a hint what a click leads to.
 - `folder_browser.rs`: the Folder Menu and Start Menu popup: listing on a worker, merged folders, keys, scrolling, sliding into a subfolder, resizing by its free edges: at least 160 px wide and four rows tall, at most the room beside the bar.
 - `eject_list.rs`, `eject.rs`: the Eject USB popup and the notifications an eject reports.
 
 Colors (`sensors/color.rs`): `standard` is what the theme gives the part: the sensor text color for most, and for a graph the colors of `Theme::graph`. A graph's only series, or its top one, has the accent color, made lighter or darker by the least that gives it a contrast of 3:1 on the bar at the opacity the columns have by default (`Color::standing_out`); the bottom series and the grid have the sensor text color, and the background is black under light text and white under dark, so all of them show on it too. `custom` is the chosen color, `dynamic` the ramp's color for the value (`color::ramp`), which says how much room is left: the theme's good color down to 40 % free, its caution color at 20 % and its critical one from 10 % down, mixed evenly between those (in OKLab, `Color::mix`), so a load reads as the Battery's charge does. An icon's Custom color tints it (see [Theme and skins](#theme-and-skins)); Standard leaves shell icons and the user's images unchanged and gives the built-in white icons the sensor text color. The shadow a Text, Date, Time or Uptime can have under its text is black or white, whichever has the higher contrast with the text (`Color::black_or_white`). Inactive drawing is the inactive opacity or color of the theme (`theme.inactive`, through `color::inactive` or `Icon`), applied by each sensor while `inactive()` holds; a sensor with an error sample is drawn inactive as a whole by the bar. The status colors good, caution and critical are the theme's (`Theme::status`), a set for light and a set for dark sensor text; the Battery's level takes one for enough charge, one for soon low and one for low. Tests hold each, and every color of the ramp, to a contrast of 3:1 over the themes' own bar colors, opaque, the Battery's against the empty part of its icon. Over a translucent bar, as the default ones are, the contrast depends on what is behind it.
 
-Formatting (`sensors/format.rs`): sizes and rates are in base 1024 with the IEC units, whole bytes (`512 B`) and one decimal in the larger units (`5.2 GiB`, `86.0 KiB/s`; rates start at KiB/s). A value that would read `1000.0` takes the next unit, so the longest texts are known (`longest_sizes`, `longest_rates`, one per unit) and the graphs keep room for them beside the plot. Durations are compact or in words, percentages whole or with decimals. Units and words are catalog entries, the words with plural forms (`i18n::t_count`). Dates (`sensors/dates.rs`, `platform/locale.rs`): `Platform::locale` returns the locale as plain data (names, the genitive month names, date patterns in the Windows picture format, the hour cycle, am/pm, the first day of the week, the decimal separator), read with `GetLocaleInfoEx`; Rust formats dates with those patterns and computes weekdays, days of the year and ISO weeks itself, so all of it is tested against fixed locales. The bar keeps the `Locale` of `settings.dateLocale` and its `Numbers` and hands them to every context; it reads them again when the setting or the OS regional format (`WM_SETTINGCHANGE` "intl") changes.
+Formatting (`sensors/format.rs`): sizes and rates are in base 1024 with the IEC units, whole bytes (`512 B`) and one decimal in the larger units (`5.2 GiB`, `86.0 KiB/s`; rates start at KiB/s). A value that would read `1000.0` takes the next unit, so the longest texts are known (`longest_sizes`, `longest_rates`, one per unit) and the graphs keep room for them beside the plot. Durations are compact or in words, percentages whole. Units and words are catalog entries, the words with plural forms (`i18n::t_count`). Dates (`sensors/dates.rs`, `platform/locale.rs`): `Platform::locale` returns the locale as plain data (names, the genitive month names, date patterns in the Windows picture format, the hour cycle, am/pm, the first day of the week, the decimal separator), read with `GetLocaleInfoEx`; Rust formats dates with those patterns and computes weekdays, days of the year and ISO weeks itself, so all of it is tested against fixed locales. The bar keeps the `Locale` of `settings.dateLocale` and its `Numbers` and hands them to every context; it reads them again when the setting or the OS regional format (`WM_SETTINGCHANGE` "intl") changes.
 
 ### Types
 
@@ -442,7 +453,7 @@ The fixtures are `tests/fixtures/legacy/` (`example.xml` with its expected resul
 
 ## Localization
 
-`i18n.rs`. Every user-visible string goes through `i18n::t(key, …)` in Rust (bar, tray, menus, dialogs, notifications) or `I18n.tr()` in `.slint` (Settings, `install_i18n!` in every component instance). The catalogs are `i18n/<lang>.json`, embedded in the binary, with stable keys (`sensor.cpu.hint.activity`); `en.json` is the source and the only catalog, in American English as Windows' en-US text is, so the language selector is hidden. A key missing in another catalog falls back to English and is logged once.
+`i18n.rs`. Every user-visible string goes through `i18n::t(key, …)` in Rust (bar, tray, menus, dialogs, notifications) or `I18n.tr()` in `.slint` (Settings, `install_i18n!` in every component instance). The catalogs are `i18n/<lang>.json`, embedded in the binary, with stable keys (`sensor.cpu.hint.busiest`); `en.json` is the source and the only catalog, in American English as Windows' en-US text is, so the language selector is hidden. A key missing in another catalog falls back to English and is logged once.
 
 - Plurals: entries hold the CLDR categories `one`, `few`, `many`, `other`; `t_count` picks one with CLDR rules for the UI language.
 - Arguments fill a message's `{name}` placeholders in one pass (`i18n::fill`): a value is copied as it is, so one that holds `{…}` (a file name) is never filled in, and a `{name}` no argument gives stays.
