@@ -282,7 +282,13 @@ impl Wifi {
                     .facts(t("sensor.wifi.hint.link"), [speed, standard])
             }
         };
-        block.click(cx, || t("sensor.hint.windowsSettings"))
+        block.click(cx, || {
+            t(if self.location_denied() {
+                "sensor.wifi.hint.location"
+            } else {
+                "sensor.hint.windowsSettings"
+            })
+        })
     }
 }
 
@@ -524,8 +530,8 @@ mod tests {
         assert_eq!(
             h.hint(&wifi).as_deref(),
             Some(
-                "Wi-Fi, Its name shows once apps may use your location, \
-                 Signal: 84%, -58 dBm, Click: Windows Settings"
+                "Wi-Fi, Windows hides the name, which tells where you are, \
+                 Signal: 84%, -58 dBm, Click: Windows Settings › Location"
             )
         );
         wifi.click(&h.ctx());
