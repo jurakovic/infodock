@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
 use super::common::icon_set::{APP, GLOBE};
+use super::hint::from_host;
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -21,8 +22,9 @@ use crate::sampler::{Sample, Topic, TopicRequest};
 
 /// How often the target is checked.
 const CHECK_EVERY: Duration = Duration::from_secs(60);
-/// An automatic title from a web address keeps this many characters at each end.
-const URL_KEEP: usize = 75;
+/// The most characters of an address in an automatic title: about a line of text as print sets
+/// it (45 to 75 characters), which the eye takes in at once.
+const ADDRESS_MAX: usize = 60;
 
 const SCHEMA: &[PropField] = &[
     PropField::new(
@@ -142,14 +144,14 @@ impl SensorType for ShortcutType {
         }))
     }
 
-    /// The title, or what it is made of: the web address or the target's file name.
+    /// The title, or what it is made of: the address or the target's file name.
     fn summary(&self, props: &Props) -> Option<String> {
         let text = |key: &str| props.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-        let summary = [text("title"), text("url")]
-            .into_iter()
-            .find(|s| !s.is_empty())
-            .map(|s| middle_truncated(s, URL_KEEP))
-            .unwrap_or_else(|| file_name(text("target")).to_owned());
+        let summary = match (text("title"), text("url")) {
+            ("", "") => file_name(text("target")).to_owned(),
+            ("", url) => address_title(url),
+            (title, _) => title.to_owned(),
+        };
         (!summary.is_empty()).then_some(summary)
     }
 }
@@ -178,23 +180,23 @@ struct ShortcutProps {
     icon: IconStyle,
 }
 
-/// `text` with its middle cut out when it is longer than twice `keep` characters: the first and
-/// last `keep` with `…` between them.
-fn middle_truncated(text: &str, keep: usize) -> String {
-    let count = text.chars().count();
-    if count <= 2 * keep {
-        return text.to_owned();
+/// What an address is called: a web address by where it leads, its host and what follows, any
+/// other (`ms-settings:display`) as it is. An address goes from the site to the page to its
+/// details, so a long one ends in `…`.
+fn address_title(address: &str) -> String {
+    let name = from_host(address).map_or(address, |rest| rest.strip_suffix('/').unwrap_or(rest));
+    if name.chars().count() <= ADDRESS_MAX {
+        return name.to_owned();
     }
-    let head: String = text.chars().take(keep).collect();
-    let tail: String = text.chars().skip(count - keep).collect();
-    format!("{head}…{tail}")
+    let start: String = name.chars().take(ADDRESS_MAX - 1).collect();
+    format!("{start}…")
 }
 
-/// The automatic title: a web address middle-truncated to 150 characters, a
-/// folder's name, or a file's name without its extension.
+/// The automatic title: what an address is called, a folder's name, or a file's name without
+/// its extension.
 fn auto_title(url: &str, target: &str, kind: Option<PathKind>) -> String {
     if !url.is_empty() {
-        return middle_truncated(url, URL_KEEP);
+        return address_title(url);
     }
     let name = file_name(target);
     match kind {
@@ -441,16 +443,35 @@ mod tests {
         );
         assert_eq!(
             auto_title("https://example.com/", "C:\\x.exe", None),
-            "https://example.com/"
+            "example.com",
+            "the address before the target"
         );
-        // 150 characters stay; longer keeps 75 at each end.
-        let exact = "a".repeat(150);
-        assert_eq!(middle_truncated(&exact, 75), exact);
-        let long = format!("https://{}{}", "b".repeat(100), "c".repeat(100));
-        let title = auto_title(&long, "", None);
-        assert_eq!(title.chars().count(), 151);
-        assert!(title.starts_with("https://bbb"), "{title}");
-        assert!(title.contains("b…c") && title.ends_with("cc"), "{title}");
+    }
+
+    #[test]
+    fn an_address_is_called_by_where_it_leads() {
+        for (address, title) in [
+            ("https://example.com", "example.com"),
+            ("HTTP://www.example.com/docs/", "www.example.com/docs"),
+            (
+                "https://me:secret@example.com/list?page=2#end",
+                "example.com/list?page=2#end",
+            ),
+            ("https://example.com/@me", "example.com/@me"),
+            ("https:///", "https:///"),
+            ("ftp://example.com/pub/", "ftp://example.com/pub/"),
+            ("ms-settings:display", "ms-settings:display"),
+            ("obsidian://open?vault=x", "obsidian://open?vault=x"),
+        ] {
+            assert_eq!(address_title(address), title);
+        }
+        // Up to 60 characters stay; a longer one shows its start.
+        let path = "č".repeat(48);
+        let fits = format!("example.com/{path}");
+        assert_eq!(address_title(&format!("https://{fits}")), fits);
+        let long = address_title(&format!("https://{fits}c"));
+        assert_eq!(long, format!("example.com/{}…", "č".repeat(47)));
+        assert_eq!(address_title(&"m".repeat(61)), "m".repeat(59) + "…");
     }
 
     #[test]
@@ -623,10 +644,10 @@ mod tests {
         );
         assert_eq!(
             summary(json!({ "target": "C:\\x.exe", "url": "https://example.com/" })),
-            Some("https://example.com/".into())
+            Some("example.com".into())
         );
         assert_eq!(
-            summary(json!({ "target": "C:\\x.exe", "title": "X" })),
+            summary(json!({ "url": "https://example.com/", "title": "X" })),
             Some("X".into())
         );
     }

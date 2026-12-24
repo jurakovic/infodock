@@ -21,9 +21,17 @@ pub fn app_name(app: &str) -> String {
     name.to_owned()
 }
 
-/// The host of a web address, without a user name and password before it; `None` for one
-/// without a host and for other addresses, where the scheme says what follows it.
+/// The host of a web address; `None` where [`from_host`] gives none.
 fn web_host(address: &str) -> Option<&str> {
+    from_host(address)?.split(HOST_END).next()
+}
+
+/// What ends the host of a web address.
+const HOST_END: [char; 3] = ['/', '?', '#'];
+
+/// A web address from its host on, without the scheme, user name and password before it; `None`
+/// for one without a host and for other addresses, where the scheme says what follows it.
+pub(super) fn from_host(address: &str) -> Option<&str> {
     let (scheme, rest) = address.split_once("://")?;
     if !["http", "https"]
         .iter()
@@ -31,8 +39,9 @@ fn web_host(address: &str) -> Option<&str> {
     {
         return None;
     }
-    let host = rest.split(['/', '?', '#']).next()?;
-    host.rsplit('@').next().filter(|host| !host.is_empty())
+    let authority = rest.split(HOST_END).next()?;
+    let host = authority.rfind('@').map_or(0, |at| at + 1);
+    (host < authority.len()).then(|| &rest[host..])
 }
 
 /// What a sensor is about and what its readings are made of: a title with rows of a label and
