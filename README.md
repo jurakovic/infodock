@@ -62,7 +62,7 @@ Rather than adding sensors one by one, start from a ready-made layout:
 
 Open one, choose *Download raw file*, then pick the file with *Import layout…*, on the welcome page or under *Tools* in the bar's menu. Only the sensors change, not your settings.
 
-*Tools* › *Import legacy XML layout…* reads layouts in an older XML format, a `<sensors>` element holding a `<sensor>` for each sensor, and lists what it could not bring along.
+*Tools* › *Import legacy XML layout…* is there for interoperability, so that you can bring your own layout with you: it reads layouts in an older XML format, a `<sensors>` element holding a `<sensor>` for each sensor, and lists what it could not bring along.
 
 ## Skins
 
@@ -88,3 +88,5 @@ The installed and the portable app share them, and uninstalling leaves them in p
 Infodock is released under the MIT License, see [LICENSE](LICENSE), except `ui/dropdown.slint`, adapted from Slint and under the licenses its header names. [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) has the copyright and license of each work of others in the Windows build, and comes with the installer and the portable zip. The Settings window is built with [Slint](https://slint.dev), used under the Slint Royalty-free License 2.0:
 
 <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="40"></a>
+
+Infodock is an independent project. It is not affiliated with or endorsed by the authors of any other software.
