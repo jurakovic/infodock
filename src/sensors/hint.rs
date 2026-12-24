@@ -9,20 +9,30 @@ use crate::platform::{Canvas, PointF, SizeF, TextEngine, file_name, without_exte
 
 /// How a hint names an app or address the user has a click open: a file by its name without the
 /// extension, as a Shortcut names its target, a web address by its host, and any other address
-/// (`outlookcal:`) as it is.
+/// (`outlookcal:`, `file:///…`) as it is.
 pub fn app_name(app: &str) -> String {
-    if let Some((_, address)) = app.split_once("://") {
-        let host = address.split(['/', '?']).next();
-        return host.unwrap_or(address).to_owned();
-    }
     // One letter is a drive.
     let address = app.find(':').is_some_and(|scheme| scheme > 1);
     let name = if address {
-        app
+        web_host(app).unwrap_or(app)
     } else {
         without_extension(file_name(app))
     };
     name.to_owned()
+}
+
+/// The host of a web address, without a user name and password before it; `None` for one
+/// without a host and for other addresses, where the scheme says what follows it.
+fn web_host(address: &str) -> Option<&str> {
+    let (scheme, rest) = address.split_once("://")?;
+    if !["http", "https"]
+        .iter()
+        .any(|web| scheme.eq_ignore_ascii_case(web))
+    {
+        return None;
+    }
+    let host = rest.split(['/', '?', '#']).next()?;
+    host.rsplit('@').next().filter(|host| !host.is_empty())
 }
 
 /// What a sensor is about and what its readings are made of: a title with rows of a label and
@@ -212,6 +222,10 @@ mod tests {
                 "https://calendar.example.com/me?day=1",
                 "calendar.example.com",
             ),
+            ("HTTP://me:secret@example.com#today", "example.com"),
+            ("https:///", "https:///"),
+            ("file:///C:/cal.html", "file:///C:/cal.html"),
+            ("obsidian://open?vault=x", "obsidian://open?vault=x"),
         ] {
             assert_eq!(app_name(app), name);
         }
