@@ -191,6 +191,8 @@ fn a_click_that_takes_the_focus_from_a_popup_does_not_reopen_it() {
 fn a_folder_menu_opens_its_list_closes_on_esc_and_resizes() {
     let dir = crate::sensors::common::folder_browser::tests::sample_folder();
     let (mut logic, window, host, mut config) = bar(Settings::default());
+    // Lists as on every OS: Windows' own platform leaves extensions out by the user's setting.
+    logic.platform = Arc::new(FakePlatform::default()) as Arc<dyn Platform>;
     // A Folder Menu in the logo's place.
     let logo = &mut config.layout.center[0];
     logo.kind = "folder-menu".into();
