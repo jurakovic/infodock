@@ -477,7 +477,7 @@ mod tests {
         assert!(wifi.inactive());
         assert_eq!(
             h.hint(&wifi).as_deref(),
-            Some("Wi-Fi, The radio is off, Click: Windows Settings")
+            Some("Wi-Fi, Check airplane mode and the Wi-Fi switch, Click: Windows Settings")
         );
         measure(&mut wifi);
         assert!(draw(&wifi, 60.0).starts_with("bitmap 24×20 into 12,4 24×20 opacity 0.78"));

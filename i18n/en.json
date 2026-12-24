@@ -311,7 +311,7 @@
   "sensor.wifi.hint.signal": "Signal",
   "sensor.wifi.hint.band": "Band",
   "sensor.wifi.hint.link": "Link",
-  "sensor.wifi.hint.radioOff": "The radio is off",
+  "sensor.wifi.hint.radioOff": "Check airplane mode and the Wi-Fi switch",
   "sensor.wifi.hint.unnamed": "Its name shows once apps may use your location",
   "sensor.recycleBin.name": "Recycle Bin",
   "sensor.recycleBin.description": "What the Recycle Bin holds; opens and empties it.",
