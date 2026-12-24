@@ -85,10 +85,9 @@ impl BarLogic {
         }
     }
 
-    /// Closes the open popup, if any: its window hides, its sensor's active state ends, and
-    /// the sensor ignores clicks for a moment.
+    /// Closes the open popup, if any: its window hides and its sensor's active state ends.
     pub(super) fn close_popup(&mut self, window: &dyn BarWindow) {
-        let Some(mut open) = self.popups.close(Instant::now()) else {
+        let Some(mut open) = self.popups.open.take() else {
             return;
         };
         if open.captured {

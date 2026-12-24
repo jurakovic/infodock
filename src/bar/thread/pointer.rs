@@ -53,7 +53,9 @@ impl BarLogic {
         if self.sensors.set_pressed(Some(&hit.entry.id)) {
             window.invalidate();
         }
-        let closed_popup = had_popup.as_deref() == Some(hit.entry.id.as_str());
+        let id = hit.entry.id.as_str();
+        let closed_popup =
+            had_popup.as_deref() == Some(id) || self.popups.took_focus(id, Instant::now());
         self.press = Some(Press {
             closed_popup,
             ..Press::new(hit.entry.id, at)
@@ -326,9 +328,8 @@ impl BarLogic {
         if press.moved || !over || !self.settings.clicks_allowed(modifiers.alt) {
             return;
         }
-        // The press that closed this sensor's popup does not open it again, nor does a click
-        // right after its popup closed by losing the focus.
-        if press.closed_popup || self.popups.guarded(&press.id, Instant::now()) {
+        // The press that closed this sensor's popup does not open it again.
+        if press.closed_popup {
             return;
         }
         self.click(window, &press.id, modifiers.alt);

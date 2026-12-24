@@ -1,6 +1,6 @@
 //! The interactive popup host: which sensor's popup is open, where its frame is,
-//! and the 500 ms during which a sensor whose popup has just closed ignores clicks. The bar
-//! logic (`thread/popups.rs`) opens, feeds and closes it; the platform's popup window shows what
+//! and whether a press is the click that took the focus from it. The bar logic
+//! (`thread/popups.rs`) opens, feeds and closes it; the platform's popup window shows what
 //! [`paint`] draws.
 
 use std::time::{Duration, Instant};
@@ -11,9 +11,10 @@ use crate::look::theme::Theme;
 use crate::platform::{AccessiblePopup, Canvas, PointF, PopupInput, SizeF};
 use crate::sensors::popup::{Popup, PopupAlign};
 
-/// A sensor whose popup has just closed ignores clicks this long, so the click that closed it
-/// does not open it again.
-pub const GUARD: Duration = Duration::from_millis(500);
+/// A press on a sensor this soon after its popup lost the focus is the click that took it away.
+/// The two come from Windows within a few ms of each other; a hand that closed the popup by a
+/// click elsewhere needs longer than a tenth of a second to press again.
+const SAME_CLICK: Duration = Duration::from_millis(100);
 
 /// The most room a popup's content may take next to `anchor`: the monitor's width, and the
 /// height on the popup's side of the bar, less the theme's space at the monitor's edges, in
@@ -131,8 +132,8 @@ impl Open {
 #[derive(Default)]
 pub struct PopupHost {
     pub open: Option<Open>,
-    /// The sensor whose popup closed last, and when.
-    closed: Option<(String, Instant)>,
+    /// The sensor whose popup lost the focus last, and when.
+    lost_focus: Option<(String, Instant)>,
 }
 
 impl PopupHost {
@@ -141,19 +142,19 @@ impl PopupHost {
         self.open.as_ref().map(|o| o.owner.as_str())
     }
 
-    /// Whether a click on sensor `id` at `now` is ignored: its popup closed less than
-    /// [`GUARD`] ago.
-    pub fn guarded(&self, id: &str, now: Instant) -> bool {
-        self.closed
-            .as_ref()
-            .is_some_and(|(owner, at)| owner == id && now.saturating_duration_since(*at) < GUARD)
+    /// The open popup lost the focus at `now`, which closes it.
+    pub fn focus_lost(&mut self, now: Instant) {
+        if let Some(open) = &self.open {
+            self.lost_focus = Some((open.owner.clone(), now));
+        }
     }
 
-    /// Takes the open popup out, starting its sensor's guard at `now`.
-    pub fn close(&mut self, now: Instant) -> Option<Open> {
-        let open = self.open.take()?;
-        self.closed = Some((open.owner.clone(), now));
-        Some(open)
+    /// Whether a press on sensor `id` at `now` is the click that took the focus from its popup,
+    /// so that it closed the popup and must not open it again.
+    pub fn took_focus(&self, id: &str, now: Instant) -> bool {
+        self.lost_focus.as_ref().is_some_and(|(owner, at)| {
+            owner == id && now.saturating_duration_since(*at) < SAME_CLICK
+        })
     }
 }
 
@@ -192,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_popup_guards_its_sensor_for_a_moment() {
+    fn a_press_right_after_the_focus_went_is_the_click_that_took_it() {
         let mut host = PopupHost {
             open: Some(Open {
                 owner: "f".into(),
@@ -206,12 +207,14 @@ mod tests {
         };
         assert_eq!(host.owner(), Some("f"));
         let t0 = Instant::now();
-        assert!(host.close(t0).is_some());
-        assert_eq!(host.owner(), None);
-        assert!(host.guarded("f", t0 + Duration::from_millis(499)));
-        assert!(!host.guarded("other", t0));
-        assert!(!host.guarded("f", t0 + GUARD));
-        assert!(host.close(t0).is_none(), "nothing open");
+        assert!(!host.took_focus("f", t0), "still open");
+        host.focus_lost(t0);
+        host.open = None;
+        assert!(host.took_focus("f", t0 + Duration::from_millis(5)));
+        assert!(!host.took_focus("other", t0 + Duration::from_millis(5)));
+        assert!(!host.took_focus("f", t0 + SAME_CLICK), "a click of its own");
+        host.focus_lost(t0 + SAME_CLICK);
+        assert!(!host.took_focus("f", t0 + SAME_CLICK), "nothing was open");
     }
 
     #[test]

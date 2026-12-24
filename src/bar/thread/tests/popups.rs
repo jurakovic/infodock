@@ -97,14 +97,10 @@ fn a_popup_closes_on_blur_on_request_and_on_a_press() {
 
 #[test]
 fn the_press_that_closes_a_popup_does_not_reopen_it() {
-    let (mut logic, window, _host, mut config) = bar(Settings::default());
-    // A Power sensor (which asks first) in the logo's place shows whether a click arrives.
-    let logo = &mut config.layout.center[0];
-    logo.kind = "power".into();
-    let id = logo.id.clone();
-    logic.apply_config(&window, config);
-    logic.sync_sensors(&window);
-    logic.paint(&mut RecordingCanvas::new(1.0), SizeF::new(WIDTH, 28.0));
+    let (mut logic, window, _host, config) = bar(Settings::default());
+    let id = config.layout.center[0].id.clone();
+    // Asks first, which shows whether a click arrives.
+    with_power_sensor(&mut logic, &window);
     window.decline.set(true);
     let (probe, _, _) = new_probe();
     logic.open_popup(&window, &id, Box::new(probe));
@@ -136,14 +132,13 @@ fn after_a_popup_no_reopening_hint_and_hiding_the_bar_closes_it() {
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
     assert!(window.popup.borrow().is_some(), "opened");
-    // A slow click on the sensor closes its popup and does not open it again.
+    // A click on the sensor closes its popup and does not open it again.
     press(&mut logic, &window, LOGO, false);
     assert!(window.popup.borrow().is_none(), "closed by the press");
-    std::thread::sleep(super::popup::GUARD + Duration::from_millis(50));
     release(&mut logic, &window, LOGO);
     assert!(window.popup.borrow().is_none(), "not opened again");
-    // Opened again; moving over the bar meanwhile and closing it with Esc: the pointer is
-    // still on the sensor, so its hint stays away.
+    // Opened again, by a click right after it; moving over the bar meanwhile and closing it
+    // with Esc: the pointer is still on the sensor, so its hint stays away.
     logic.on_event(&window, UiEvent::PointerMove(LOGO));
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
@@ -163,12 +158,33 @@ fn after_a_popup_no_reopening_hint_and_hiding_the_bar_closes_it() {
     logic.on_event(&window, UiEvent::PointerMove(LOGO));
     assert_eq!(window.hint_timer.get(), None, "no hint on its way");
     // Hiding the bar (tray, hotkey) closes an open popup.
-    std::thread::sleep(super::popup::GUARD);
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
     assert!(window.popup.borrow().is_some());
     logic.hidden(&window);
     assert!(window.popup.borrow().is_none());
+}
+
+#[test]
+fn a_click_that_takes_the_focus_from_a_popup_does_not_reopen_it() {
+    let (mut logic, window, _host, config) = bar(Settings::default());
+    let id = config.layout.center[0].id.clone();
+    // Asks first, which shows whether a click arrives.
+    with_power_sensor(&mut logic, &window);
+    window.decline.set(true);
+    let (probe, _, _) = new_probe();
+    logic.open_popup(&window, &id, Box::new(probe));
+    // Windows says first that the popup lost the focus, then where the click went. However
+    // long the button is held, the click has done its work.
+    logic.on_event(&window, UiEvent::PopupDeactivated);
+    press(&mut logic, &window, LOGO, false);
+    std::thread::sleep(Duration::from_millis(150));
+    release(&mut logic, &window, LOGO);
+    assert!(window.confirmed.borrow().is_empty(), "no click");
+    // The next one is a click like any other.
+    press(&mut logic, &window, LOGO, false);
+    release(&mut logic, &window, LOGO);
+    assert_eq!(window.confirmed.borrow().len(), 1);
 }
 
 #[test]
@@ -200,9 +216,7 @@ fn a_folder_menu_opens_its_list_closes_on_esc_and_resizes() {
     logic.on_event(&window, key(Key::Escape));
     assert!(window.popup.borrow().is_none());
 
-    // Dragging its free right edge: the pointer is captured and the size saved. (Clicks
-    // on the sensor wait out the guard after Esc closed it.)
-    std::thread::sleep(super::popup::GUARD);
+    // Dragging its free right edge: the pointer is captured and the size saved.
     press(&mut logic, &window, LOGO, false);
     release(&mut logic, &window, LOGO);
     assert!(window.popup.borrow().is_some());

@@ -605,6 +605,7 @@ impl BarHandler for BarLogic {
                 if self.keys.as_ref().is_some_and(|k| !k.focused) {
                     self.leave_keyboard(window, false);
                 }
+                self.popups.focus_lost(Instant::now());
                 self.close_popup(window);
             }
             UiEvent::Key { key, modifiers } => self.key(window, key, modifiers),
