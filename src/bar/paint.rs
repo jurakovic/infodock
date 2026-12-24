@@ -184,8 +184,10 @@ mod tests {
             let row = 4 * target.width as usize;
             let pixels: Vec<[f32; 4]> = skin.bar.pixels()
                 [top as usize * row..bottom as usize * row]
-                .chunks_exact(4)
-                .map(|px| [px[0], px[1], px[2], px[3]].map(|c| f32::from(c) / 255.0))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|px| px.map(|c| f32::from(c) / 255.0))
                 .collect();
             check(&spec.id, &theme, &pixels);
         }
