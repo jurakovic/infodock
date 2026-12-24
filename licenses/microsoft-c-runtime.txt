@@ -1,0 +1,4 @@
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+Distributed as part of infodock.exe under the license terms of Microsoft Visual
+Studio: https://visualstudio.microsoft.com/license-terms/

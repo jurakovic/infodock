@@ -85,6 +85,6 @@ The installed and the portable app share them, and uninstalling leaves them in p
 
 ## License
 
-Infodock is released under the MIT License, see [LICENSE](LICENSE), except `ui/dropdown.slint`, adapted from Slint and under the licenses its header names. The Settings window is built with [Slint](https://slint.dev), used under the Slint Royalty-free License 2.0:
+Infodock is released under the MIT License, see [LICENSE](LICENSE), except `ui/dropdown.slint`, adapted from Slint and under the licenses its header names. [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) has the copyright and license of each work of others in the Windows build. The Settings window is built with [Slint](https://slint.dev), used under the Slint Royalty-free License 2.0:
 
 <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="40"></a>

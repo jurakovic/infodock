@@ -16,6 +16,9 @@ on:
       - "examples/**"
       - "layouts/**"
       - "README.md"
+      - "THIRD-PARTY-NOTICES.txt"
+      - "licenses/**"
+      - "about.toml"
       - "build.rs"
       - "publish.sh"
       - ".gitattributes"
@@ -36,6 +39,9 @@ on:
       - "examples/**"
       - "layouts/**"
       - "README.md"
+      - "THIRD-PARTY-NOTICES.txt"
+      - "licenses/**"
+      - "about.toml"
       - "build.rs"
       - "publish.sh"
       - ".gitattributes"
@@ -71,6 +77,13 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # Pinned: third-party.py takes no other version, whose output may differ.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      # The About page's crate list and THIRD-PARTY-NOTICES.txt are what the script would write.
+      - name: Third-party notices
+        run: python3 .github/scripts/third-party.py --check
 
   windows:
     name: Build & test (Windows)
@@ -109,7 +122,8 @@ jobs:
         run: |
           Remove-Item -Recurse -Force target/budgets -ErrorAction SilentlyContinue
           cargo test budget_ -- --ignored --test-threads=1 --nocapture
-      # Pinned: the installer's uninstaller section (Cargo.toml) relies on its NSIS template.
+      # Pinned: the installer's uninstaller section (Cargo.toml) relies on its NSIS template, and
+      # licenses/ has the texts of the template, the NSIS and the plug-ins it brings.
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-packager@0.11.8

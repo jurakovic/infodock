@@ -1,0 +1,71 @@
+# What cargo-about takes for THIRD-PARTY-NOTICES.txt, which .github/scripts/third-party.py writes:
+# the crates of the Windows build, each with the first of these licenses it is offered under. A
+# crate under none of them fails the script, so a new license is looked at before it is added.
+accepted = [
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "Apache-2.0",
+    "LicenseRef-Slint-Royalty-free-2.0",
+]
+targets = ["x86_64-pc-windows-msvc"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }
+# chrono has both of its licenses in one file.
+workarounds = ["chrono"]
+
+# Crates whose license file cargo-about does not find by itself, each with the file and its
+# SHA-256: `files` in the crate, `git` in its repository at the commit it was published from, for
+# a crate published without one. Without an entry here such a crate fails the script.
+
+# Significant portions are derived from Chromium (AccessKit's README).
+accesskit.clarify = { license = "MIT AND BSD-3-Clause", git = [
+    { path = "LICENSE-MIT", license = "MIT", checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3" },
+    { path = "LICENSE.chromium", license = "BSD-3-Clause", checksum = "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308" },
+] }
+accesskit_consumer.clarify = { license = "MIT AND BSD-3-Clause", git = [
+    { path = "LICENSE-MIT", license = "MIT", checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3" },
+    { path = "LICENSE.chromium", license = "BSD-3-Clause", checksum = "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308" },
+] }
+accesskit_windows.clarify = { license = "MIT AND BSD-3-Clause", git = [
+    { path = "LICENSE-MIT", license = "MIT", checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3" },
+    { path = "LICENSE.chromium", license = "BSD-3-Clause", checksum = "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308" },
+] }
+accesskit_winit.clarify = { license = "Apache-2.0 AND BSD-3-Clause", git = [
+    { path = "LICENSE-APACHE", license = "Apache-2.0", checksum = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+    { path = "LICENSE.chromium", license = "BSD-3-Clause", checksum = "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308" },
+] }
+clipboard-win.clarify = { license = "BSL-1.0", git = [
+    { path = "LICENSE", checksum = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566" },
+] }
+# A few functions are from the libm crate.
+dpi.clarify = { license = "Apache-2.0 AND MIT", files = [
+    { path = "LICENSE", license = "Apache-2.0", checksum = "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a" },
+    { path = "LICENSE-LIBM-MIT", license = "MIT", checksum = "9eff396a99bafd208e7126602420d6864f6066c08b84485a5b032320a9c01997" },
+] }
+libm.clarify = { license = "MIT", files = [
+    { path = "LICENSE.txt", checksum = "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7" },
+] }
+lyon_algorithms.clarify = { license = "MIT", git = [{ path = "LICENSE-MIT", checksum = "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e" }] }
+lyon_extra.clarify = { license = "MIT", git = [{ path = "LICENSE-MIT", checksum = "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e" }] }
+lyon_geom.clarify = { license = "MIT", git = [{ path = "LICENSE-MIT", checksum = "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e" }] }
+lyon_path.clarify = { license = "MIT", git = [{ path = "LICENSE-MIT", checksum = "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e" }] }
+taffy.clarify = { license = "MIT", git = [{ path = "LICENSE.md", checksum = "a7083ef3dd41a65eeb2162c2c091b0082e2724fb4c6ed029b363c7840d244ecd" }] }
+windows.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-collections.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-core.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-future.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-link.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-numerics.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-result.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-strings.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-sys.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-targets.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows-threading.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+windows_x86_64_msvc.clarify = { license = "MIT", files = [{ path = "license-mit", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }

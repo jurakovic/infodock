@@ -23,8 +23,11 @@ layouts/             ready-made layouts for Import layout… (`<name>.infodock.j
 docs/                `skins.md` (making a skin pack), `images/` (CI's screenshots the README and `docs/` show) and `screenshots.sh`, which refreshes them
 assets/              artwork embedded in the binary (logo, icons)
 resources/           Windows application manifest
-.github/scripts/     CI helpers (imports, memory, hotkey, Show desktop, drive release and installer checks)
+.github/scripts/     CI helpers (imports, memory, hotkey, Show desktop, drive release and installer checks) and `third-party.py`
 tests/fixtures/      shared test fixtures (legacy XML, skin packs)
+licenses/            license texts of bundled works that are not crates
+about.toml           cargo-about's settings, for the crates' license texts
+THIRD-PARTY-NOTICES.txt  the license of each work of others in the Windows build, written by `.github/scripts/third-party.py`
 INTERNALS.md         how the code is built, as it is now
 ```
 
@@ -42,6 +45,7 @@ INTERNALS.md         how the code is built, as it is now
 | Render the artwork's `.ico`, PNG and BMP files from their SVGs (commit the results) | `cargo run --example icons` |
 | Write the chime, `assets/sounds/chime.wav` (commit the result) | `cargo run --example chime` |
 | Render the tray icons and installer images to `target/screenshots/` | `cargo test --example icons -- --ignored` |
+| Write the third-party list and notices, `assets/third-party.tsv` and `THIRD-PARTY-NOTICES.txt`, after `Cargo.lock`, `about.toml` or a file in `licenses/` changes (needs `cargo-about` 0.9.3; commit the results) | `python3 .github/scripts/third-party.py` |
 | Type-check the Windows code from Linux | `cargo check-win` |
 | Run the app | `cargo run` (Windows; elsewhere only Settings opens) |
 | Build the exe and installer with a version (Windows, Git Bash) | `./publish.sh build -v 1.0.0-build.1` (`-t false` skips the tests) |

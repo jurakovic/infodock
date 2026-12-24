@@ -1,0 +1,2 @@
+By Mike Anchor and jmathies, from
+https://github.com/connectiblutz/NSIS-ApplicationID, which states no license.

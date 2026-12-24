@@ -1,8 +1,8 @@
 //! Settings ▸ About: the version, Infodock's license, the crates of the Windows
 //! build with their licenses, the navigation's icons with theirs, Slint's attribution
 //! (`AboutSlint`) and the logs folder. The crates come from `assets/third-party.tsv`, which
-//! `.github/scripts/third-party.py` writes from `cargo tree`; a test keeps it in step with
-//! `Cargo.lock`.
+//! `.github/scripts/third-party.py` writes from `cargo tree`; tests keep it in step with
+//! `Cargo.lock`, and `THIRD-PARTY-NOTICES.txt`, which the script writes too, in step with it.
 
 use std::sync::Arc;
 
@@ -111,6 +111,35 @@ mod tests {
             stale.is_empty() && new.is_empty(),
             "assets/third-party.tsv is out of date: run python3 .github/scripts/third-party.py \
              (not in Cargo.lock: {stale:?}; not listed: {new:?})"
+        );
+    }
+
+    #[test]
+    fn the_notices_have_every_crate_of_the_windows_build() {
+        // Each license text is under a title between a rule of `=` and one of `-`, with a line
+        // `- <name> <version>, by <authors>` for each crate it is the license of.
+        let mut noticed = BTreeSet::new();
+        let mut title = false;
+        for line in include_str!("../../THIRD-PARTY-NOTICES.txt").lines() {
+            if line == "=".repeat(80) {
+                title = true;
+            } else if line == "-".repeat(80) {
+                title = false;
+            } else if title && let Some(entry) = line.strip_prefix("- ") {
+                let name = entry.split_once(", by ").map_or(entry, |(name, _)| name);
+                noticed.insert(name.to_owned());
+            }
+        }
+        let built: BTreeSet<String> = packages(THIRD_PARTY)
+            .filter(|(_, _, license)| license.is_some())
+            .map(|(name, version, _)| format!("{name} {version}"))
+            .collect();
+        let stale: Vec<_> = noticed.difference(&built).collect();
+        let new: Vec<_> = built.difference(&noticed).collect();
+        assert!(
+            stale.is_empty() && new.is_empty(),
+            "THIRD-PARTY-NOTICES.txt is out of date: run python3 .github/scripts/third-party.py \
+             (not in the build: {stale:?}; not in the notices: {new:?})"
         );
     }
 

@@ -29,6 +29,7 @@ Infodock is one Rust crate (`infodock`, lib `infodock_lib`). The bar, its hints 
 | Logging | `tracing`, `tracing-appender` (daily files) |
 | Windows resources | `embed-resource`: the exe icon, the application manifest, version information |
 | Packaging | `cargo-packager`: an NSIS per-user installer; the portable exe needs nothing else, since the C runtime is linked into it (see [Building and releasing](#building-and-releasing)) |
+| License texts | `cargo-about` finds those of the crates (see [Third-party notices](#third-party-notices)) |
 
 `Cargo.toml` lists the `windows` crate's features and says what each dependency is for.
 
@@ -46,8 +47,11 @@ layouts/             ready-made layouts to import, each a layout export (<name>.
 docs/                skins.md (making a skin pack), images/ (CI's screenshots the README and skins.md show), screenshots.sh (refreshes them from a CI run)
 resources/           the Windows application manifest
 tests/fixtures/      legacy XML layouts (legacy/), a skin pack (skins/)
+licenses/            the copyright and license texts of bundled works that are not crates, for the notices
+about.toml           cargo-about's settings for the crates' license texts
+THIRD-PARTY-NOTICES.txt  the copyright and license of each work of others in the Windows build (see Third-party notices)
 .github/workflows/   ci.yml, publish.yml
-.github/scripts/     CI's imports, memory, time, hotkey, Show desktop, drive release and installer checks; the third-party list
+.github/scripts/     CI's imports, memory, time, hotkey, Show desktop, drive release and installer checks; the third-party list and notices
 .cargo/config.toml   the `lint` and `check-win` aliases; the C runtime linked statically on Windows
 build.rs             compiles the Slint UI and the Windows resources
 publish.sh           versions, builds, packages and releases
@@ -530,7 +534,7 @@ What keeps them: one sampler thread; PDH handles opened once; no WMI; only dirty
 
 ## Artwork
 
-All artwork is Infodock's own, except the Settings navigation's icons (`ui/icons/nav-*.svg`, Fluent UI System Icons, MIT, credited on About). The app icon and the README logo set their letters in Roboto Mono as outlines, so they need no installed font; the tray icons, the logo and the installer images are drawn from them.
+All artwork is Infodock's own, except the Settings navigation's icons (`ui/icons/nav-*.svg`, Fluent UI System Icons, MIT, credited on About). The app icon and the README logo set their letters in Roboto Mono (Apache License 2.0, `licenses/roboto-mono.txt`) as outlines, so they need no installed font; the tray icons, the logo and the installer images are drawn from them.
 
 | Item | Files | Used by |
 |---|---|---|
@@ -560,6 +564,15 @@ Builds for Windows link the C runtime statically (`+crt-static` in `.cargo/confi
 
 **Packaging** (`[package.metadata.packager]` in `Cargo.toml`, cargo-packager 0.11.8's NSIS template, pinned in CI): a per-user installer to `%LOCALAPPDATA%\Infodock` without elevation (`asInvoker`), listed under `HKCU` only, with the Start Menu shortcut `Infodock` (AppUserModelID `app.infodock.desktop`) and a desktop shortcut on the finish page's option. For deployments, `/S` installs silently and `/R` starts the app once installed. `/AUTOSTART` writes the `Run` value for the installed exe and clears Task Manager's mark; the app's first run takes it into its setting. An entry naming an exe that is not in place when the installer ends is removed. The installer, before it copies the files, and the uninstaller close a running Infodock, asking first with the template's question unless the run is silent (or a passive install), where Cancel stops them: a section of Infodock's own before the template's (`-CloseRunning`, `-un.CloseRunning`) sends the bar window `WM_CLOSE` and waits up to 10 s for the process to end, so the app quits as on any close request and writes its config, and the template's own check then finds it gone. One that has not quit by then is terminated by the template (`nsis_tauri_utils::KillProcess`), after the question again in an interactive run, and cleans up nothing: Windows removes its AppBar with its window, the tray icon stays until the pointer passes over it, and a config change not yet written (at most 2 s old) is lost. An upgrade that removes the old version first (the reinstall page's choice) runs that version's uninstaller. The uninstaller removes the files, shortcuts, registration, the sign-in entry when it names the installed exe, the install location under `HKCU\Software\jurakovic\Infodock` and the AppUserModelID's registration; an upgrade keeps all but the last. The config, skins and logs stay. The portable build is the bare `infodock.exe` of the same release build, using the same per-user folders.
 
+### Third-party notices
+
+`.github/scripts/third-party.py` writes two files from `cargo tree --target x86_64-pc-windows-msvc --edges normal,no-proc-macro`, the crates the Windows build links:
+
+- `assets/third-party.tsv`: every package of `Cargo.lock`, with its license where the build links it, for the About page.
+- `THIRD-PARTY-NOTICES.txt`: the copyright and license of each work of others in `infodock.exe` and the installer. First the works that are not crates, with their texts from `licenses/` and `ui/icons/`: the Fluent icons, Roboto Mono, the Rust standard library, the C runtime, and of the installer the script, NSIS and its plug-ins, those of the cargo-packager version CI pins. Then each license text of the crates once, with the crates under it and their authors.
+
+The crates' texts come from `cargo-about` (0.9.3, the only version the script takes: `cargo install cargo-about@0.9.3 --locked --features cli`), which picks for each crate the first license of `about.toml`'s `accepted` it is offered under and reads the text from the crate. Where it does not find one, `about.toml` names the file, in the crate or, for one published without it, in its repository. The script fails on a crate under no accepted license and on one without a text of its own. Run it when `Cargo.lock`, `about.toml` or a file in `licenses/` changes, and commit what it writes: tests check both files' crates, CI the whole files.
+
 ### Releases
 
 Releases are made by hand with the Publish workflow (`.github/workflows/publish.yml`; *Actions* › *Publish* › *Run workflow*), whose steps are `publish.sh`'s: **build** (the tests, then `infodock.exe` and the installer with the version), **package** (`release/`: `Infodock_v<version>_win-x64-setup.exe`, `Infodock_v<version>_win-x64.zip` with the portable exe, `checksums.txt` with SHA-256 checksums), **release** (the tag `v<version>` on the built commit and a GitHub release with those files and generated notes; previews are pre-releases). Its inputs choose the steps, the branch, the part of the version that is raised (*Bump Type*), the major stream, preview or not, or an explicit version (*Version*). Its build job runs the third-party actions (`dtolnay/rust-toolchain`, `Swatinem/rust-cache`, `taiki-e/install-action`) pinned by commit, each with the branch or tag that names its commit in a comment; CI takes them by branch or tag (`stable`, `v2`). `publish.sh` also runs in Git Bash on Windows (`./publish.sh --help`).
@@ -568,7 +581,7 @@ Releases are made by hand with the Publish workflow (`.github/workflows/publish.
 
 | Level | What | How |
 |---|---|---|
-| Unit | layout, the move index, hint and popup placement, focus moves, resizing; formatters, colors, tint; the built-in icons' drawings and which one a size takes; the committed artwork and chime against what the examples make, and the chime's length and loudness; schemas: validation, defaults, storage rules; each sensor's hint and drawing (against the recording canvas with fixed text metrics), its legacy conversion, and creation from its defaults and from every option of its lists; dates against fixed locales; CPU, network and battery arithmetic; geometry; config migrations, patches, exchange, the legacy import and the ready-made layouts; Settings' mapping and every schema's form; the i18n keys | `cargo test`, on Linux and Windows |
+| Unit | layout, the move index, hint and popup placement, focus moves, resizing; formatters, colors, tint; the built-in icons' drawings and which one a size takes; the committed artwork and chime against what the examples make, and the chime's length and loudness; schemas: validation, defaults, storage rules; each sensor's hint and drawing (against the recording canvas with fixed text metrics), its legacy conversion, and creation from its defaults and from every option of its lists; dates against fixed locales; CPU, network and battery arithmetic; geometry; config migrations, patches, exchange, the legacy import and the ready-made layouts; Settings' mapping and every schema's form; the i18n keys; the third-party list against `Cargo.lock` and the notices against the list | `cargo test`, on Linux and Windows |
 | Windows integration | providers on a real machine, locale data, folder listings, links, shell icons, skin packs, the drive watch and the Recycle Bin read drive by drive; the Direct2D renderer drawing the bar, each sensor type and the ready-made layouts to PNG | `cargo test -- --ignored` on Windows; the bar's renders with `cargo test render_bar -- --ignored` |
 | Settings | every page rendered offscreen to PNG and driven with clicks and keys that find their controls by accessible role and name; the accessible names and Tab order; where a dropdown's list opens and how the mouse and keys choose in it; the contract with the window | `cargo test`, the renders with `cargo test render_settings_pages -- --ignored` |
 | Budgets | see [Budgets](#budgets) | `cargo test budget_ -- --ignored --test-threads=1` on Windows; `measure-memory.ps1` |
@@ -585,7 +598,7 @@ Test support:
 
 `.github/workflows/ci.yml` runs on pushes to `master` and on pull requests that change an input of the build or the tests (the paths it lists; of the docs, only the README, which a test reads), and by hand.
 
-- **Linux**: `cargo fmt --check`, clippy with warnings as errors, `cargo test`.
+- **Linux**: `cargo fmt --check`, clippy with warnings as errors, `cargo test`; `third-party.py --check`, which fails when the third-party list or the notices are out of date.
 - **Windows**: the version (`publish.sh version`, as `<next>-build.<run>`); clippy; `cargo test`; the integration tests with `--ignored` (the Settings, bar and icon renders included); the budget tests one at a time; the release build and the installer (`publish.sh build`); then on that build:
   - `check-imports.ps1`: the DLLs the exe imports, as `dumpbin` lists them, each of which must be part of Windows: an API set, or a file in System32 whose version information names Windows as its product. The Visual C++ runtime, which the runner has there too, names Visual Studio, so an exe that imports it fails. The installer carries the same exe.
   - `measure-memory.ps1`: memory, idle CPU and the start times, with the budget tests' records and the app's own log lines, in the job summary; fails above a budget, when a measurement is missing or when the app has to be killed. Its first run opens the welcome page and ends the first run, so the measured run starts with the bar alone. Restart Manager closes the first run, as an installer that uses it would, and `taskkill` without `/f` the measured run; each must quit within 10 s, and one that has to be killed lists its windows in z-order.
@@ -594,8 +607,6 @@ Test support:
   - `check-drive-release.ps1`: a 64 MB VHD attached as a fixed NTFS drive with an item in its Recycle Bin, locked and unlocked (`FSCTL_LOCK_VOLUME`, `FSCTL_UNLOCK_VOLUME`) in a tight loop for a minute while the app runs each of three layouts (a Recycle Bin read every 5 s; a Disk for `C:` and Eject USB; both and a Disk Meter for `C:`), after a baseline without the app (the drive locks, and a file held open on it keeps it from locking); a lock that fails means a reading had the drive open. Under each layout the app's log must also have a line that it watched the drive again after an unlock, and its last line of letting go of the drive or watching it again must be a watch-again, since a drive left let go of is read no more and every lock would then take. The app's log lines that name the drive are kept; a failed lock, or a layout whose log misses either, fails the build.
   - `check-installer.ps1`: the interactive installer's first pages saved as screenshots, then closed; a silent install without elevation (per user, no Program Files, no `HKLM`), the Start Menu shortcut with its AppUserModelID, the app started (`/R`), its first run taking an existing sign-in entry and quitting within 10 s of a `taskkill` without `/f` with its welcome page open; a silent install over the running app and an uninstall while it runs, each of which must close it cleanly: the log has one more clean exit, and the config the welcome page's place, moved just before; the uninstall removing the app, its shortcuts, its registration, the sign-in entry and Task Manager's mark; a second silent install with `/AUTOSTART` writing the entry, and its uninstall removing it.
 - Artifacts, named like the release files: `Infodock_v<version>_win-x64-setup.exe`, `Infodock_v<version>_win-x64` (the portable exe), `_screenshots`, `_memory-check`, `_show-desktop-check`, `_drive-release-check`, `_installer-check`.
-
-`.github/scripts/third-party.py` writes `assets/third-party.tsv` from `cargo tree --target x86_64-pc-windows-msvc --edges normal,no-proc-macro`: the crates the Windows build links, with their licenses.
 
 From Linux, `cargo check-win` runs clippy for the `x86_64-pc-windows-msvc` target over every `#[cfg(windows)]` path without linking; it needs that target and `llvm-rc`.
 
