@@ -4,7 +4,8 @@
 use super::SensorCtx;
 use super::format::{self, Numbers, percent};
 use crate::i18n::t;
-use crate::platform::{file_name, without_extension};
+use crate::look::theme::Theme;
+use crate::platform::{Canvas, PointF, SizeF, TextEngine, file_name, without_extension};
 
 /// How a hint names an app or address the user has a click open: a file by its name without the
 /// extension, as a Shortcut names its target, a web address by its host, and any other address
@@ -33,11 +34,35 @@ pub struct HintBlock {
     pub title: String,
     /// The line under the title: more of a name, or why there are no rows.
     pub note: Option<String>,
+    /// A picture between the title and the rows.
+    pub figure: Option<Box<dyn Figure>>,
     /// What the rows' two values are, where their units do not say it.
     pub heads: Option<[String; 2]>,
     pub rows: Vec<HintRow>,
     /// What a click leads to.
     pub click: Option<HintRow>,
+}
+
+/// A picture in a hint, the Date's calendar, that lays itself out and draws itself in the popup
+/// font and colors. Screen readers get the text around it.
+pub trait Figure {
+    /// Lays it out; returns its size, logical px.
+    fn layout(&mut self, text: &dyn TextEngine, theme: &Theme) -> SizeF;
+    /// Draws it with its top-left corner at `origin`, after [`Figure::layout`].
+    fn draw(&self, canvas: &mut dyn Canvas, origin: PointF, theme: &Theme);
+}
+
+impl PartialEq for dyn Figure {
+    /// Never equal.
+    fn eq(&self, _other: &Self) -> bool {
+        false
+    }
+}
+
+impl std::fmt::Debug for dyn Figure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Figure(..)")
+    }
 }
 
 /// One fact: its label, its value, and beside that the same in another measure, or more of it.
@@ -58,6 +83,11 @@ impl HintBlock {
 
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    pub fn figure(mut self, figure: Box<dyn Figure>) -> Self {
+        self.figure = Some(figure);
         self
     }
 

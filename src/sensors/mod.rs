@@ -51,9 +51,7 @@ use serde_json::{Map, Value};
 use crate::config::legacy::LegacyProps;
 use crate::config::model::Settings;
 use crate::look::theme::Theme;
-use crate::platform::{
-    Bitmap, Canvas, Capability, Locale, Platform, PointF, RectF, SizeF, TextEngine,
-};
+use crate::platform::{Bitmap, Canvas, Capability, Locale, Platform, RectF, TextEngine};
 use crate::sampler::{ChangeSink, Sample, Topic, TopicRequest};
 use schema::PropField;
 
@@ -290,41 +288,11 @@ impl SensorCtx<'_> {
 }
 
 /// The content of a hover hint.
+#[derive(Debug, PartialEq)]
 pub enum HintContent {
     /// Plain text; `\n` breaks lines.
     Text(String),
     Block(hint::HintBlock),
-    /// Content that lays itself out and draws itself, e.g. Date's calendar.
-    Rich(Box<dyn RichHint>),
-}
-
-impl PartialEq for HintContent {
-    /// Rich content is never equal.
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Text(a), Self::Text(b)) => a == b,
-            (Self::Block(a), Self::Block(b)) => a == b,
-            _ => false,
-        }
-    }
-}
-
-impl std::fmt::Debug for HintContent {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Text(text) => f.debug_tuple("Text").field(text).finish(),
-            Self::Block(block) => block.fmt(f),
-            Self::Rich(_) => f.write_str("Rich(..)"),
-        }
-    }
-}
-
-/// A hint that lays itself out and draws itself, in the popup font and colors.
-pub trait RichHint {
-    /// Lays the content out; returns its size, logical px.
-    fn layout(&mut self, text: &dyn TextEngine, theme: &Theme) -> SizeF;
-    /// Draws it with its top-left corner at `origin`, after [`RichHint::layout`].
-    fn draw(&self, canvas: &mut dyn Canvas, origin: PointF, theme: &Theme);
 }
 
 /// A sensor's own menu item id; unique within its type.

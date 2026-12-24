@@ -500,19 +500,6 @@ impl BarSensors {
             .map(|p| (p.x, p.width))
     }
 
-    /// What sensor `id` shows, for screen readers.
-    pub fn value(&self, id: &str, env: &Env) -> String {
-        self.zones
-            .iter()
-            .flatten()
-            .find(|p| p.entry.id == id)
-            .map(|p| {
-                p.error_text()
-                    .unwrap_or_else(|| p.sensor.accessible_value(&env.ctx()))
-            })
-            .unwrap_or_default()
-    }
-
     /// Sensor `id`'s hint; the error while its data cannot be read.
     pub fn hint(&self, id: &str, env: &Env) -> Option<HintContent> {
         let p = self.zones.iter().flatten().find(|p| p.entry.id == id)?;
@@ -1298,11 +1285,11 @@ mod tests {
             sensors.hint("u", &env),
             Some(HintContent::Text(error.into()))
         );
-        assert_eq!(sensors.value("u", &env), error);
-        assert_eq!(
-            sensors.accessible(&env, 28.0, None, |_| "Uptime".into())[0].value,
-            error
-        );
+        let value = |sensors: &BarSensors| {
+            let read = sensors.accessible(&env, 28.0, None, |_| "Uptime".into());
+            read[0].value.clone()
+        };
+        assert_eq!(value(&sensors), error);
         assert_eq!(drawn(&sensors, &theme), "opacity 0.78\npop\n");
         assert!(!sensors.deliver(&denied(), &env, t0 + Duration::from_secs(2)));
         let mut other = theme.clone();
@@ -1317,7 +1304,7 @@ mod tests {
             sensors.hint("u", &env),
             Some(HintContent::Text("2 min".into()))
         );
-        assert_eq!(sensors.value("u", &env), "2 min");
+        assert_eq!(value(&sensors), "2 min");
         assert_eq!(drawn(&sensors, &theme), "");
     }
 

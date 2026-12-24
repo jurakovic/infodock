@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::dates::format_date;
 use super::format::{duration_compact, duration_long};
+use super::hint::HintBlock;
 use super::legacy::{self, LegacyCtx, LegacyKey};
 use super::schema::{FieldKind, Lit, PropField};
 use super::text::shadow_color;
@@ -15,7 +17,7 @@ use super::{
 };
 use crate::config::legacy::{self as encoding, LegacyProps};
 use crate::config::model::FontStyle;
-use crate::i18n::t_args;
+use crate::i18n::t;
 use crate::platform::{Canvas, Font, PointF, TextLayout, TextStyle};
 use crate::sampler::{Sample, Topic, TopicRequest};
 
@@ -234,18 +236,22 @@ impl Sensor for Uptime {
         canvas.draw_text(layout, PointF::new(r.left, y), color);
     }
 
-    fn hint(&self, _cx: &SensorCtx) -> Option<HintContent> {
+    /// When the computer started and the longest it has run; for how long it has now is on the
+    /// bar.
+    fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
         let uptime = self.uptime(Instant::now())?;
-        let mut text = duration_long(uptime);
-        if self.longest > uptime {
-            let longest = duration_long(self.longest);
-            text.push('\n');
-            text.push_str(&t_args(
-                "sensor.uptime.hint.longest",
-                &[("duration", &longest)],
-            ));
-        }
-        Some(HintContent::Text(text))
+        let started = cx.platform.local_time().date_before(uptime);
+        let started = format_date(&cx.locale.long_date, started, cx.locale);
+        let longest = if self.longest > uptime {
+            duration_compact(self.longest)
+        } else {
+            t("sensor.uptime.hint.thisTime")
+        };
+        Some(HintContent::Block(
+            HintBlock::new(t("sensor.uptime.name"))
+                .row(t("sensor.uptime.hint.started"), started)
+                .row(t("sensor.uptime.hint.longest"), longest),
+        ))
     }
 
     fn accessible_value(&self, _cx: &SensorCtx) -> String {
@@ -420,17 +426,24 @@ mod tests {
     }
 
     #[test]
-    fn hint_shows_the_longer_record() {
+    fn hint_shows_the_start_and_the_longer_record() {
+        let h = Harness::new();
+        // 9:05 on Tuesday, 13 October 2026.
+        h.platform.set_time(9, 5, 0);
         let mut sensor = uptime(json!({}), json!({ "longestSecs": 12 * DAY + 3600 + 180 }));
-        with_ctx(|cx| sensor.on_sample(&Topic::Uptime, &sample(4 * 3600 + 12 * 60), cx));
-        let hint = with_ctx(|cx| sensor.hint(cx));
+        assert_eq!(h.hint(sensor.as_ref()), None, "nothing read yet");
+        sensor.on_sample(&Topic::Uptime, &sample(3 * DAY + 4 * 3600), &h.ctx());
         assert_eq!(
-            hint,
-            Some(HintContent::Text(
-                "4 hours, 12 minutes\nLongest uptime: 12 days, 1 hour, 3 minutes".into()
-            ))
+            h.hint(sensor.as_ref()).as_deref(),
+            Some("Uptime, Started: Saturday, October 10, 2026, Longest: 12d 01h 03m")
         );
         assert_eq!(sensor.take_state(), None, "no new record");
+        // Before midnight, and longer than ever.
+        sensor.on_sample(&Topic::Uptime, &sample(13 * DAY + 10 * 3600), &h.ctx());
+        assert_eq!(
+            h.hint(sensor.as_ref()).as_deref(),
+            Some("Uptime, Started: Tuesday, September 29, 2026, Longest: this time")
+        );
     }
 
     #[test]
@@ -438,12 +451,6 @@ mod tests {
         let mut sensor = uptime(json!({}), json!({ "longestSecs": DAY }));
         with_ctx(|cx| sensor.on_sample(&Topic::Uptime, &sample(DAY + 60), cx));
         assert_eq!(sensor.take_state(), None, "only a minute longer");
-        let hint = with_ctx(|cx| sensor.hint(cx));
-        assert_eq!(
-            hint,
-            Some(HintContent::Text("1 day, 1 minute".into())),
-            "no record line"
-        );
         with_ctx(|cx| sensor.on_sample(&Topic::Uptime, &sample(DAY + 600), cx));
         let state = sensor.take_state().expect("ten minutes longer");
         assert_eq!(state[LONGEST], json!(DAY + 600));

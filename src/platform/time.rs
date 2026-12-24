@@ -30,6 +30,11 @@ pub fn days_in_month(year: i32, month: u8) -> u8 {
     }
 }
 
+/// The number of days in `year`.
+pub fn days_in_year(year: i32) -> u16 {
+    if is_leap(year) { 366 } else { 365 }
+}
+
 impl Date {
     /// The date, if it exists.
     pub fn new(year: i32, month: u8, day: u8) -> Option<Self> {
@@ -119,6 +124,15 @@ impl LocalTime {
         }
     }
 
+    /// The day it was `seconds` ago, by this clock: an hour it skipped or repeated since then
+    /// for daylight saving time is not made up for.
+    pub fn date_before(&self, seconds: u64) -> Date {
+        let (hour, minute) = (i64::from(self.hour), i64::from(self.minute));
+        let now = self.date.days() * 86_400 + hour * 3600 + minute * 60 + i64::from(self.second);
+        let then = now.saturating_sub_unsigned(seconds);
+        Date::from_days(then.div_euclid(86_400))
+    }
+
     /// How long until just after the next second starts (aligned, no polling).
     pub fn until_next_second(&self) -> Duration {
         Duration::from_millis(u64::from(1000 - self.millis.min(999))) + BOUNDARY_MARGIN
@@ -162,6 +176,7 @@ mod tests {
         assert_eq!(date(2026, 1, 1).day_of_year(), 1);
         assert_eq!(date(2026, 12, 31).day_of_year(), 365);
         assert_eq!(date(2024, 12, 31).day_of_year(), 366);
+        assert_eq!((days_in_year(2024), days_in_year(2026)), (366, 365));
     }
 
     #[test]
@@ -171,6 +186,9 @@ mod tests {
         assert_eq!((t.hour, t.minute, t.second, t.millis), (1, 2, 3, 250));
         assert_eq!(t.until_next_second(), Duration::from_millis(770));
         assert_eq!(t.until_next_minute(), Duration::from_millis(56_770));
+        assert_eq!(t.date_before(3723), date(2026, 10, 13));
+        assert_eq!(t.date_before(3724), date(2026, 10, 12));
+        assert_eq!(t.date_before(3 * 86_400), date(2026, 10, 10));
         let before_1970 = LocalTime::from_unix(-1, 0);
         assert_eq!(before_1970.date, date(1969, 12, 31));
         assert_eq!(before_1970.second, 59);

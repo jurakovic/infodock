@@ -59,12 +59,10 @@ impl BarLogic {
         let (Some(content), Some(anchor)) = (self.sensors.hint(id, &env), self.anchor(id)) else {
             return false;
         };
-        // What screen readers read of it: its text, or for a rich hint (a calendar) the
-        // sensor's value.
+        // What screen readers read of it.
         let name = match &content {
             crate::sensors::HintContent::Text(text) => hint::spoken(text),
             crate::sensors::HintContent::Block(block) => block.spoken(),
-            crate::sensors::HintContent::Rich(_) => self.sensors.value(id, &env),
         };
         let Some(hint) = Prepared::new(content, self.text.as_ref(), &anchor, &self.theme) else {
             return false;

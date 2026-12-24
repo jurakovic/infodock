@@ -673,7 +673,8 @@ mod tests {
         for _ in 0..RUNS {
             let began = Instant::now();
             let content = sensors.hint(&date, &env).expect("a hint");
-            assert!(matches!(content, HintContent::Rich(_)), "a calendar");
+            let calendar = matches!(&content, HintContent::Block(b) if b.figure.is_some());
+            assert!(calendar, "a calendar");
             let hint = Prepared::new(content, text.as_ref(), &anchor, &theme).expect("not empty");
             let window = hint.frame.window;
             let (w, h) = (
@@ -1354,14 +1355,14 @@ mod tests {
             }
         }
 
-        // Hints: a block with all its parts above a bottom bar, one below a top bar, and
-        // Date's calendar (a rich hint).
+        // Hints: one with a line under its title and two named values in a row, above a bottom
+        // bar and below a top bar, and Date's, with its calendar.
         use crate::bar::hint::Prepared;
         use crate::bar::placement::Anchor;
         use crate::platform::time::Date;
         use crate::platform::{Locale, RectF};
         use crate::sensors::HintContent;
-        use crate::sensors::date::MonthCalendar;
+        use crate::sensors::date::hint_block;
         use crate::sensors::hint::{HintBlock, HintRow};
         for (name, settings, os, edge, calendar) in [
             ("hint-modern", Settings::modern(), dark, Edge::Bottom, false),
@@ -1394,17 +1395,18 @@ mod tests {
                     scale,
                     edge,
                 };
-                let content = if calendar {
+                let row = |label: &str, value: &str, detail: Option<&str>| HintRow {
+                    label: label.into(),
+                    value: value.into(),
+                    detail: detail.map(str::to_owned),
+                };
+                let block = if calendar {
                     let today = Date::new(2026, 10, 13).expect("a date");
-                    let names = Locale::en_us().weekdays_short;
-                    HintContent::Rich(Box::new(MonthCalendar::new(today, 0, names)))
+                    let mut block = hint_block(today, Some(0), &Locale::en_us());
+                    block.click = Some(row("Click", "Windows Settings", None));
+                    block
                 } else {
-                    let row = |label: &str, value: &str, detail: Option<&str>| HintRow {
-                        label: label.into(),
-                        value: value.into(),
-                        detail: detail.map(str::to_owned),
-                    };
-                    HintContent::Block(HintBlock {
+                    HintBlock {
                         title: "Wi-Fi".into(),
                         note: Some("Intel(R) Wi-Fi 6E AX211".into()),
                         heads: Some(["Now".into(), "Full height".into()]),
@@ -1413,8 +1415,10 @@ mod tests {
                             row("Send", "86.0 KiB/s", Some("2.3 MiB/s")),
                         ],
                         click: Some(row("Click", "Network Connections", None)),
-                    })
+                        ..HintBlock::default()
+                    }
                 };
+                let content = HintContent::Block(block);
                 let hint =
                     Prepared::new(content, text.as_ref(), &anchor, &theme).expect("not empty");
                 let width = (hint.frame.window.width() * scale).round() as u32;

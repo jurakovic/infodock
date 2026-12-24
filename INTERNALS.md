@@ -96,7 +96,7 @@ src/
     ops.rs, import.rs   the operations Settings uses; imported sensors checked by their types
     legacy.rs       legacy properties to props
     format.rs, color.rs, dates.rs   formatting, colors and the dynamic ramp, dates in the locale's patterns
-    hint.rs         what a hint's block holds: title, note, rows, what a click leads to
+    hint.rs         what a hint's block holds: title, note, figure, rows, what a click leads to
     popup.rs, drop.rs   the Popup trait; the sensor a drop makes, drops onto sensors
     placeholder.rs  unknown and unsupported types
     test_support.rs the sensor tests' Harness
@@ -259,7 +259,7 @@ So the center zone is centered on what it shows, from its first sensor's left ed
 ### Input
 
 - **Pointer** (`bar/interact.rs`, `bar/thread/pointer.rs`): presses, clicks and the Lock rules (`clicksWhenLocked`), the reorder drag (4 px threshold, the placer line, the move index counted with the sensor already removed), moving and resizing a floating bar. A sensor's click returns a `ClickResult`: nothing, handled, a confirmation the bar asks, or a popup the bar shows.
-- **Hover** (`bar/thread/hover.rs`, `bar/hint.rs`): the hint after its show delay; `HintContent` is a block (see [Hints and popups](#hints-and-popups)), text (lines split at `\n`) or rich (a sensor draws it, e.g. the calendar).
+- **Hover** (`bar/thread/hover.rs`, `bar/hint.rs`): the hint after its show delay; `HintContent` is a block (see [Hints and popups](#hints-and-popups)) or text (lines split at `\n`).
 - **Menus** (`bar/menus.rs`, `bar/thread/menu.rs`, `bar/tray.rs`): the bar's, each sensor's (its `menu()` items added) and the tray's, as native menus, which show each label as it is, an `&` in a drive's name included.
 - **Keyboard** (`bar/focus.rs`, pure; `bar/thread/keyboard.rs`): see [Accessibility](#accessibility).
 - **Drops from other apps** (`bar/drop.rs`, `bar/thread/external_drop.rs`, `platform/windows/droptarget.rs`): an `IDropTarget` registered on the bar window reads `CF_HDROP` paths and URLs. Over a sensor that takes the items (`Sensor::drop_action`), it is highlighted (`Theme::drop_target`) and a floating hint says what would happen; elsewhere the placer shows where new sensors would go (`sensors/drop.rs` makes them: a Folder Menu for a folder, a Disk for a drive, a Shortcut for a file or URL).
@@ -268,14 +268,15 @@ So the center zone is centered on what it shows, from its first sensor's left ed
 
 `bar/placement.rs` (pure) puts a hint or popup beside the bar, away from the nearer screen edge for a floating bar, within the monitor: at least `Theme::pad`, the space at the bar's ends, from its edges, so one with no room to be centered on a docked bar's first or last sensor lines up with it. `bar/hint.rs` frames both in the same bubble with a pointer: `Theme::hint_pad` around a hint's content (12 px at the sides, 8 px above and below), `Theme::popup_pad` around a popup's (8 px, no less than the corners' radius); it is at least 40 px wide, so that a hint of a letter or two still looks like a bubble, with its content centered. The shadow and the pointer, which are not on the 4 px grid, take whole physical px beside the bubble, so it starts on one at every scale, and a popup's content does too; a popup is as large as a whole number of them (`PopupCtx::whole_px`), and its rows, their bands and the lines between are drawn on them, also while the list scrolls or slides. A popup (`sensors/popup.rs`, `bar/popup.rs`, `platform/windows/popup.rs`) is a `Box<dyn Popup>` a click returned: it lays itself out in the room beside the bar, draws into the popup window and gets its input as `PopupInput`; folder listings and icons arrive from workers.
 
-A hint that says more than a name is a `HintBlock` (`sensors/hint.rs`), which `bar/hint_block.rs` lays out the same way for every sensor:
+A hint with readings, or that can have a line under a name (Disk, Eject USB), is a `HintBlock` (`sensors/hint.rs`), which `bar/hint_block.rs` lays out the same way for every sensor. The others are plain text: a name or a date, a message (an unknown type's, a failed reading's, *Choose a target in Properties*, an action this computer doesn't offer), the whole of a cut Text, what a drop would do. A block has:
 
 - **Title**: the thing itself in full, where the bar has a short name for it or the user's own title, in the popup font at weight 600, or its own if that is heavier; as plain as any line where nothing stands under it.
 - **Note**, a line under it: more of a name, or why there are no rows.
-- **Rows**: a label at the left edge, and a value, with a second one beside it that says the same in another measure or more of it, at the right edge. So the decimals of sizes stand under each other, and what is left of the width lies between label and value. Columns are at least 16 px apart; digits are tabular. `heads` names the two values where their units don't. `HintBlock::usage` gives the rows of everything that fills up: used, left and the total they add up to.
+- **Figure**: a picture that lays itself out and draws itself (`Figure`), in the middle: the Date's month calendar.
+- **Rows**: a label at the left edge, and a value, with a second one beside it that says the same in another measure or more of it, at the right edge. So the decimals of sizes in one unit stand under each other, and what is left of the width lies between label and value. Columns are at least 16 px apart; digits are tabular. `heads` names the two values where their units don't. `HintBlock::usage` gives the rows of everything that fills up: used, left and the total they add up to.
 - **Click**: under a line, as a popup's footer is, the name of what a click leads to, only while a click would reach the sensor (`SensorCtx::clicks`).
 
-A block says what the bar has no room for, and repeats what the bar shows only where the other values need it. The hint window's title, which screen readers read, is the block in one line (`HintBlock::spoken`).
+A block says what the bar has no room for, and repeats what the bar shows only where the other values need it. The hint window's title, which screen readers read, is the block in one line without the figure (`HintBlock::spoken`).
 
 ### Animation, shadow, material
 

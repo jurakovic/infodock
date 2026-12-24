@@ -1,5 +1,5 @@
 //! `date` — today's date: the day large with month and year small beside it, or
-//! one line from the locale's patterns; a month calendar as its hint.
+//! one line from the locale's patterns; a month calendar in its hint.
 
 use std::time::Instant;
 
@@ -7,16 +7,17 @@ use serde::Deserialize;
 
 use super::common::two_line;
 use super::dates::format_date;
+use super::hint::{Figure, HintBlock, app_name};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::text::shadow_color;
 use super::{
-    Category, ClickResult, DrawCtx, HintContent, LayoutCtx, Props, RichHint, Sensor, SensorCtx,
-    SensorType, State, typed,
+    Category, ClickResult, DrawCtx, HintContent, LayoutCtx, Props, Sensor, SensorCtx, SensorType,
+    State, typed,
 };
-use crate::i18n::t_args;
+use crate::i18n::{t, t_args};
 use crate::look::theme::{GRID, Theme};
-use crate::platform::time::{Date, days_in_month};
+use crate::platform::time::{Date, days_in_month, days_in_year};
 use crate::platform::{
     Brush, Canvas, Font, Locale, PointF, RectF, Shape, SizeF, TextEngine, TextLayout, TextStyle,
 };
@@ -299,17 +300,30 @@ impl DateSensor {
         self.today = Some(now.date);
         changed
     }
+}
 
-    fn footer(today: Date) -> String {
-        let (_, week) = today.iso_week();
-        t_args(
-            "sensor.date.hint.week",
-            &[
-                ("week", &week.to_string()),
-                ("day", &today.day_of_year().to_string()),
-            ],
-        )
-    }
+/// The hint for `today`: the day in full, whichever parts of it the bar shows, the month's
+/// calendar where `first_day` says which day its weeks start with, and where in the year it is.
+pub fn hint_block(today: Date, first_day: Option<u8>, locale: &Locale) -> HintBlock {
+    let block = HintBlock::new(format_date(&locale.long_date, today, locale));
+    let block = match first_day {
+        Some(first_day) => {
+            let names = locale.weekdays_short.clone();
+            block.figure(Box::new(MonthCalendar::new(today, first_day, names)))
+        }
+        None => block,
+    };
+    let (_, week) = today.iso_week();
+    let day = t_args(
+        "sensor.date.hint.dayOf",
+        &[
+            ("day", &today.day_of_year().to_string()),
+            ("days", &days_in_year(today.year).to_string()),
+        ],
+    );
+    block
+        .row(t("sensor.date.hint.week"), week.to_string())
+        .row(t("sensor.date.hint.day"), day)
 }
 
 fn big_style(theme: &Theme) -> TextStyle {
@@ -395,16 +409,20 @@ impl Sensor for DateSensor {
     }
 
     fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
-        let today = self.today?;
         let first_day = match self.props.calendar {
-            Calendar::None => return Some(HintContent::Text(Self::footer(today))),
-            Calendar::Monday => 0,
-            Calendar::Sunday => 6,
+            Calendar::None => None,
+            Calendar::Monday => Some(0),
+            Calendar::Sunday => Some(6),
         };
-        let names = cx.locale.weekdays_short.clone();
-        Some(HintContent::Rich(Box::new(MonthCalendar::new(
-            today, first_day, names,
-        ))))
+        let block = hint_block(self.today?, first_day, cx.locale);
+        let app = cx.settings.apps.calendar.trim();
+        Some(HintContent::Block(block.click(cx, || {
+            if app.is_empty() {
+                t("sensor.hint.windowsSettings")
+            } else {
+                app_name(app)
+            }
+        })))
     }
 
     fn clickable(&self, _cx: &SensorCtx) -> bool {
@@ -442,9 +460,8 @@ impl Sensor for DateSensor {
 }
 
 /// The month calendar: short weekday names from the chosen first day, the weeks
-/// with the day numbers under them, weekends in the strong color, today on a disc, and the
-/// week and day of the year below.
-pub struct MonthCalendar {
+/// with the day numbers under them, weekends in the strong color and today on a disc.
+struct MonthCalendar {
     today: Date,
     /// 0 = Monday … 6 = Sunday.
     first_day: u8,
@@ -458,17 +475,15 @@ struct Laid {
     header: Vec<TextLayout>,
     /// (row from 0, column, number).
     days: Vec<(usize, usize, TextLayout)>,
-    footer: TextLayout,
     column: f32,
     row: f32,
-    weeks: usize,
 }
 
 /// What a row has beyond its line of text, and a column on each side of its widest text.
 const CELL_PAD: f32 = GRID;
 
 impl MonthCalendar {
-    pub fn new(today: Date, first_day: u8, names: [String; 7]) -> Self {
+    fn new(today: Date, first_day: u8, names: [String; 7]) -> Self {
         Self {
             today,
             first_day: first_day % 7,
@@ -483,7 +498,7 @@ impl MonthCalendar {
     }
 }
 
-impl RichHint for MonthCalendar {
+impl Figure for MonthCalendar {
     fn layout(&mut self, text: &dyn TextEngine, theme: &Theme) -> SizeF {
         let style = TextStyle::new(&theme.popup_font, theme.popup_font_size).tabular();
         let header: Vec<TextLayout> = (0..7)
@@ -512,18 +527,12 @@ impl RichHint for MonthCalendar {
             })
             .collect();
         let weeks = (offset + count).div_ceil(7);
-        let footer = text.layout(&DateSensor::footer(self.today), &style);
-        let size = SizeF::new(
-            (7.0 * column).max(footer.width()),
-            row * (1 + weeks) as f32 + row / 2.0 + footer.height(),
-        );
+        let size = SizeF::new(7.0 * column, row * (1 + weeks) as f32);
         self.laid = Some(Laid {
             header,
             days,
-            footer,
             column,
             row,
-            weeks,
         });
         size
     }
@@ -568,12 +577,6 @@ impl RichHint for MonthCalendar {
             }
             canvas.draw_text(layout, point, ink);
         }
-        let footer_y = origin.y + (1 + l.weeks) as f32 * l.row + l.row / 2.0;
-        canvas.draw_text(
-            &l.footer,
-            PointF::new(origin.x, snap(footer_y)),
-            theme.popup_text,
-        );
     }
 }
 
@@ -716,17 +719,42 @@ mod tests {
         assert!(!date.on_wake(start, &h.ctx()), "the same day");
     }
 
-    #[test]
-    fn calendar_hint() {
-        let h = harness();
-        let mut date = sensor(json!({}));
+    /// The block of `date`'s hint.
+    fn hint(h: &Harness, stored: serde_json::Value) -> HintBlock {
+        let mut date = sensor(stored);
         date.on_wake(Instant::now(), &h.ctx());
-        let Some(HintContent::Rich(mut calendar)) = date.hint(&h.ctx()) else {
-            panic!("a calendar");
-        };
+        match date.hint(&h.ctx()) {
+            Some(HintContent::Block(block)) => block,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn hint_names_the_day_and_its_place_in_the_year() {
+        let mut h = harness();
+        let day = "Tuesday, October 13, 2026, Week: 42, Day of the year: 286 of 365";
+        let block = hint(&h, json!({ "year": "none", "calendar": "none" }));
+        assert!(block.figure.is_none());
+        assert_eq!(block.spoken(), format!("{day}, Click: Windows Settings"));
+        h.settings.apps.calendar = "https://calendar.example.com/me".into();
+        let block = hint(&h, json!({}));
+        assert!(block.figure.is_some());
+        assert_eq!(
+            block.spoken(),
+            format!("{day}, Click: calendar.example.com")
+        );
+        h.lock_clicks();
+        assert_eq!(hint(&h, json!({})).spoken(), day);
+    }
+
+    #[test]
+    fn calendar() {
+        let h = harness();
+        let mut calendar = hint(&h, json!({})).figure.expect("a calendar");
         let size = calendar.layout(&FixedMetrics, &h.theme);
-        // October 2026 starts on a Thursday: 5 weeks from Monday; columns as wide as a row is tall.
-        assert!(size.width >= 7.0 * 19.0, "{size:?}");
+        // October 2026 starts on a Thursday: 5 weeks from Monday under the names, rows of 19 px;
+        // columns of 26 px, 8 px wider than "Mon".
+        assert_eq!(size, SizeF::new(7.0 * 26.0, 6.0 * 19.0));
         let mut canvas = RecordingCanvas::new(1.0);
         calendar.draw(&mut canvas, PointF::new(0.0, 0.0), &h.theme);
         let dump = canvas.dump();
@@ -736,7 +764,7 @@ mod tests {
             ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         );
         assert_eq!(texts[7], "1");
-        assert_eq!(texts.last(), Some(&"Week 42, Day 286"));
+        assert_eq!(texts.last(), Some(&"31"));
         // Today (the 13th, a Tuesday, in the third week) on a round disc in the strong color, as
         // tall as its row (19 px) and in the middle of its column (26 px), the number in the
         // middle of it in the background color.
@@ -762,22 +790,13 @@ mod tests {
             "{dump}"
         );
 
-        // From Sunday; without a calendar only the week line.
-        let mut date = sensor(json!({ "calendar": "sunday" }));
-        date.on_wake(Instant::now(), &h.ctx());
-        let Some(HintContent::Rich(mut calendar)) = date.hint(&h.ctx()) else {
-            panic!("a calendar");
-        };
+        // From Sunday.
+        let calendar = hint(&h, json!({ "calendar": "sunday" })).figure;
+        let mut calendar = calendar.expect("a calendar");
         calendar.layout(&FixedMetrics, &h.theme);
         let mut canvas = RecordingCanvas::new(1.0);
         calendar.draw(&mut canvas, PointF::new(0.0, 0.0), &h.theme);
         assert!(canvas.dump().starts_with("text \"Sun\""));
-        let mut date = sensor(json!({ "calendar": "none" }));
-        date.on_wake(Instant::now(), &h.ctx());
-        assert_eq!(
-            date.hint(&h.ctx()),
-            Some(HintContent::Text("Week 42, Day 286".into()))
-        );
     }
 
     #[test]

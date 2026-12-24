@@ -91,7 +91,6 @@ impl Harness {
         Some(match sensor.hint(&self.ctx())? {
             HintContent::Text(text) => text,
             HintContent::Block(block) => block.spoken(),
-            HintContent::Rich(_) => panic!("a rich hint"),
         })
     }
 

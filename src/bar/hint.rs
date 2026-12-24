@@ -14,8 +14,8 @@ use crate::look::theme::{GRID, Theme};
 use crate::platform::{
     Brush, Canvas, Color, PointF, Rect, RectF, Shape, SizeF, TextEngine, TextLayout, TextStyle,
 };
+use crate::sensors::HintContent;
 use crate::sensors::popup::PopupAlign;
-use crate::sensors::{HintContent, RichHint};
 
 /// The narrowest bubble, for a hint of a letter or two: its pointer takes a third of the width
 /// at most, so it still looks like a bubble.
@@ -62,7 +62,6 @@ impl HintText {
 pub enum HintBody {
     Text(HintText),
     Block(BlockLayout),
-    Rich(Box<dyn RichHint>, SizeF),
 }
 
 impl HintBody {
@@ -71,11 +70,7 @@ impl HintBody {
         match content {
             HintContent::Text(text) if text.is_empty() => None,
             HintContent::Text(text) => Some(Self::Text(HintText::new(&text, engine, theme))),
-            HintContent::Block(block) => Some(Self::Block(BlockLayout::new(&block, engine, theme))),
-            HintContent::Rich(mut rich) => {
-                let size = rich.layout(engine, theme);
-                Some(Self::Rich(rich, size))
-            }
+            HintContent::Block(block) => Some(Self::Block(BlockLayout::new(block, engine, theme))),
         }
     }
 
@@ -83,7 +78,6 @@ impl HintBody {
         match self {
             Self::Text(text) => text.size,
             Self::Block(block) => block.size(),
-            Self::Rich(_, size) => *size,
         }
     }
 
@@ -91,7 +85,6 @@ impl HintBody {
         match self {
             Self::Text(text) => text.draw(canvas, origin, theme.popup_text),
             Self::Block(block) => block.draw(canvas, origin, theme),
-            Self::Rich(rich, _) => rich.draw(canvas, origin, theme),
         }
     }
 }
