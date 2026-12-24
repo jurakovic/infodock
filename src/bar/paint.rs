@@ -8,8 +8,13 @@ use crate::look::skins;
 use crate::look::theme::Theme;
 use crate::platform::{Bitmap, Canvas, OsAppearance, PlatformError, RectF, SizeF};
 
-/// The hover highlight multiplies the background opacity by up to this.
-const HIGHLIGHT_GAIN: f32 = 1.7;
+/// How opaque the background is, `opacity` without the hover highlight, which takes away up to
+/// half of what shows through it. So the change shows at every opacity, a clear bar included,
+/// and is largest where the text needs it most: at the default opacity the text then reads over
+/// whatever is behind the bar.
+fn highlighted(opacity: f32, highlight: f32) -> f32 {
+    1.0 - (1.0 - opacity) * (1.0 - 0.5 * highlight)
+}
 
 /// Draws the bar's background into a cleared canvas of `size` logical px: `skin`, the classic
 /// theme's rendered skin (`bar/skins`), or else the background color. `highlight` (0–1) is how
@@ -23,8 +28,7 @@ pub(super) fn paint_bar(
     skin: Option<&Bitmap>,
 ) {
     let background = theme.bar_background;
-    let gain = 1.0 + (HIGHLIGHT_GAIN - 1.0) * highlight;
-    let opacity = (background.a * gain).min(1.0);
+    let opacity = highlighted(background.a, highlight);
     match skin {
         // The opacity applies to the skin only, not to the sensors.
         Some(skin) => canvas.draw_bitmap(skin, RectF::from_size(size), opacity),
@@ -101,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn hover_highlight_strengthens_the_background() {
+    fn hover_highlight_takes_away_half_of_what_shows_through() {
         let fill = |opacity: Option<u32>, highlight: f32| {
             let mut s = Settings::modern();
             s.background.opacity = opacity;
@@ -111,11 +115,39 @@ mod tests {
             paint_bar(&mut canvas, size, &theme, Edge::Bottom, highlight, None);
             canvas.dump().lines().next().unwrap_or_default().to_owned()
         };
-        // Fully in: 50 % × 1.7 = 85 %; 80 % × 1.7, capped at 100 %. Halfway at 40 %:
-        // 40 % × 1.35 = 54 %.
-        assert_eq!(fill(None, 1.0), "fill rect 0,0 100×28 #1C1C1F/85%");
-        assert_eq!(fill(Some(80), 1.0), "fill rect 0,0 100×28 #1C1C1F");
-        assert_eq!(fill(Some(40), 0.5), "fill rect 0,0 100×28 #1C1C1F/54%");
+        assert_eq!(fill(None, 1.0), "fill rect 0,0 100×28 #1C1C1F/75%");
+        assert_eq!(fill(Some(80), 1.0), "fill rect 0,0 100×28 #1C1C1F/90%");
+        assert_eq!(fill(Some(0), 1.0), "fill rect 0,0 100×28 #1C1C1F/50%");
+        assert_eq!(fill(Some(100), 1.0), "fill rect 0,0 100×28 #1C1C1F");
+        // Halfway in, a quarter of it.
+        assert_eq!(fill(Some(40), 0.5), "fill rect 0,0 100×28 #1C1C1F/55%");
+        assert_eq!(fill(Some(40), 0.0), "fill rect 0,0 100×28 #1C1C1F/40%");
+    }
+
+    /// WCAG's 4.5:1, at the default opacity, over the worst there can be behind the bar: the
+    /// text's own color. Without the highlight only the light bar's text has it.
+    #[test]
+    fn with_the_highlight_the_text_reads_over_anything() {
+        let light = OsAppearance {
+            dark: false,
+            ..OsAppearance::default()
+        };
+        for (settings, os) in [
+            (Settings::modern(), OsAppearance::default()),
+            (Settings::modern(), light),
+            (Settings::default(), OsAppearance::default()),
+        ] {
+            let theme = Theme::resolve(&settings, os);
+            let text = theme.sensor_text;
+            let bar = theme.bar_background;
+            assert_eq!(bar.a, 0.5);
+            let contrast = |highlight| {
+                let drawn = bar.with_alpha(highlighted(bar.a, highlight)).over(text);
+                text.contrast(drawn)
+            };
+            assert!(contrast(1.0) >= 4.5, "{bar:?}: {}", contrast(1.0));
+            assert_eq!(contrast(0.0) >= 4.5, !theme.dark_backdrop());
+        }
     }
 
     #[test]
@@ -139,7 +171,7 @@ mod tests {
         paint_bar(&mut canvas, size, &theme, Edge::Bottom, 1.0, skin.as_ref());
         assert_eq!(
             canvas.dump(),
-            "bitmap 150×38 into 0,0 100×25 opacity 0.85\n"
+            "bitmap 150×38 into 0,0 100×25 opacity 0.75\n"
         );
     }
 
