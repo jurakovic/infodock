@@ -153,7 +153,8 @@ def linked_crates() -> dict:
     """The crates the Windows build links: (name, version) to license."""
     tree = subprocess.run(
         [
-            "cargo", "tree", "--locked", "--target", TARGET,
+            # CI asks cargo for color, which marks a crate listed before with it.
+            "cargo", "tree", "--color", "never", "--locked", "--target", TARGET,
             "--edges", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}\t{l}",
         ],
         check=True,
