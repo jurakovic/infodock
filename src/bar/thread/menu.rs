@@ -6,15 +6,12 @@ impl BarLogic {
     /// The bar or sensor menu at `at`, and what its command does.
     pub(super) fn context_menu(&mut self, window: &dyn BarWindow, at: PointF) {
         let hit = self.sensors.hit(at.x);
-        // New sensors go after the sensor, or to the zone under the pointer.
+        // New sensors go after the sensor, or to the place nearest to the pointer.
         let place = match &hit {
             Some(h) => (h.zone, h.index + 1),
             None => {
-                let zone = interact::zone_at(at.x, self.sensors.bar_width());
-                (
-                    zone,
-                    interact::insertion_index(zone, self.sensors.len(zone)),
-                )
+                let target = self.place_at(at.x);
+                (target.zone, target.insertion)
             }
         };
         self.menu(window, hit, place, None);

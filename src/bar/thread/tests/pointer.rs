@@ -262,7 +262,7 @@ fn locked_alt_only_bar_ignores_presses_without_alt() {
 fn dragging_moves_a_sensor() {
     let (mut logic, window, host, config) = bar(Settings::default());
     let logo = config.layout.center[0].id.clone();
-    // Drop the logo on the empty right part of the left third: after the left zone's last.
+    // Drop the logo on the empty part nearer to the left zone: after its last sensor.
     assert!(
         drag_to(&mut logic, &window, LOGO, PointF::new(350.0, 14.0)),
         "placer drawn"

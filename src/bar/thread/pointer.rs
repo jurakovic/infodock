@@ -125,16 +125,10 @@ impl BarLogic {
             }
             return;
         }
-        if let Some(drag) = &mut self.drag {
-            let target = interact::drop_target(
-                at.x,
-                &self.sensors.spans(),
-                self.sensors.bar_width(),
-                self.theme.pad,
-                self.theme.gap,
-            );
-            if drag.target != Some(target) {
-                drag.target = Some(target);
+        if self.drag.is_some() {
+            let target = Some(self.place_at(at.x));
+            if let Some(drag) = self.drag.as_mut().filter(|d| d.target != target) {
+                drag.target = target;
                 window.invalidate();
             }
             return;
@@ -186,6 +180,17 @@ impl BarLogic {
         } else {
             PopupCursor::Arrow
         }
+    }
+
+    /// Where a sensor dropped or added at `x` goes.
+    pub(super) fn place_at(&self, x: f32) -> DropTarget {
+        interact::drop_target(
+            x,
+            &self.sensors.spans(),
+            self.sensors.bar_width(),
+            self.theme.pad,
+            self.theme.gap,
+        )
     }
 
     /// Starts dragging `id` from `source`; the sensor stays dimmed in place and a placer shows

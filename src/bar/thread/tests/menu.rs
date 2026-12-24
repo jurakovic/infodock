@@ -39,16 +39,25 @@ fn tools_import_and_export_through_the_host() {
 }
 
 #[test]
-fn bar_menu_inserts_by_zone() {
+fn bar_menu_inserts_at_the_nearest_place() {
     let (mut logic, window, host, _) = bar(Settings::default());
-    // Left third, right of the three placeholders: appended.
+    // Nearer to the left zone's three sensors than to the logo: after them.
     right_click(
         &mut logic,
         &window,
         PointF::new(350.0, 14.0),
         MenuCommand::NewSensor,
     );
-    // Right third, left of Date and Time: first in the zone.
+    // At the logo's left, and at its right.
+    for x in [LOGO.x - 80.0, LOGO.x + 80.0] {
+        right_click(
+            &mut logic,
+            &window,
+            PointF::new(x, 14.0),
+            MenuCommand::NewSensor,
+        );
+    }
+    // Nearer to Date and Time: before them.
     right_click(
         &mut logic,
         &window,
@@ -71,6 +80,8 @@ fn bar_menu_inserts_by_zone() {
         host.calls(),
         [
             "open new?zone=left&index=3",
+            "open new?zone=center&index=0",
+            "open new?zone=center&index=1",
             "open new?zone=right&index=0",
             "open general",
             "change settings",

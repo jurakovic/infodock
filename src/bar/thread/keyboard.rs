@@ -82,10 +82,7 @@ impl BarLogic {
         // The bar menu's new sensors go to the end of the left zone.
         let place = match &hit {
             Some(h) => (h.zone, h.index + 1),
-            None => (
-                Zone::Left,
-                interact::insertion_index(Zone::Left, self.sensors.len(Zone::Left)),
-            ),
+            None => (Zone::Left, self.sensors.len(Zone::Left)),
         };
         let near = match &hit {
             Some(h) => self

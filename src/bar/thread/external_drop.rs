@@ -30,13 +30,7 @@ impl BarLogic {
         at: PointF,
         drag: DragInfo,
     ) -> DropEffect {
-        let target = interact::drop_target(
-            at.x,
-            &self.sensors.spans(),
-            self.sensors.bar_width(),
-            self.theme.pad,
-            self.theme.gap,
-        );
+        let target = self.place_at(at.x);
         let hit = self.sensors.hit(at.x).map(|h| h.entry.id);
         let Some(external) = self.external.as_mut() else {
             return DropEffect::None;

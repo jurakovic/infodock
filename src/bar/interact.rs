@@ -1,4 +1,4 @@
-//! Pointer rules on the bar: presses, clicks, and where a reorder drag drops.
+//! Pointer rules on the bar: presses, clicks, and where a sensor dropped or added goes.
 //! The Lock rules for clicks are the config's (`Settings::clicks_allowed`).
 
 use crate::config::model::Zone;
@@ -7,40 +7,21 @@ use crate::platform::PointF;
 /// Moving farther than this (logical px) from the press starts a drag instead of a click.
 const DRAG_THRESHOLD: f32 = 4.0;
 
-/// The zone under `x` when no sensor is: by thirds of the bar.
-pub fn zone_at(x: f32, bar_width: f32) -> Zone {
-    if x < bar_width / 3.0 {
-        Zone::Left
-    } else if x < bar_width * 2.0 / 3.0 {
-        Zone::Center
-    } else {
-        Zone::Right
-    }
-}
-
-/// Where a new sensor goes in `zone` when not inserted next to a sensor: at the
-/// end, except in the right zone, where it goes first (next to the center).
-pub fn insertion_index(zone: Zone, len: usize) -> usize {
-    match zone {
-        Zone::Left | Zone::Center => len,
-        Zone::Right => 0,
-    }
-}
-
-/// Where a dragged sensor would land.
+/// Where a sensor dropped or added on the bar goes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DropTarget {
     pub zone: Zone,
-    /// The insertion point in `zone`, counted with the dragged sensor still in place.
+    /// The insertion point in `zone`, counted with a dragged sensor still in place.
     pub insertion: usize,
     /// The center of the placer line, logical px.
     pub placer_x: f32,
 }
 
-/// The drop target for the pointer at `x`, given each zone's sensors as `(x, width)` in
-/// visual order: over a sensor, before it on its left half and after it on its
-/// right half (the center zone first, as it is drawn on top); elsewhere the zone by thirds, at
-/// its insertion point.
+/// The place nearest to the pointer at `x`, of all a sensor can go to: before, between and after
+/// each zone's sensors, given as `(x, width)` in visual order, and where an empty zone starts. So
+/// a sensor is split in its middle and the space between two zones in its middle, wherever
+/// that is. Where zones overlap, the sensor under the pointer counts, the center one first, as
+/// it is drawn on top.
 pub fn drop_target(
     x: f32,
     zones: &[Vec<(f32, f32)>; 3],
@@ -49,40 +30,44 @@ pub fn drop_target(
     gap: f32,
 ) -> DropTarget {
     const ORDER: [Zone; 3] = [Zone::Center, Zone::Left, Zone::Right];
+    let place = |zone: Zone, insertion: usize| {
+        let sensors = &zones[zone as usize];
+        let before = insertion.checked_sub(1).and_then(|i| sensors.get(i));
+        let placer_x = match (before, sensors.first()) {
+            (Some(&(left, width)), _) => left + width + gap / 2.0,
+            (None, Some(&(left, _))) => left - gap / 2.0,
+            (None, None) => match zone {
+                Zone::Left => pad,
+                Zone::Center => bar_width / 2.0,
+                Zone::Right => bar_width - pad,
+            },
+        };
+        DropTarget {
+            zone,
+            insertion,
+            placer_x,
+        }
+    };
     for zone in ORDER {
         let sensors = &zones[zone as usize];
-        if let Some(i) = sensors.iter().position(|&(sx, w)| x >= sx && x < sx + w) {
-            let (sx, w) = sensors[i];
-            return if x < sx + w / 2.0 {
-                DropTarget {
-                    zone,
-                    insertion: i,
-                    placer_x: sx - gap / 2.0,
-                }
-            } else {
-                DropTarget {
-                    zone,
-                    insertion: i + 1,
-                    placer_x: sx + w + gap / 2.0,
-                }
-            };
+        let over = |&(left, width): &(f32, f32)| x >= left && x < left + width;
+        if let Some(i) = sensors.iter().position(over) {
+            let (left, width) = sensors[i];
+            return place(zone, if x < left + width / 2.0 { i } else { i + 1 });
         }
     }
-    let zone = zone_at(x, bar_width);
-    let sensors = &zones[zone as usize];
-    let after_last = sensors.last().map(|&(sx, w)| sx + w + gap / 2.0);
-    let placer_x = match zone {
-        Zone::Left => after_last.unwrap_or(pad),
-        Zone::Center => after_last.unwrap_or(bar_width / 2.0),
-        Zone::Right => sensors
-            .first()
-            .map_or(bar_width - pad, |&(sx, _)| sx - gap / 2.0),
-    };
-    DropTarget {
-        zone,
-        insertion: insertion_index(zone, sensors.len()),
-        placer_x,
-    }
+    let away = |target: &DropTarget| (target.placer_x - x).abs();
+    ORDER
+        .into_iter()
+        .flat_map(|zone| (0..=zones[zone as usize].len()).map(move |i| (zone, i)))
+        .map(|(zone, i)| place(zone, i))
+        .fold(place(Zone::Center, 0), |nearest, target| {
+            if away(&target) < away(&nearest) {
+                target
+            } else {
+                nearest
+            }
+        })
 }
 
 /// Whether dropping at `target` leaves the sensor at `source` where it is.
@@ -126,17 +111,6 @@ impl Press {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn zones_by_thirds() {
-        assert_eq!(zone_at(0.0, 900.0), Zone::Left);
-        assert_eq!(zone_at(299.9, 900.0), Zone::Left);
-        assert_eq!(zone_at(300.0, 900.0), Zone::Center);
-        assert_eq!(zone_at(600.0, 900.0), Zone::Right);
-        assert_eq!(insertion_index(Zone::Left, 3), 3);
-        assert_eq!(insertion_index(Zone::Center, 1), 1);
-        assert_eq!(insertion_index(Zone::Right, 2), 0);
-    }
 
     #[test]
     fn a_press_becomes_a_drag_beyond_four_px() {
@@ -183,38 +157,62 @@ mod tests {
     }
 
     #[test]
-    fn over_empty_space_by_thirds() {
-        // Left third, right of the sensors: after the last one.
-        assert_eq!(
-            target(200.0),
-            DropTarget {
-                zone: Zone::Left,
-                insertion: 2,
-                placer_x: 107.0
-            }
-        );
-        // Center third: after the center's last sensor.
-        assert_eq!(target(400.0).placer_x, 519.0);
-        // Right third: before the right zone's first sensor.
-        assert_eq!(
-            target(800.0),
-            DropTarget {
-                zone: Zone::Right,
-                insertion: 0,
-                placer_x: 913.0
-            }
-        );
-        // Empty zones: at the padding or the center.
+    fn beside_the_sensors_the_nearest_place() {
+        let at = |x: f32| {
+            let t = target(x);
+            (t.zone, t.insertion, t.placer_x)
+        };
+        // The left zone ends at 102, the center one is from 487 to 514: the space between is
+        // split at 294.5.
+        assert_eq!(at(294.0), (Zone::Left, 2, 107.0));
+        assert_eq!(at(295.0), (Zone::Center, 0, 482.0));
+        // The right zone starts at 918: split at 716.
+        assert_eq!(at(715.0), (Zone::Center, 1, 519.0));
+        assert_eq!(at(717.0), (Zone::Right, 0, 913.0));
+        // Between two sensors of a zone, and at the bar's ends.
+        assert_eq!(at(66.0), (Zone::Left, 1, 67.0));
+        assert_eq!(at(0.0), (Zone::Left, 0, 7.0));
+        assert_eq!(at(999.0), (Zone::Right, 2, 993.0));
+    }
+
+    #[test]
+    fn an_empty_zone_takes_what_is_nearest_to_where_it_starts() {
         let empty = [vec![], vec![], vec![]];
-        assert_eq!(drop_target(10.0, &empty, 900.0, 12.0, 10.0).placer_x, 12.0);
+        let at = |x: f32| {
+            let t = drop_target(x, &empty, 900.0, 12.0, 10.0);
+            assert_eq!(t.insertion, 0);
+            (t.zone, t.placer_x)
+        };
+        assert_eq!(at(10.0), (Zone::Left, 12.0));
+        // Halfway between the padding and the center.
+        assert_eq!(at(230.0), (Zone::Left, 12.0));
+        assert_eq!(at(232.0), (Zone::Center, 450.0));
+        assert_eq!(at(668.0), (Zone::Center, 450.0));
+        assert_eq!(at(670.0), (Zone::Right, 888.0));
+        // A left zone past the bar's middle leaves the center zone no place of its own.
+        let left = [vec![(12.0, 500.0)], vec![], vec![]];
         assert_eq!(
-            drop_target(450.0, &empty, 900.0, 12.0, 10.0).placer_x,
-            450.0
+            drop_target(600.0, &left, 900.0, 12.0, 10.0).zone,
+            Zone::Left
         );
         assert_eq!(
-            drop_target(890.0, &empty, 900.0, 12.0, 10.0).placer_x,
-            888.0
+            drop_target(750.0, &left, 900.0, 12.0, 10.0).zone,
+            Zone::Right
         );
+    }
+
+    #[test]
+    fn where_zones_overlap_the_sensor_under_the_pointer_counts() {
+        // The center zone lies on the end of the left one's only sensor.
+        let zones = [vec![(12.0, 500.0)], vec![(400.0, 100.0)], vec![]];
+        let at = |x: f32| {
+            let t = drop_target(x, &zones, 900.0, 12.0, 10.0);
+            (t.zone, t.insertion)
+        };
+        assert_eq!(at(390.0), (Zone::Left, 1));
+        assert_eq!(at(410.0), (Zone::Center, 0));
+        assert_eq!(at(490.0), (Zone::Center, 1));
+        assert_eq!(at(505.0), (Zone::Left, 1));
     }
 
     #[test]
