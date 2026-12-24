@@ -469,7 +469,7 @@ impl Drain {
         } else {
             last.1
         };
-        (mean > 0.0).then(|| percent / mean)
+        (mean > 0.0).then_some(percent / mean)
     }
 }
 
