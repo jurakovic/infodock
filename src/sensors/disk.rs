@@ -427,7 +427,7 @@ mod tests {
         assert!(dump.contains("text \"n/a\""), "{dump}");
         assert_eq!(
             h.hint(meter.as_ref()).as_deref(),
-            Some("Drive E:, Not connected, or no disc or card in it")
+            Some("Drive E:, Connect it, or put in a disc or card")
         );
         assert_eq!(meter.click(&h.ctx()), ClickResult::None);
     }

@@ -251,13 +251,14 @@ impl Wifi {
     }
 
     /// The network, then what a slow connection can come from: the signal, the band and the
-    /// link; or why there is none of it.
+    /// link; or what to do while there is none of it. A network whose name Windows withholds
+    /// has the reason under *Wi-Fi*.
     fn hint_block(&self, cx: &SensorCtx) -> HintBlock {
         let block = HintBlock::new(self.network());
         let block = match self.status.as_ref() {
             None => block,
             Some(s) if !s.radio_on && s.available => block.note(t("sensor.wifi.hint.radioOff")),
-            Some(s) if !online(s) => block.note(t("sensor.hint.notConnected")),
+            Some(s) if !online(s) => block.note(t("sensor.wifi.hint.offline")),
             Some(s) => {
                 let block = if s.location_denied {
                     block.note(t("sensor.wifi.hint.unnamed"))
@@ -473,7 +474,7 @@ mod tests {
         );
         assert_eq!(
             h.hint(&wifi).as_deref(),
-            Some("Wi-Fi, Not connected, Click: Windows Settings")
+            Some("Wi-Fi, Choose a network to go online, Click: Windows Settings")
         );
         let radio_off = WifiStatus {
             radio_on: false,

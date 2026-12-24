@@ -220,12 +220,12 @@ mod tests {
             );
             title.contains(" 600 12px ")
         };
-        assert!(weight(HintBlock::new("Drive E:").note("Not connected")));
+        assert!(weight(HintBlock::new("Drive E:").note("Connect it")));
         assert!(!weight(HintBlock::new("Drive E:")), "alone, as any line");
         // A bold popup font keeps its weight.
         let mut bold = theme.clone();
         bold.popup_font.weight = 700;
-        let (_, dump) = drawn(HintBlock::new("Drive E:").note("Not connected"), 1.0, &bold);
+        let (_, dump) = drawn(HintBlock::new("Drive E:").note("Connect it"), 1.0, &bold);
         assert_eq!(dump.matches(" 700 ").count(), 2, "{dump}");
     }
 

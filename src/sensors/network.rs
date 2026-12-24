@@ -334,7 +334,7 @@ impl Sensor for NetworkGraph {
                 )
                 .facts(t("sensor.network.hint.send"), traffic(s.tx_rate, tx_scale))
         } else {
-            block.note(t("sensor.hint.notConnected"))
+            block.note(t("sensor.network.hint.down"))
         };
         Some(HintContent::Block(
             block.click(cx, || t("sensor.network.hint.connections")),
@@ -492,7 +492,7 @@ mod tests {
             graph.on_sample(&topic, &Sample::Net(net), &h.ctx());
             assert_eq!(
                 h.hint(graph.as_ref()).as_deref(),
-                Some("Ethernet 2, Not connected, Click: Network Connections")
+                Some("Ethernet 2, No link, so no traffic, Click: Network Connections")
             );
         }
         let (props, _) = resolve(SCHEMA, &Props::new(), &Props::new());

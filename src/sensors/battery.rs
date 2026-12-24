@@ -706,7 +706,7 @@ impl BatterySensor {
         let status = self.status()?;
         let block = HintBlock::new(self.name());
         let time = match status {
-            Status::NoBattery => return Some(block.note(t("sensor.hint.notConnected"))),
+            Status::NoBattery => return Some(block.note(t("sensor.battery.hint.absent"))),
             Status::Draining { .. } => Some(duration(self.time_to_empty())),
             Status::Charging => Some(duration(self.time_to_full())),
             Status::Full => None,
@@ -1424,7 +1424,7 @@ mod tests {
         feed(&h, &mut battery, missing);
         assert_eq!(
             h.hint(&battery).as_deref(),
-            Some("Battery 1, Not connected")
+            Some("Battery 1, Not in this computer")
         );
     }
 

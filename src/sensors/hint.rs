@@ -42,7 +42,8 @@ fn web_host(address: &str) -> Option<&str> {
 pub struct HintBlock {
     /// The thing itself in full, where the bar has a short name or the user's own title for it.
     pub title: String,
-    /// The line under the title: more of a name, or why there are no rows.
+    /// The line under the title: more of a name, how many there are, or what is missing: the
+    /// next step where there is one, otherwise the reason.
     pub note: Option<String>,
     /// A picture between the title and the rows.
     pub figure: Option<Box<dyn Figure>>,
