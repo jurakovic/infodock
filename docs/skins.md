@@ -87,6 +87,7 @@ These messages follow *The skin pack could not be installed:* after a failed ins
 | “…” cannot be the name of a skin pack. Rename the folder or file. | Use a name that does not start with a `.`. |
 | skin.json is not valid: … | Make it valid JSON, without comments, with the keys above. |
 | The folder has the name of a built-in skin. Rename the folder. | Rename the folder. |
+| “tile” in skin.json must be a file name, or one each for “top” and “bottom”. | Write it as `"tile.png"`, or as `{ "top": "top.png", "bottom": "bottom.png" }`. |
 | skin.json names no tile for one of the screen edges. | Give `tile` a file name, or one for both `top` and `bottom`. |
 | A tile's bar part and shadow band together must be 1–512 px tall. | Give `barHeight` at least 1, and keep it and `shadowHeight` within 512 together. |
 | “…” is not the name of a file in the skin's folder. | Name the file alone, without a folder or a drive. |

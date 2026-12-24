@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use super::{BuiltIn, CUSTOM};
 use crate::config::model::Edge;
@@ -41,16 +42,15 @@ struct Manifest {
 
 /// `tile`: a file for both edges, or one for each.
 #[derive(Debug, Deserialize)]
-#[serde(
-    untagged,
-    expecting = "\"tile\" takes a file name, or { \"top\": …, \"bottom\": … }"
-)]
+#[serde(untagged)]
 enum TileFiles {
     Both(String),
     Each {
         top: Option<String>,
         bottom: Option<String>,
     },
+    /// Neither, which is an error with a message of its own.
+    Other(IgnoredAny),
 }
 
 impl Manifest {
@@ -58,8 +58,8 @@ impl Manifest {
         serde_json::from_slice(json).map_err(|e| PackError::Manifest(e.to_string()))
     }
 
-    fn tiles(&self) -> Tiles {
-        match &self.tile {
+    fn tiles(&self) -> Result<Tiles, PackError> {
+        Ok(match &self.tile {
             Some(TileFiles::Both(file)) => Tiles {
                 shared: Some(file.clone()),
                 ..Tiles::default()
@@ -69,12 +69,13 @@ impl Manifest {
                 top: top.clone(),
                 bottom: bottom.clone(),
             },
+            Some(TileFiles::Other(_)) => return Err(PackError::Tile),
             None => Tiles {
                 shared: self.image.clone(),
                 top: self.image_top.clone(),
                 bottom: self.image_bottom.clone(),
             },
-        }
+        })
     }
 
     /// The bar height the tiles are drawn for and the height of their shadow, px.
@@ -181,6 +182,8 @@ pub enum PackError {
     Manifest(String),
     /// The folder has a built-in skin's name.
     Reserved,
+    /// `tile` in `skin.json` is neither a file name nor one for each edge.
+    Tile,
     /// `skin.json` names no tile for one of the edges.
     NoTile,
     /// The bar part and the shadow band together are not 1–512 px.
@@ -207,6 +210,7 @@ impl PackError {
         match self {
             Self::Manifest(error) => i18n::t_args("skins.error.manifest", &[("error", error)]),
             Self::Reserved => i18n::t("skins.error.reserved"),
+            Self::Tile => i18n::t("skins.error.tile"),
             Self::NoTile => i18n::t("skins.error.noTile"),
             Self::Height => i18n::t("skins.error.height"),
             Self::FileName(f) => file("skins.error.fileName", f),
@@ -259,7 +263,7 @@ pub fn list(dir: &Path) -> Vec<PackEntry> {
 
 /// The files a `skin.json` names, each once, for copying a pack before it is checked.
 pub(super) fn named_files(manifest: &[u8]) -> Result<Vec<String>, PackError> {
-    let tiles = Manifest::parse(manifest)?.tiles();
+    let tiles = Manifest::parse(manifest)?.tiles()?;
     let mut names: Vec<String> = Vec::new();
     for name in tiles.files() {
         if !names.iter().any(|n| n == name) {
@@ -295,7 +299,7 @@ pub(super) fn read(id: &str, folder: &Path) -> Result<Pack, PackError> {
         .checked_add(shadow_band)
         .filter(|h| height > 0 && *h <= MAX_SIDE)
         .ok_or(PackError::Height)?;
-    let tiles = manifest.tiles();
+    let tiles = manifest.tiles()?;
     if !tiles.complete() {
         return Err(PackError::NoTile);
     }
@@ -500,16 +504,17 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_tile_that_is_no_file_name_says_what_it_takes() {
-        for json in [r#"{ "tile": 5 }"#, r#"{ "tile": { "top": 5 } }"#] {
-            let error = named_files(json.as_bytes()).expect_err("not valid");
-            let PackError::Manifest(error) = error else {
-                panic!("{error:?}");
-            };
-            assert!(
-                error.starts_with(r#""tile" takes a file name, or { "top""#),
-                "{error}"
-            );
+    fn a_tile_that_is_no_file_name_is_an_error_of_its_own() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        for json in [
+            r#"{ "tile": 5 }"#,
+            r#"{ "tile": ["t.png"] }"#,
+            r#"{ "tile": { "top": 5, "bottom": "t.png" } }"#,
+        ] {
+            assert_eq!(named_files(json.as_bytes()), Err(PackError::Tile), "{json}");
+            pack(dir.path(), "odd", json);
+            let read = load(dir.path(), "odd").expect("exists");
+            assert_eq!(read, Err(PackError::Tile), "{json}");
         }
     }
 
@@ -678,6 +683,7 @@ pub(super) mod tests {
         for e in [
             PackError::Manifest("bad".into()),
             PackError::Reserved,
+            PackError::Tile,
             PackError::NoTile,
             PackError::Height,
             PackError::FileName(file()),

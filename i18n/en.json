@@ -668,6 +668,7 @@
   "skins.name.custom": "Custom image",
   "skins.error.manifest": "skin.json is not valid: {error}",
   "skins.error.reserved": "The folder has the name of a built-in skin. Rename the folder.",
+  "skins.error.tile": "“tile” in skin.json must be a file name, or one each for “top” and “bottom”.",
   "skins.error.noTile": "skin.json names no tile for one of the screen edges.",
   "skins.error.height": "A tile's bar part and shadow band together must be 1–512 px tall.",
   "skins.error.fileName": "“{file}” is not the name of a file in the skin's folder.",
