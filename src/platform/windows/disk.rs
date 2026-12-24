@@ -9,19 +9,22 @@
 
 use windows::Win32::Foundation::ERROR_NOT_READY;
 use windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM, GetDiskFreeSpaceExW,
-    GetDriveTypeW, GetFileAttributesW, GetLogicalDriveStringsW, GetVolumeInformationW,
-    INVALID_FILE_ATTRIBUTES,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM,
+    FILE_FLAGS_AND_ATTRIBUTES, GetDiskFreeSpaceExW, GetDriveTypeW, GetFileAttributesW,
+    GetLogicalDriveStringsW, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES,
 };
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Diagnostics::Debug::{
     SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX, SetThreadErrorMode, THREAD_ERROR_MODE,
 };
-use windows::core::PCWSTR;
+use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY};
+use windows::core::{HSTRING, PCWSTR};
 
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use super::{drives, from_wide};
-use crate::platform::{DirItem, DiskSpace, DriveKind, PathKind, Volume};
+use crate::platform::{DirItem, DiskSpace, DriveKind, LeftOut, Listed, PathKind, Volume};
 
 /// `GetDriveTypeW` results.
 const DRIVE_NO_ROOT_DIR: u32 = 1;
@@ -180,8 +183,9 @@ pub fn path_kind(path: &str) -> PathKind {
     }
 }
 
-/// The entries of folder `path` with their attributes (no "insert a disk" dialogs): links to
-/// folders (junctions) count as folders. While Windows takes its drive, the drive is not ready.
+/// The entries of folder `path` with their attributes (no "insert a disk" dialogs), named as
+/// Explorer shows them: links to folders (junctions) count as folders. While Windows takes its
+/// drive, the drive is not ready.
 pub fn list_dir(path: &str) -> Result<Vec<DirItem>, String> {
     use std::os::windows::fs::MetadataExt;
     let Some(_reading) = drives::enter(path) else {
@@ -189,19 +193,46 @@ pub fn list_dir(path: &str) -> Result<Vec<DirItem>, String> {
     };
     let _quiet = QuietErrors::new();
     let entries = std::fs::read_dir(path).map_err(|e| e.to_string())?;
+    super::com::enter();
+    let mut left_out = LeftOut::default();
     Ok(entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
-            // From the directory listing itself: no further call per entry.
+            // From the directory listing itself: no further call per entry, but one for each
+            // extension.
             let attributes = entry.metadata().ok()?.file_attributes();
+            let has = |attribute: FILE_FLAGS_AND_ATTRIBUTES| attributes & attribute.0 != 0;
+            let folder = has(FILE_ATTRIBUTE_DIRECTORY);
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
             Some(DirItem {
-                name: entry.file_name().to_string_lossy().into_owned(),
-                path: entry.path().to_string_lossy().into_owned(),
-                folder: attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
-                hidden: attributes & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_SYSTEM.0) != 0,
+                name: if folder {
+                    name
+                } else {
+                    left_out.shown(&name, || shell_name(&path)).to_owned()
+                },
+                path: path.to_string_lossy().into_owned(),
+                folder,
+                listed: Listed::by_attributes(
+                    has(FILE_ATTRIBUTE_HIDDEN),
+                    has(FILE_ATTRIBUTE_SYSTEM),
+                ),
             })
         })
         .collect())
+}
+
+/// The name Explorer shows for the file `path`.
+fn shell_name(path: &Path) -> Option<String> {
+    // SAFETY: a valid path string and no bind context; the name the item hands over is freed
+    // below.
+    unsafe {
+        let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None).ok()?;
+        let shown = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
+        let name = shown.to_string().ok();
+        CoTaskMemFree(Some(shown.as_ptr().cast()));
+        name
+    }
 }
 
 /// The size and free space of drive `root`; `None` when it is absent, or while Windows takes it.
@@ -254,6 +285,60 @@ mod tests {
         assert!(space("Q:\\").is_none() || volumes.iter().any(|v| v.root == "Q:\\"));
         assert_eq!(path_kind(&system.root), PathKind::Folder);
         assert!(system.media && !system.ejectable, "{system:?}");
+    }
+
+    /// Runs on the Windows CI runner (`cargo test -- --ignored`).
+    #[test]
+    #[ignore = "uses the Windows shell"]
+    fn a_folder_is_listed_as_explorer_shows_it() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (hidden, system) = (FILE_ATTRIBUTE_HIDDEN.0, FILE_ATTRIBUTE_SYSTEM.0);
+        for (name, attributes) in [
+            ("Editor.lnk", 0),
+            ("Site.URL", 0),
+            (".lnk", 0),
+            ("data.infodock-test", 0),
+            ("notes.txt", 0),
+            ("cache", hidden),
+            ("marked", system),
+            ("desktop.ini", hidden | system),
+        ] {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .attributes(attributes)
+                .open(dir.path().join(name))
+                .expect("a file");
+        }
+        std::fs::create_dir(dir.path().join("Folder.txt")).expect("a folder");
+        let mut listed: Vec<(String, Listed)> = list_dir(&dir.path().to_string_lossy())
+            .expect("listed")
+            .into_iter()
+            .map(|item| (item.name, item.listed))
+            .collect();
+        listed.sort_by(|a, b| a.0.cmp(&b.0));
+        // *File name extensions* in Explorer's View menu; off unless it was turned on.
+        let hides = super::super::read_dword(
+            windows::core::w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"),
+            windows::core::w!("HideFileExt"),
+        ) != Some(0);
+        let by_setting = |stem: &str, name: &str| if hides { stem } else { name }.to_owned();
+        assert_eq!(
+            listed,
+            [
+                (".lnk".into(), Listed::Always),
+                ("Editor".into(), Listed::Always),
+                ("Folder.txt".into(), Listed::Always),
+                ("Site".into(), Listed::Always),
+                ("cache".into(), Listed::WithHidden),
+                ("data.infodock-test".into(), Listed::Always),
+                (by_setting("desktop", "desktop.ini"), Listed::Never),
+                ("marked".into(), Listed::Always),
+                (by_setting("notes", "notes.txt"), Listed::Always),
+            ]
+        );
     }
 
     #[test]

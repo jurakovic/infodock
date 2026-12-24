@@ -25,6 +25,7 @@ pub mod time;
 #[cfg(windows)]
 mod windows;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -364,12 +365,58 @@ pub struct RecycleBin {
 /// An entry of a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirItem {
+    /// As the shell shows it: a file without its extension where the shell leaves that out.
     pub name: String,
     pub path: String,
     /// A folder (or a link to one), not a file.
     pub folder: bool,
-    /// Hidden, or a system file.
-    pub hidden: bool,
+    pub listed: Listed,
+}
+
+/// When the shell lists an entry of a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Listed {
+    Always,
+    /// A hidden entry: when the user asks for hidden ones.
+    WithHidden,
+    /// The system's own, which the shell keeps from the user even then.
+    Never,
+}
+
+impl Listed {
+    /// By an entry's *hidden* and *system* attributes. The second alone hides nothing: a folder
+    /// with an icon of its own has it.
+    pub fn by_attributes(hidden: bool, system: bool) -> Self {
+        match (hidden, system) {
+            (false, _) => Self::Always,
+            (true, false) => Self::WithHidden,
+            (true, true) => Self::Never,
+        }
+    }
+}
+
+/// Which extensions the shell leaves out of the names it shows, asked once for each: by the
+/// user's setting, and always for some, such as those of shortcuts.
+#[derive(Debug, Default)]
+pub struct LeftOut(HashMap<String, bool>);
+
+impl LeftOut {
+    /// The file `name` as the shell shows it; `ask` has the shell name this file, and is called
+    /// when its extension comes up for the first time. Where the shell gives no answer, names
+    /// with it stay whole.
+    pub fn shown<'a>(&mut self, name: &'a str, ask: impl FnOnce() -> Option<String>) -> &'a str {
+        let stem = without_extension(name);
+        let extension = name[stem.len()..].to_lowercase();
+        if extension.len() < 2 {
+            return name;
+        }
+        // The shell may show another name altogether (a localized one), so the extension it
+        // ends in counts.
+        let left_out = *self.0.entry(extension).or_insert_with_key(|extension| {
+            ask().is_some_and(|shown| shown == stem || !shown.to_lowercase().ends_with(extension))
+        });
+        if left_out { stem } else { name }
+    }
 }
 
 /// Compares names as Explorer sorts them: ignoring case, with runs of digits by their value
@@ -704,9 +751,9 @@ pub trait Platform: Send + Sync {
             Err(_) => PathKind::Missing,
         }
     }
-    /// The entries of folder `path`, unsorted; why not when it cannot be read, as while the OS
-    /// removes, locks or dismounts its drive. It may wait for a network server, so it runs off
-    /// the bar thread.
+    /// The entries of folder `path`, unsorted, named as the shell shows them; why not when it
+    /// cannot be read, as while the OS removes, locks or dismounts its drive. It may wait for a
+    /// network server, so it runs off the bar thread.
     fn list_dir(&self, path: &str) -> Result<Vec<DirItem>, String> {
         let entries = std::fs::read_dir(path).map_err(|e| e.to_string())?;
         Ok(entries
@@ -716,7 +763,7 @@ pub trait Platform: Send + Sync {
                 let path = entry.path();
                 DirItem {
                     folder: path.is_dir(),
-                    hidden: name.starts_with('.'),
+                    listed: Listed::by_attributes(name.starts_with('.'), false),
                     path: path.to_string_lossy().into_owned(),
                     name,
                 }
@@ -1643,8 +1690,8 @@ mod tests {
     use std::cmp::Ordering;
 
     use super::{
-        Color, OsAppearance, ProcessMemory, WifiStatus, file_name, natural_cmp, path_root,
-        unique_path, url_file_text,
+        Color, LeftOut, Listed, OsAppearance, ProcessMemory, WifiStatus, file_name, natural_cmp,
+        path_root, unique_path, url_file_text,
     };
 
     #[test]
@@ -1689,6 +1736,49 @@ mod tests {
                 WifiStatus::quality_from_rssi(-40)
             ),
             (0, 100)
+        );
+    }
+
+    #[test]
+    fn the_shell_lists_by_attributes() {
+        assert_eq!(Listed::by_attributes(false, false), Listed::Always);
+        assert_eq!(Listed::by_attributes(false, true), Listed::Always);
+        assert_eq!(Listed::by_attributes(true, false), Listed::WithHidden);
+        assert_eq!(Listed::by_attributes(true, true), Listed::Never);
+    }
+
+    #[test]
+    fn an_extension_the_shell_leaves_out_is_asked_for_once() {
+        let mut names = LeftOut::default();
+        let mut asked = Vec::new();
+        let mut shown = |name: &str, shell: Option<&str>| {
+            let ask = || {
+                asked.push(name.to_owned());
+                shell.map(str::to_owned)
+            };
+            names.shown(name, ask).to_owned()
+        };
+        assert_eq!(shown("Editor.lnk", Some("Editor")), "Editor");
+        assert_eq!(shown("notes.txt.LNK", Some("?")), "notes.txt");
+        assert_eq!(shown("plan.txt", Some("plan.txt")), "plan.txt");
+        assert_eq!(shown("todo.TXT", Some("?")), "todo.TXT");
+        // The shell's own name for the file, and one that ends as the whole name does.
+        assert_eq!(shown("Calc.url", Some("Rechner")), "Calc");
+        assert_eq!(shown("a.pif.pif", Some("a.pif")), "a.pif");
+        assert_eq!(shown("lost.doc", None), "lost.doc", "no answer");
+        // No extension to leave out.
+        for name in [".lnk", "README", "ends."] {
+            assert_eq!(shown(name, Some("?")), name);
+        }
+        assert_eq!(
+            asked,
+            [
+                "Editor.lnk",
+                "plan.txt",
+                "Calc.url",
+                "a.pif.pif",
+                "lost.doc"
+            ]
         );
     }
 

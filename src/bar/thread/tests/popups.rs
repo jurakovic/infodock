@@ -290,7 +290,7 @@ fn screen_readers_list_a_folder_menus_rows_and_mark_them() {
         [
             "archive",
             "Projects",
-            "Editor",
+            "Editor.lnk",
             "report 2.pdf",
             "report 10.pdf"
         ]

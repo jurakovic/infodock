@@ -23,8 +23,9 @@ use crate::i18n::t;
 use crate::look::anim::{Easing, FRAME};
 use crate::look::theme::{GRID, Theme};
 use crate::platform::{
-    AccessiblePopup, AccessibleRow, Bitmap, Canvas, Color, DirItem, Key, Platform, PointF,
+    AccessiblePopup, AccessibleRow, Bitmap, Canvas, Color, DirItem, Key, Listed, Platform, PointF,
     PointerButton, PopupCursor, PopupInput, RectF, SizeF, TextLayout, TextStyle, UiWaker,
+    file_name,
 };
 use crate::sensors::popup::{Popup, PopupAlign, PopupCtx, PopupReply};
 use crate::sensors::{Fetched, Props};
@@ -58,7 +59,7 @@ const TYPE_AHEAD: Duration = Duration::from_secs(1);
 /// A folder or file in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
-    /// As shown: `.lnk` and `.url` without their extension.
+    /// As the shell shows it.
     pub name: String,
     pub path: String,
     pub folder: bool,
@@ -75,19 +76,6 @@ impl Item {
     }
 }
 
-/// The name shown for an entry: links (`.lnk`, `.url`) without their extension.
-pub fn display_name(name: &str, folder: bool) -> String {
-    if !folder {
-        let lower = name.to_ascii_lowercase();
-        for ext in [".lnk", ".url"] {
-            if lower.ends_with(ext) && name.len() > ext.len() {
-                return name[..name.len() - ext.len()].to_owned();
-            }
-        }
-    }
-    name.to_owned()
-}
-
 /// A row's icon when the shell has none: the folder, the globe for an internet shortcut
 /// (`.url`), else the file.
 fn built_in_icon(item: &Item) -> BuiltIn {
@@ -100,9 +88,8 @@ fn built_in_icon(item: &Item) -> BuiltIn {
     }
 }
 
-/// A folder's entries as the list shows them: `desktop.ini` left out always,
-/// hidden and system items unless `show_hidden`; folders first, then files, each in the order
-/// of `cmp`.
+/// A folder's entries as Explorer lists them, the hidden ones if `show_hidden`: folders first,
+/// then files, each in the order of `cmp`.
 fn prepare(
     entries: Vec<DirItem>,
     show_hidden: bool,
@@ -110,10 +97,13 @@ fn prepare(
 ) -> Vec<Item> {
     let mut items: Vec<Item> = entries
         .into_iter()
-        .filter(|e| !e.name.eq_ignore_ascii_case("desktop.ini"))
-        .filter(|e| show_hidden || !e.hidden)
+        .filter(|e| match e.listed {
+            Listed::Always => true,
+            Listed::WithHidden => show_hidden,
+            Listed::Never => false,
+        })
         .map(|e| Item {
-            name: display_name(&e.name, e.folder),
+            name: e.name,
             path: e.path,
             folder: e.folder,
             also: Vec::new(),
@@ -130,12 +120,13 @@ fn sort(items: &mut [Item], cmp: impl Fn(&str, &str) -> Ordering) {
 
 /// Several folders' lists as one: folders with the same name (ignoring case)
 /// become one folder holding the union of their children, and of files with the same name
-/// the earlier list's wins. Sorted as [`prepare`] sorts.
+/// the earlier list's wins. A file's whole name counts, which may not show. Sorted as
+/// [`prepare`] sorts.
 pub fn merge(lists: Vec<Vec<Item>>, cmp: impl Fn(&str, &str) -> Ordering) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
     let mut seen: HashMap<(bool, String), usize> = HashMap::new();
     for item in lists.into_iter().flatten() {
-        match seen.entry((item.folder, item.name.to_lowercase())) {
+        match seen.entry((item.folder, file_name(&item.path).to_lowercase())) {
             Entry::Occupied(same) => {
                 if item.folder {
                     let same = &mut items[*same.get()];
@@ -1050,44 +1041,39 @@ pub(crate) mod tests {
     use crate::sensors::test_support::theme;
     use crate::test_util::FakePlatform;
 
-    fn entry(name: &str, folder: bool, hidden: bool) -> DirItem {
+    fn entry(name: &str, folder: bool, listed: Listed) -> DirItem {
         DirItem {
             name: name.into(),
             path: format!("C:\\Data\\{name}"),
             folder,
-            hidden,
+            listed,
         }
     }
 
     #[test]
-    fn folders_first_in_natural_order_without_link_extensions() {
+    fn folders_first_in_natural_order_and_what_the_shell_lists() {
+        use Listed::{Always, Never, WithHidden};
         let entries = vec![
-            entry("file 10.txt", false, false),
-            entry("Zeta", true, false),
-            entry("file 2.txt", false, false),
-            entry("Notepad.lnk", false, false),
-            entry("desktop.ini", false, true),
-            entry("Desktop.INI", false, false),
-            entry("alpha", true, false),
-            entry("secret", false, true),
-            entry("Site.URL", false, false),
-            entry(".lnk", false, false),
+            entry("file 10", false, Always),
+            entry("Zeta", true, Always),
+            entry("file 2", false, Always),
+            entry("bin", true, Never),
+            entry("alpha", true, Always),
+            entry("cache", true, WithHidden),
+            entry("Draft", false, WithHidden),
+            entry("settings", false, Never),
         ];
-        let names = |items: Vec<Item>| items.into_iter().map(|i| i.name).collect::<Vec<_>>();
-        let cmp = crate::platform::natural_cmp;
+        let names = |show_hidden| {
+            prepare(entries.clone(), show_hidden, crate::platform::natural_cmp)
+                .into_iter()
+                .map(|i| i.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(false), ["alpha", "Zeta", "file 2", "file 10"]);
         assert_eq!(
-            names(prepare(entries.clone(), false, cmp)),
-            [
-                "alpha",
-                "Zeta",
-                ".lnk",
-                "file 2.txt",
-                "file 10.txt",
-                "Notepad",
-                "Site"
-            ]
+            names(true),
+            ["alpha", "cache", "Zeta", "Draft", "file 2", "file 10"]
         );
-        assert!(names(prepare(entries, true, cmp)).contains(&"secret".to_owned()));
     }
 
     /// A folder with two subfolders (one holding a file) and three files, one of them hidden.
@@ -1220,7 +1206,7 @@ pub(crate) mod tests {
                 "Data",
                 "archive",
                 "Projects",
-                "Editor",
+                "Editor.lnk",
                 "report 2.pdf",
                 "report 10.pdf"
             ]
@@ -1263,9 +1249,9 @@ pub(crate) mod tests {
             rows,
             [
                 ("Tools", folder.as_ref()),
-                ("Editor", file.as_ref()),
+                ("Editor.lnk", file.as_ref()),
                 ("notes.txt", file.as_ref()),
-                ("Site", globe.as_ref()),
+                ("Site.URL", globe.as_ref()),
             ]
         );
         assert!(globe.is_some() && globe != file);
@@ -1354,6 +1340,17 @@ pub(crate) mod tests {
                 ("U\\Notes", vec![]),
             ]
         );
+        // Two files that only look the same, their extensions left out, both stay.
+        let named = |path: &str| Item {
+            name: "Setup".into(),
+            path: path.into(),
+            folder: false,
+            also: Vec::new(),
+        };
+        let lists = [r"U\Setup.lnk", r"A\Setup.txt", r"A\setup.LNK"].map(|p| vec![named(p)]);
+        let merged = merge(lists.into(), crate::platform::natural_cmp);
+        let paths: Vec<&str> = merged.iter().map(|i| i.path.as_str()).collect();
+        assert_eq!(paths, [r"U\Setup.lnk", r"A\Setup.txt"]);
     }
 
     #[test]
@@ -1377,10 +1374,10 @@ pub(crate) mod tests {
             height: 320.0,
         });
         b.layout(&h.ctx());
-        assert_eq!(texts(&drawn(&b)), ["Start Menu", "Tools", "Edge"]);
+        assert_eq!(texts(&drawn(&b)), ["Start Menu", "Tools", "Edge.lnk"]);
         assert_eq!(click(&mut b, &h, row(0), false), PopupReply::Relayout);
         b.layout(&h.ctx());
-        assert_eq!(texts(&drawn(&b)), ["Tools", "Mine", "Shared"]);
+        assert_eq!(texts(&drawn(&b)), ["Tools", "Mine.lnk", "Shared.lnk"]);
         // The header opens the user's folder.
         assert_eq!(
             click(&mut b, &h, PointF::new(10.0, 10.0), false),
@@ -1518,7 +1515,7 @@ pub(crate) mod tests {
                 "Projects",
                 "archive",
                 "Projects",
-                "Editor",
+                "Editor.lnk",
                 "report 2.pdf",
                 "report 10.pdf",
                 "plan.txt"
@@ -1581,7 +1578,7 @@ pub(crate) mod tests {
         b.input(&key(Key::End), &h.ctx());
         b.input(&key(Key::Up), &h.ctx());
         assert_eq!(b.level().current, Some(Target::Row(3)));
-        // Typing jumps: "E" to Editor, then "re" (a new name, since "Er" matches nothing) to
+        // Typing jumps: "E" to Editor.lnk, then "re" (a new name, since "Er" matches nothing) to
         // the first report; after a pause "a" to archive.
         b.input(&PopupInput::Char('E'), &h.ctx());
         assert_eq!(b.level().current, Some(Target::Row(2)));

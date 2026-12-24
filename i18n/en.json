@@ -380,7 +380,7 @@
   "sensor.folderMenu.field.title.help": "Optional; otherwise the folder's name. Heads the list, and shows when you point at the icon.",
   "sensor.folderMenu.field.image.help": "Optional; otherwise the folder icon. SVG is sharpest; ICO, PNG, JPEG and GIF work too.",
   "sensor.folderMenu.field.showHidden": "Show hidden files",
-  "sensor.folderMenu.field.showHidden.help": "Also lists hidden and system files and folders.",
+  "sensor.folderMenu.field.showHidden.help": "Lists hidden files and folders too, but not the ones Windows protects.",
   "sensor.folderMenu.field.popupWidth": "List width",
   "sensor.folderMenu.field.popupHeight": "List height",
   "sensor.folderMenu.hint.unset": "Choose a folder in Properties",
