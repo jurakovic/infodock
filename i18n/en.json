@@ -295,7 +295,7 @@
   "sensor.wifi.name": "Wi-Fi Signal",
   "sensor.wifi.description": "The Wi-Fi network and its signal strength.",
   "sensor.wifi.field.title": "Title",
-  "sensor.wifi.field.title.help": "Optional; otherwise the network's name.",
+  "sensor.wifi.field.title.help": "Optional; otherwise the network's name, or “Wi-Fi” above it when the name is what shows.",
   "sensor.wifi.field.display": "Show",
   "sensor.wifi.display.name": "Connected network",
   "sensor.wifi.display.percent": "Percent of full signal",

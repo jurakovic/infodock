@@ -1,6 +1,6 @@
-//! `wifi` — Wi-Fi Signal: a signal icon in six levels with the network name above
-//! the signal in percent or dBm (or the name). Offline it is inactive. When Windows withholds
-//! the network name for want of location access, it says so and a click opens those settings.
+//! `wifi` — Wi-Fi Signal: a signal icon in six levels with the network name above the signal in
+//! percent or dBm, or under *Wi-Fi*. Offline it is inactive. When Windows withholds the name for
+//! want of location access, the hint says so and a click opens those settings.
 
 use std::time::Duration;
 
@@ -143,7 +143,7 @@ enum Display {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WifiProps {
-    /// Empty: the network name.
+    /// Empty: the network name, or *Wi-Fi* above it.
     title: String,
     /// Seconds.
     interval: u64,
@@ -219,12 +219,15 @@ impl Wifi {
             .unwrap_or_else(|| t("sensor.wifi.generic"))
     }
 
-    /// The first line: the title, or the network name.
+    /// The first line: the title, or the network name; where the second line shows that, *Wi-Fi*,
+    /// which says what it is the name of.
     fn label(&self) -> String {
-        if self.props.title.is_empty() {
-            self.network()
-        } else {
+        if !self.props.title.is_empty() {
             self.props.title.clone()
+        } else if self.props.display == Display::Name {
+            t("sensor.wifi.generic")
+        } else {
+            self.network()
         }
     }
 
@@ -232,8 +235,8 @@ impl Wifi {
         format::percent(f64::from(status.quality))
     }
 
-    /// The second line: `offline`, or the signal as `display` says (the name only below a
-    /// title of its own; without a known name or level, the percentage).
+    /// The second line: `offline`, or the signal or name as `display` says; the percentage where
+    /// what it says is not known.
     fn value(&self) -> String {
         let Some(status) = self.status.as_ref() else {
             return String::new();
@@ -242,12 +245,11 @@ impl Wifi {
             return t("sensor.wifi.offline");
         }
         match self.props.display {
-            Display::Name if !self.props.title.is_empty() => {
-                status.ssid.clone().unwrap_or_else(|| Self::percent(status))
-            }
-            Display::Dbm => status.rssi_dbm.map_or_else(|| Self::percent(status), dbm),
-            Display::Name | Display::Percent => Self::percent(status),
+            Display::Name => status.ssid.clone(),
+            Display::Dbm => status.rssi_dbm.map(dbm),
+            Display::Percent => None,
         }
+        .unwrap_or_else(|| Self::percent(status))
     }
 
     /// The network, then what a slow connection can come from: the signal, the band and the
@@ -437,16 +439,6 @@ mod tests {
         let mut dbm = dbm;
         feed(&h, &mut dbm, connected());
         assert_eq!(dbm.value(), "-58 dBm");
-        // The name below the name would say it twice: the percentage instead.
-        let mut name = create(json!({ "display": "name" }));
-        feed(&h, &mut name, connected());
-        assert_eq!(name.value(), "78%");
-        let mut titled = create(json!({ "display": "name", "title": "Office" }));
-        feed(&h, &mut titled, connected());
-        assert_eq!(
-            (titled.label().as_str(), titled.value().as_str()),
-            ("Office", "HomeNet")
-        );
         // Fixed metrics: a 20 px icon 24 px wide, 3 px, "HomeNet" (35 px).
         assert_eq!(measure(&mut wifi), 62.0);
         let dump = draw(&wifi, 62.0);
@@ -454,6 +446,37 @@ mod tests {
             dump.starts_with("bitmap 24×20 into 12,4 24×20 opacity 1\n"),
             "{dump}"
         );
+    }
+
+    /// Under the title, or under what it is the name of, which stays there offline; the
+    /// percentage while the name is withheld.
+    #[test]
+    fn the_name_alone() {
+        let h = Harness::new();
+        let offline = WifiStatus {
+            connected: false,
+            ssid: None,
+            ..connected()
+        };
+        let unnamed = WifiStatus {
+            ssid: None,
+            location_denied: true,
+            ..connected()
+        };
+        for (title, label) in [("", "Wi-Fi"), ("Office", "Office")] {
+            let mut wifi = create(json!({ "display": "name", "title": title }));
+            for (status, value) in [
+                (connected(), "HomeNet"),
+                (offline.clone(), "offline"),
+                (unnamed.clone(), "78%"),
+            ] {
+                feed(&h, &mut wifi, status);
+                assert_eq!(
+                    (wifi.label().as_str(), wifi.value().as_str()),
+                    (label, value)
+                );
+            }
+        }
     }
 
     #[test]
