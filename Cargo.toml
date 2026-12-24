@@ -22,6 +22,8 @@ copyright = "Copyright (c) 2026 jurakovic"
 category = "Utility"
 icons = ["icons/icon.ico"]
 formats = ["nsis"]
+# Installed beside the exe, and removed with it.
+resources = ["THIRD-PARTY-NOTICES.txt"]
 
 [package.metadata.packager.nsis]
 # Per user, without admin rights: %LOCALAPPDATA%\Infodock, HKCU only.

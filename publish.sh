@@ -25,6 +25,7 @@ FIRST_MAJOR="1"
 PRODUCT="Infodock"
 TARGET_DIR="target/release"
 WIN_EXE="$TARGET_DIR/infodock.exe"
+NOTICES="THIRD-PARTY-NOTICES.txt"
 ARCH="win-x64"
 
 # Allowed values
@@ -129,11 +130,15 @@ function package() {
   cp "$setup" "$release_path/$setup_name"
   if [[ ! $? -eq 0 ]]; then exit 1; fi
 
-  # The portable build; only the file name is stored, not its folder
+  # A file of the release too, to read without downloading the app
+  cp "$NOTICES" "$release_path/$NOTICES"
+  if [[ ! $? -eq 0 ]]; then exit 1; fi
+
+  # The portable build; only the file names are stored, not their folders
   if command -v zip > /dev/null; then
-    zip -9 -j "$release_path/$zip_name" "$WIN_EXE"
+    zip -9 -j "$release_path/$zip_name" "$WIN_EXE" "$NOTICES"
   elif command -v 7z > /dev/null; then
-    7z a -tzip -mx=9 "$release_path/$zip_name" "./$WIN_EXE"
+    7z a -tzip -mx=9 "$release_path/$zip_name" "./$WIN_EXE" "./$NOTICES"
   else
     echo "Error. zip or 7z is needed to create $zip_name"
     false
@@ -144,7 +149,7 @@ function package() {
   # would mark the files as binary ("<hash> *<name>")
   local name sha256
   : > "$release_path/checksums.txt"
-  for name in "$setup_name" "$zip_name"; do
+  for name in "$setup_name" "$zip_name" "$NOTICES"; do
     sha256=$(sha256sum "$release_path/$name" | cut -d ' ' -f 1)
     echo "$sha256  $name" >> "$release_path/checksums.txt"
   done
@@ -368,7 +373,7 @@ function help() {
   echo ""
   echo "Commands:"
   echo "  build                          Step 1: run the tests, build infodock.exe and the installer with the version"
-  echo "  package                        Step 2: copy the installer, zip infodock.exe, write the checksums to release/"
+  echo "  package                        Step 2: copy the installer and the third-party notices, zip infodock.exe with the notices, write the checksums to release/"
   echo "  release                        Step 3: execute git tag, push..."
   echo "  version                        Print computed version and exit"
   echo ""

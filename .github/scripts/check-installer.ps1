@@ -1,12 +1,12 @@
-# Checks the NSIS installer: it asks for no elevation,
-# installs silently per user (no Program Files, no HKLM), with the Start Menu shortcut carrying
-# the AppUserModelID, and starts the app after installing (/R). The app's first run takes an
-# existing sign-in entry for a missing exe into its setting and points it at the installed exe,
-# and quits within 10 s of a taskkill without /f while its welcome page is open (one that has to
-# be killed lists its windows and fails). An install over the running app (an upgrade) and an
-# uninstall while it runs ask it to close before the template's check would end it: it must quit
-# cleanly (its log says it exited) and write its config (the welcome page's place, moved just
-# before, which the app writes only as the window closes or the app quits).
+# Checks the NSIS installer: it asks for no elevation, installs silently per user (no Program
+# Files, no HKLM), with the third-party notices and the Start Menu shortcut carrying the
+# AppUserModelID, and starts the app after installing (/R). The app's first run takes an existing
+# sign-in entry for a missing exe into its setting and points it at the installed exe, and quits
+# within 10 s of a taskkill without /f while its welcome page is open (one that has to be killed
+# lists its windows and fails). An install over the running app (an upgrade) and an uninstall while
+# it runs ask it to close before the template's check would end it: it must quit cleanly (its log
+# says it exited) and write its config (the welcome page's place, moved just before, which the app
+# writes only as the window closes or the app quits).
 # The uninstaller removes the app, its shortcuts, its registration (the install
 # location under HKCU too), the sign-in entry and Task Manager's mark for it. A second
 # silent install with /AUTOSTART writes the sign-in entry for the installed exe and clears Task
@@ -109,6 +109,7 @@ $runValue = 'Infodock'
 $installDir = Join-Path $env:LOCALAPPDATA $product
 $exe = Join-Path $installDir 'infodock.exe'
 $uninstaller = Join-Path $installDir 'uninstall.exe'
+$notices = Join-Path $installDir 'THIRD-PARTY-NOTICES.txt'
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
@@ -262,6 +263,7 @@ Write-Host "== Installing $Setup"
 Install-App '/S', '/R'
 Check (Test-Path $exe) "the app is installed in $installDir"
 Check (Test-Path $uninstaller) 'the uninstaller is installed'
+Check (Test-Path $notices) 'the third-party notices are installed'
 foreach ($dir in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432) | Where-Object { $_ } | Select-Object -Unique) {
     Check (-not (Test-Path (Join-Path $dir $product))) "nothing in $dir"
 }

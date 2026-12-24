@@ -13,8 +13,8 @@ name: Publish
 #   version as product version.
 # - The release is tagged v<version> on the built commit and published on GitHub as
 #   v<version> with Infodock_v<version>_win-x64-setup.exe, Infodock_v<version>_win-x64.zip
-#   (the portable infodock.exe) and checksums.txt with their SHA-256 checksums. Previews are
-#   marked as pre-releases.
+#   (the portable infodock.exe), THIRD-PARTY-NOTICES.txt, which both carry too, and
+#   checksums.txt with their SHA-256 checksums. Previews are marked as pre-releases.
 
 on:
   workflow_dispatch:

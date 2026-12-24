@@ -134,8 +134,9 @@ jobs:
           ./publish.sh build -v "$VERSION" -u true -t false
           echo "### Infodock $VERSION" >> "$GITHUB_STEP_SUMMARY"
       # The artifacts are named like the release files. cargo-packager names the
-      # installer infodock_<version>_x64-setup.exe; a copy carries the release's name.
-      - name: Name the installer
+      # installer infodock_<version>_x64-setup.exe; a copy carries the release's name. The
+      # portable build's folder holds what the release's zip does.
+      - name: Name the installer and gather the portable build
         shell: bash
         run: |
           shopt -s nullglob
@@ -146,6 +147,9 @@ jobs:
           fi
           mkdir -p target/ci
           cp "${setups[0]}" "target/ci/Infodock_v${VERSION}_win-x64-setup.exe"
+          rm -rf target/ci/portable
+          mkdir target/ci/portable
+          cp target/release/infodock.exe THIRD-PARTY-NOTICES.txt target/ci/portable/
       # Uploaded unzipped, so it downloads as the exe; the artifact takes the file's name.
       - uses: actions/upload-artifact@v7
         with:
@@ -153,12 +157,12 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 30
-      # Portable build: a single self-contained exe, downloaded as
-      # Infodock_v<version>_win-x64.zip like the release's.
+      # Portable build: a single self-contained exe, with the third-party notices, downloaded
+      # as Infodock_v<version>_win-x64.zip like the release's.
       - uses: actions/upload-artifact@v7
         with:
           name: Infodock_v${{ env.VERSION }}_win-x64
-          path: target/release/infodock.exe
+          path: target/ci/portable
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v7
