@@ -17,7 +17,8 @@ writes two files:
   of the crates the Windows build links, each once, with the crates under it. The texts come from
   cargo-about, set up in `about.toml`, which needs the network for crates published without their
   license. It resolves more crates than the build links, so its list is cut to `cargo tree`'s. A
-  crate whose own license text it does not find fails the script.
+  crate fails the script when it does not find the crate's own text of each license it is used
+  under.
 
 `settings::about::tests` checks that the first file lists exactly the packages in `Cargo.lock`
 and the second exactly the crates of the Windows build, so they fail until this script is run
@@ -220,34 +221,38 @@ def crate_texts(linked: set) -> list:
     about = cargo_about()
     # By license name and the text's words: some copies differ only in how their lines wrap.
     texts = {}
-    without = set(linked)
+    # The licenses each crate is used under, and those of them a text was found for.
+    used = {crate: set() for crate in linked}
+    found = {crate: set() for crate in linked}
 
     def add(license, text, package):
         key = (license, " ".join(text.split()))
         crate = (package["name"], package["version"])
         texts.setdefault(key, (text, {}))[1][crate] = package["authors"]
-        without.discard(crate)
+        found[crate].add(license)
 
     for license in about["licenses"]:
         # No path: SPDX's own text, for a crate without one that cargo-about knows. It also takes
         # short source files whose license header is most of the file.
         path = license["source_path"]
-        if path is None or path.endswith(".rs"):
-            continue
+        own = path is not None and not path.endswith(".rs")
         for use in license["used_by"]:
             package, text = use["crate"], license["text"]
-            if (package["name"], package["version"]) not in linked:
+            crate = (package["name"], package["version"])
+            if crate not in linked:
                 continue
+            used[crate].add(license["name"])
             if package["repository"] == "https://github.com/slint-ui/slint":
                 text = text.replace(PLACEHOLDER, SLINT_COPYRIGHT)
-            if PLACEHOLDER not in text:
+            if own and PLACEHOLDER not in text:
                 add(license["name"], text, package)
     for crate in about["crates"]:
         package = crate["package"]
-        if (package["name"], package["version"]) in without and SLINT in crate["license"]:
+        if (package["name"], package["version"]) in linked and SLINT in crate["license"]:
             file = Path(package["manifest_path"]).parent / "LICENSES" / f"{SLINT}.md"
             text = f"{SLINT_COPYRIGHT}\n\n{file.read_text(encoding='utf-8')}"
             add(SLINT_NAME, text, package)
+    without = [crate for crate in linked if not found[crate] or used[crate] - found[crate]]
     if without:
         names = ", ".join(f"{name} {version}" for name, version in sorted(without))
         raise Problem(f"no license text found for {names}: say in about.toml where it is")
