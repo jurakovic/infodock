@@ -168,7 +168,7 @@
   "sensor.memoryGraph.name": "Memory Graph",
   "sensor.memoryGraph.description": "How much of the memory (RAM) is in use, as a graph over time.",
   "sensor.swap.label": "Swap",
-  "sensor.swap.hint.title": "Page file (swap)",
+  "sensor.swap.hint.title": "Memory on disk (swap)",
   "sensor.swap.hint.none": "This computer has none",
   "sensor.swapMeter.name": "Swap Meter",
   "sensor.swapMeter.description": "How much of the page file is in use, as a meter.",

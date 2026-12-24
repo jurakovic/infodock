@@ -630,7 +630,7 @@ mod tests {
         assert_eq!(
             h.hint(meter.as_ref()).as_deref(),
             Some(
-                "Page file (swap), Used: 614.4 MiB, 8%, Left: 7.4 GiB, 92%, Total: 8.0 GiB, \
+                "Memory on disk (swap), Used: 614.4 MiB, 8%, Left: 7.4 GiB, 92%, Total: 8.0 GiB, \
                  Click: Task Manager"
             )
         );
@@ -654,7 +654,7 @@ mod tests {
         assert!(lines[2].starts_with("text \"n/a\""), "{dump}");
         assert_eq!(
             h.hint(meter.as_ref()).as_deref(),
-            Some("Page file (swap), This computer has none, Click: Task Manager")
+            Some("Memory on disk (swap), This computer has none, Click: Task Manager")
         );
         let mut graph = created(&SWAP_GRAPH, json!({ "bkOpacity": 100 }));
         graph.on_sample(&Topic::Swap, &none, &h.ctx());
