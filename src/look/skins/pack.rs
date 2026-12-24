@@ -21,22 +21,90 @@ const MAX_SIDE: u32 = 512;
 /// The bar height tiles are drawn for unless `skin.json` says otherwise.
 const DEFAULT_HEIGHT: u32 = 25;
 
-fn default_height() -> u32 {
-    DEFAULT_HEIGHT
-}
-
+/// What `skin.json` holds.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Manifest {
     #[serde(default)]
     name: String,
+    tile: Option<TileFiles>,
+    bar_height: Option<u32>,
+    shadow_height: Option<u32>,
+    // Other names for the same, which some packs have; each counts where the one above is not
+    // given. Here an edge's own file stands beside the one for both.
     image: Option<String>,
     image_top: Option<String>,
     image_bottom: Option<String>,
-    #[serde(default = "default_height")]
-    height: u32,
-    #[serde(default)]
-    shadow_band: u32,
+    height: Option<u32>,
+    shadow_band: Option<u32>,
+}
+
+/// `tile`: a file for both edges, or one for each.
+#[derive(Debug, Deserialize)]
+#[serde(
+    untagged,
+    expecting = "\"tile\" takes a file name, or { \"top\": …, \"bottom\": … }"
+)]
+enum TileFiles {
+    Both(String),
+    Each {
+        top: Option<String>,
+        bottom: Option<String>,
+    },
+}
+
+impl Manifest {
+    fn parse(json: &[u8]) -> Result<Self, PackError> {
+        serde_json::from_slice(json).map_err(|e| PackError::Manifest(e.to_string()))
+    }
+
+    fn tiles(&self) -> Tiles {
+        match &self.tile {
+            Some(TileFiles::Both(file)) => Tiles {
+                shared: Some(file.clone()),
+                ..Tiles::default()
+            },
+            Some(TileFiles::Each { top, bottom }) => Tiles {
+                shared: None,
+                top: top.clone(),
+                bottom: bottom.clone(),
+            },
+            None => Tiles {
+                shared: self.image.clone(),
+                top: self.image_top.clone(),
+                bottom: self.image_bottom.clone(),
+            },
+        }
+    }
+
+    /// The bar height the tiles are drawn for and the height of their shadow, px.
+    fn heights(&self) -> (u32, u32) {
+        let bar = self.bar_height.or(self.height);
+        let shadow = self.shadow_height.or(self.shadow_band);
+        (bar.unwrap_or(DEFAULT_HEIGHT), shadow.unwrap_or_default())
+    }
+}
+
+/// The files of a pack's tiles: the one for both edges, and those an edge has of its own.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct Tiles {
+    shared: Option<String>,
+    top: Option<String>,
+    bottom: Option<String>,
+}
+
+impl Tiles {
+    fn files(&self) -> impl Iterator<Item = &str> {
+        [&self.shared, &self.top, &self.bottom]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+    }
+
+    /// Every edge has a tile.
+    fn complete(&self) -> bool {
+        self.shared.is_some() || (self.top.is_some() && self.bottom.is_some())
+    }
 }
 
 /// A pack that passed the checks.
@@ -47,9 +115,7 @@ pub struct Pack {
     /// `skin.json`'s name, or the id.
     pub name: String,
     pub dir: PathBuf,
-    image: Option<String>,
-    image_top: Option<String>,
-    image_bottom: Option<String>,
+    tiles: Tiles,
     /// The bar height the tiles were drawn for, px.
     pub height: u32,
     /// The transparent shadow on the side facing the screen center, px; 0 for none.
@@ -66,11 +132,12 @@ pub struct TileLayout {
 
 impl Pack {
     /// The file name of the tile for a bar on `edge`, and how to cut it. A tile has its band on
-    /// the side facing the screen center for the edge it is drawn for: `imageBottom` and `image`
-    /// on top, `imageTop` at the bottom; `image` on a top bar has its band mirrored below it.
+    /// the side facing the screen center for the edge it is drawn for: the bottom edge's and the
+    /// one for both on top, the top edge's at the bottom; on a top bar the one for both has its
+    /// band mirrored below it.
     pub fn tile(&self, edge: Edge) -> (String, TileLayout) {
-        let shared = || self.image.clone().unwrap_or_default();
-        let (name, layout) = match (edge, &self.image_top) {
+        let shared = || self.tiles.shared.clone().unwrap_or_default();
+        let (name, layout) = match (edge, &self.tiles.top) {
             (Edge::Top, Some(top)) => (
                 top.clone(),
                 TileLayout {
@@ -86,7 +153,7 @@ impl Pack {
                 },
             ),
             (Edge::Bottom, _) => (
-                self.image_bottom.clone().unwrap_or_else(shared),
+                self.tiles.bottom.clone().unwrap_or_else(shared),
                 TileLayout {
                     band_first: true,
                     mirror_band: false,
@@ -103,11 +170,7 @@ impl Pack {
 
     /// The files `skin.json` names.
     pub fn files(&self) -> Vec<&str> {
-        [&self.image, &self.image_top, &self.image_bottom]
-            .into_iter()
-            .flatten()
-            .map(String::as_str)
-            .collect()
+        self.tiles.files().collect()
     }
 }
 
@@ -119,8 +182,8 @@ pub enum PackError {
     /// The folder has a built-in skin's name.
     Reserved,
     /// `skin.json` names no tile for one of the edges.
-    NoImage,
-    /// The height and shadow band together are not 1–512 px.
+    NoTile,
+    /// The bar part and the shadow band together are not 1–512 px.
     Height,
     /// A name in `skin.json` that is not a file name in the pack's folder.
     FileName(String),
@@ -144,7 +207,7 @@ impl PackError {
         match self {
             Self::Manifest(error) => i18n::t_args("skins.error.manifest", &[("error", error)]),
             Self::Reserved => i18n::t("skins.error.reserved"),
-            Self::NoImage => i18n::t("skins.error.noImage"),
+            Self::NoTile => i18n::t("skins.error.noTile"),
             Self::Height => i18n::t("skins.error.height"),
             Self::FileName(f) => file("skins.error.fileName", f),
             Self::Missing(f) => file("skins.error.missing", f),
@@ -196,15 +259,11 @@ pub fn list(dir: &Path) -> Vec<PackEntry> {
 
 /// The files a `skin.json` names, each once, for copying a pack before it is checked.
 pub(super) fn named_files(manifest: &[u8]) -> Result<Vec<String>, PackError> {
-    let manifest: Manifest =
-        serde_json::from_slice(manifest).map_err(|e| PackError::Manifest(e.to_string()))?;
+    let tiles = Manifest::parse(manifest)?.tiles();
     let mut names: Vec<String> = Vec::new();
-    for name in [manifest.image, manifest.image_top, manifest.image_bottom]
-        .into_iter()
-        .flatten()
-    {
-        if !names.contains(&name) {
-            names.push(name);
+    for name in tiles.files() {
+        if !names.iter().any(|n| n == name) {
+            names.push(name.to_owned());
         }
     }
     Ok(names)
@@ -230,20 +289,18 @@ pub(super) fn read(id: &str, folder: &Path) -> Result<Pack, PackError> {
         return Err(PackError::TooLarge(MANIFEST.into()));
     }
     let text = fs::read(&path).map_err(|_| PackError::Missing(MANIFEST.into()))?;
-    let manifest: Manifest =
-        serde_json::from_slice(&text).map_err(|e| PackError::Manifest(e.to_string()))?;
-    let tile_height = manifest
-        .height
-        .checked_add(manifest.shadow_band)
-        .filter(|h| manifest.height > 0 && *h <= MAX_SIDE)
+    let manifest = Manifest::parse(&text)?;
+    let (height, shadow_band) = manifest.heights();
+    let tile_height = height
+        .checked_add(shadow_band)
+        .filter(|h| height > 0 && *h <= MAX_SIDE)
         .ok_or(PackError::Height)?;
-    let has_tile = |own: &Option<String>| own.is_some() || manifest.image.is_some();
-    if !has_tile(&manifest.image_top) || !has_tile(&manifest.image_bottom) {
-        return Err(PackError::NoImage);
+    let tiles = manifest.tiles();
+    if !tiles.complete() {
+        return Err(PackError::NoTile);
     }
-    let named = [&manifest.image, &manifest.image_top, &manifest.image_bottom];
-    for name in named.into_iter().flatten() {
-        check_file(folder, name, tile_height, manifest.shadow_band)?;
+    for name in tiles.files() {
+        check_file(folder, name, tile_height, shadow_band)?;
     }
     Ok(Pack {
         id: id.into(),
@@ -253,11 +310,9 @@ pub(super) fn read(id: &str, folder: &Path) -> Result<Pack, PackError> {
             manifest.name.trim().into()
         },
         dir: folder.to_path_buf(),
-        image: manifest.image,
-        image_top: manifest.image_top,
-        image_bottom: manifest.image_bottom,
-        height: manifest.height,
-        shadow_band: manifest.shadow_band,
+        tiles,
+        height,
+        shadow_band,
     })
 }
 
@@ -364,10 +419,10 @@ pub(super) mod tests {
         let folder = pack(
             dir.path(),
             "blue",
-            r#"{ "name": "Blue Steel", "image": "tile.png", "imageTop": "top.png",
-                 "height": 25, "shadowBand": 9 }"#,
+            r#"{ "name": "Blue Steel", "tile": { "top": "top.png", "bottom": "low.png" },
+                 "barHeight": 25, "shadowHeight": 9 }"#,
         );
-        png(&folder.join("tile.png"), 16, 34, [0, 0, 255]);
+        png(&folder.join("low.png"), 16, 34, [0, 0, 255]);
         png(&folder.join("top.png"), 16, 33, [0, 0, 200]);
         let pack = load(dir.path(), "blue")
             .expect("folder exists")
@@ -377,9 +432,9 @@ pub(super) mod tests {
             (pack.height, pack.shadow_band, pack.tile_height()),
             (25, 9, 34)
         );
-        // Bottom: the shared image, band on top. Top: its own image, band at the bottom.
+        // The bottom edge's tile has its band on top, the top edge's at the bottom.
         let (bottom, layout) = pack.tile(Edge::Bottom);
-        assert_eq!(bottom, "tile.png");
+        assert_eq!(bottom, "low.png");
         assert!(layout.band_first && !layout.mirror_band);
         let (top, layout) = pack.tile(Edge::Top);
         assert_eq!(top, "top.png");
@@ -387,9 +442,9 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn shared_image_is_mirrored_on_a_top_bar() {
+    fn one_tile_for_both_edges_is_mirrored_on_a_top_bar() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let folder = pack(dir.path(), "plain", r#"{ "image": "tile.png" }"#);
+        let folder = pack(dir.path(), "plain", r#"{ "tile": "tile.png" }"#);
         png(&folder.join("tile.png"), 8, 25, [40, 40, 40]);
         let pack = load(dir.path(), "plain").expect("exists").expect("valid");
         // Defaults: the id as name, 25 px, no band.
@@ -398,6 +453,64 @@ pub(super) mod tests {
         let (name, layout) = pack.tile(Edge::Top);
         assert_eq!(name, "tile.png");
         assert!(layout.band_first && layout.mirror_band);
+    }
+
+    #[test]
+    fn the_other_names_some_packs_have() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let read = |manifest: &str| {
+            let folder = pack(dir.path(), "older", manifest);
+            for name in ["both.png", "top.png", "low.png"] {
+                png(&folder.join(name), 4, 24, [9, 9, 9]);
+            }
+            let pack = load(dir.path(), "older").expect("exists").expect("valid");
+            let (top, layout) = pack.tile(Edge::Top);
+            let bottom = pack.tile(Edge::Bottom).0;
+            let heights = (pack.height, pack.shadow_band);
+            (top, layout.mirror_band, bottom, heights)
+        };
+        let is = |top: &str, mirrored: bool, bottom: &str, heights: (u32, u32)| {
+            (top.to_owned(), mirrored, bottom.to_owned(), heights)
+        };
+        assert_eq!(
+            read(r#"{ "image": "both.png", "height": 20, "shadowBand": 4 }"#),
+            is("both.png", true, "both.png", (20, 4))
+        );
+        // An edge's own tile takes the place of the one for both, there alone.
+        assert_eq!(
+            read(r#"{ "image": "both.png", "imageTop": "top.png" }"#),
+            is("top.png", false, "both.png", (25, 0))
+        );
+        assert_eq!(
+            read(r#"{ "image": "both.png", "imageBottom": "low.png" }"#),
+            is("both.png", true, "low.png", (25, 0))
+        );
+        assert_eq!(
+            read(r#"{ "imageTop": "top.png", "imageBottom": "low.png" }"#),
+            is("top.png", false, "low.png", (25, 0))
+        );
+        // Beside `tile`, `barHeight` and `shadowHeight` they count for nothing.
+        assert_eq!(
+            read(
+                r#"{ "tile": "low.png", "barHeight": 22, "shadowHeight": 2,
+                     "imageTop": "top.png", "height": 90, "shadowBand": 7 }"#
+            ),
+            is("low.png", true, "low.png", (22, 2))
+        );
+    }
+
+    #[test]
+    fn a_tile_that_is_no_file_name_says_what_it_takes() {
+        for json in [r#"{ "tile": 5 }"#, r#"{ "tile": { "top": 5 } }"#] {
+            let error = named_files(json.as_bytes()).expect_err("not valid");
+            let PackError::Manifest(error) = error else {
+                panic!("{error:?}");
+            };
+            assert!(
+                error.starts_with(r#""tile" takes a file name, or { "top""#),
+                "{error}"
+            );
+        }
     }
 
     #[test]
@@ -412,42 +525,46 @@ pub(super) mod tests {
             load(d, id).expect("exists").err()
         };
         assert_eq!(
-            check("ok", r#"{ "image": "t.png" }"#, &[("t.png", 26)]),
+            check("ok", r#"{ "tile": "t.png" }"#, &[("t.png", 26)]),
             None
         );
         assert_eq!(
             check("none", r#"{ "name": "x" }"#, &[]),
-            Some(PackError::NoImage)
+            Some(PackError::NoTile)
         );
         // A top tile alone leaves the bottom without one.
         assert_eq!(
-            check("half", r#"{ "imageTop": "t.png" }"#, &[("t.png", 25)]),
-            Some(PackError::NoImage)
+            check(
+                "half",
+                r#"{ "tile": { "top": "t.png" } }"#,
+                &[("t.png", 25)]
+            ),
+            Some(PackError::NoTile)
         );
         assert_eq!(
             check(
                 "both",
-                r#"{ "imageTop": "t.png", "imageBottom": "b.png" }"#,
+                r#"{ "tile": { "top": "t.png", "bottom": "b.png" } }"#,
                 &[("t.png", 25), ("b.png", 24)]
             ),
             None
         );
         assert_eq!(
-            check("gone", r#"{ "image": "t.png" }"#, &[]),
+            check("gone", r#"{ "tile": "t.png" }"#, &[]),
             Some(PackError::Missing("t.png".into()))
         );
         assert_eq!(
-            check("up", r#"{ "image": "../ok/t.png" }"#, &[]),
+            check("up", r#"{ "tile": "../ok/t.png" }"#, &[]),
             Some(PackError::FileName("../ok/t.png".into()))
         );
         assert_eq!(
-            check("abs", r#"{ "image": "C:\\Windows\\a.png" }"#, &[]),
+            check("abs", r#"{ "tile": "C:\\Windows\\a.png" }"#, &[]),
             Some(PackError::FileName("C:\\Windows\\a.png".into()))
         );
         assert_eq!(
             check(
                 "short",
-                r#"{ "image": "t.png", "shadowBand": 9 }"#,
+                r#"{ "tile": "t.png", "shadowHeight": 9 }"#,
                 &[("t.png", 25)]
             ),
             Some(PackError::TileHeight {
@@ -457,19 +574,19 @@ pub(super) mod tests {
             })
         );
         assert_eq!(
-            check("tall", r#"{ "image": "t.png", "height": 600 }"#, &[]),
+            check("tall", r#"{ "tile": "t.png", "barHeight": 600 }"#, &[]),
             Some(PackError::Height)
         );
         assert_eq!(
-            check("zero", r#"{ "image": "t.png", "height": 0 }"#, &[]),
+            check("zero", r#"{ "tile": "t.png", "barHeight": 0 }"#, &[]),
             Some(PackError::Height)
         );
         assert!(matches!(
-            check("json", r#"{ "image": "#, &[]),
+            check("json", r#"{ "tile": "#, &[]),
             Some(PackError::Manifest(_))
         ));
         assert_eq!(
-            check("gloss", r#"{ "image": "t.png" }"#, &[("t.png", 25)]),
+            check("gloss", r#"{ "tile": "t.png" }"#, &[("t.png", 25)]),
             Some(PackError::Reserved)
         );
         let folder = d.join("bare");
@@ -527,7 +644,7 @@ pub(super) mod tests {
     #[test]
     fn files_over_1_mb_are_refused() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let folder = pack(dir.path(), "big", r#"{ "image": "t.png" }"#);
+        let folder = pack(dir.path(), "big", r#"{ "tile": "t.png" }"#);
         fs::write(folder.join("t.png"), vec![0u8; 1024 * 1024 + 1]).expect("written");
         assert_eq!(
             load(dir.path(), "big").expect("exists").err(),
@@ -540,12 +657,12 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let d = dir.path();
         png(
-            &pack(d, "Zebra", r#"{ "image": "t.png" }"#).join("t.png"),
+            &pack(d, "Zebra", r#"{ "tile": "t.png" }"#).join("t.png"),
             4,
             25,
             [1, 1, 1],
         );
-        pack(d, "apple", r#"{ "image": "t.png" }"#);
+        pack(d, "apple", r#"{ "tile": "t.png" }"#);
         fs::write(d.join("loose.png"), b"not a folder").expect("written");
         let listed = list(d);
         let ids: Vec<&str> = listed.iter().map(|p| p.id.as_str()).collect();
@@ -561,7 +678,7 @@ pub(super) mod tests {
         for e in [
             PackError::Manifest("bad".into()),
             PackError::Reserved,
-            PackError::NoImage,
+            PackError::NoTile,
             PackError::Height,
             PackError::FileName(file()),
             PackError::Missing(file()),

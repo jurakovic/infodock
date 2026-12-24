@@ -217,7 +217,7 @@ mod tests {
         fs::create_dir_all(&folder).expect("folder");
         fs::write(
             folder.join(MANIFEST),
-            r#"{ "name": "Ocean", "image": "tile.png" }"#,
+            r#"{ "name": "Ocean", "tile": "tile.png" }"#,
         )
         .expect("manifest");
         rows_png(&folder.join("tile.png"), 4, &[90; 25]);
@@ -255,7 +255,7 @@ mod tests {
         // Installing it again replaces it.
         fs::write(
             source.join(MANIFEST),
-            r#"{ "name": "Ocean 2", "image": "tile.png" }"#,
+            r#"{ "name": "Ocean 2", "tile": "tile.png" }"#,
         )
         .expect("manifest");
         let pack = install(skins.path(), &source).expect("installed");
@@ -402,7 +402,8 @@ mod tests {
         assert_eq!(files(skins.path()), ["Sunset"]);
     }
 
-    /// A `.zip` another tool wrote (Python's `zipfile`, deflated, with a folder entry).
+    /// A `.zip` another tool wrote (Python's `zipfile`, deflated, with a folder entry), whose
+    /// `skin.json` has the other names for its keys.
     #[test]
     fn zip_written_elsewhere() {
         let skins = tempfile::tempdir().expect("temp");

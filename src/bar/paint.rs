@@ -937,7 +937,7 @@ mod tests {
         std::fs::create_dir_all(&pack_dir).expect("pack folder");
         std::fs::write(
             pack_dir.join("skin.json"),
-            r#"{ "name": "Blue Steel", "image": "tile.png", "shadowBand": 9 }"#,
+            r#"{ "name": "Blue Steel", "tile": "tile.png", "shadowHeight": 9 }"#,
         )
         .expect("skin.json");
         let tile: Vec<u8> = (0..34u32)

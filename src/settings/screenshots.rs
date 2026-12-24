@@ -208,7 +208,7 @@ fn render_settings_pages() {
     std::fs::create_dir_all(&pack).expect("pack folder");
     std::fs::write(
         pack.join("skin.json"),
-        r#"{ "name": "Blue steel", "image": "tile.png" }"#,
+        r#"{ "name": "Blue steel", "tile": "tile.png" }"#,
     )
     .expect("skin.json");
     let tile: Vec<u8> = (0..25u8)
@@ -217,7 +217,7 @@ fn render_settings_pages() {
     write_png(&pack.join("tile.png"), 8, 25, &tile);
     let broken = app.skins.join("broken");
     std::fs::create_dir_all(&broken).expect("pack folder");
-    std::fs::write(broken.join("skin.json"), r#"{ "image": "tile.png" }"#).expect("skin.json");
+    std::fs::write(broken.join("skin.json"), r#"{ "tile": "tile.png" }"#).expect("skin.json");
     let set = |open: &mut Open, change: &dyn Fn(&mut crate::config::model::Settings)| {
         app.store
             .update(|c| {

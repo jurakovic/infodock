@@ -341,7 +341,7 @@ pub(crate) mod tests {
         };
         assert_eq!(draw(&missing), built_in(BuiltIn::Flat, t));
         // An image the decoder cannot read: Gloss for a pack.
-        let folder = pack(dir.path(), "odd", r#"{ "image": "t.png" }"#);
+        let folder = pack(dir.path(), "odd", r#"{ "tile": "t.png" }"#);
         png(&folder.join("t.png"), 4, 25, [1, 2, 3]);
         assert_eq!(
             render_with(dir.path(), &spec("odd"), t, &|_| None),
@@ -355,7 +355,7 @@ pub(crate) mod tests {
         let folder = pack(
             dir.path(),
             "stripes",
-            r#"{ "image": "t.png", "height": 4, "shadowBand": 2 }"#,
+            r#"{ "tile": "t.png", "barHeight": 4, "shadowHeight": 2 }"#,
         );
         // Band rows 10, 20 on top; bar rows 100, 100, 200, 200.
         rows_png(&folder.join("t.png"), 3, &[10, 20, 100, 100, 200, 200]);
@@ -405,7 +405,7 @@ pub(crate) mod tests {
         let folder = pack(
             dir.path(),
             "two",
-            r#"{ "imageTop": "top.png", "imageBottom": "bottom.png", "height": 2, "shadowBand": 1 }"#,
+            r#"{ "tile": { "top": "top.png", "bottom": "bottom.png" }, "barHeight": 2, "shadowHeight": 1 }"#,
         );
         // The top tile has its band at the bottom.
         rows_png(&folder.join("top.png"), 2, &[50, 60, 5]);
@@ -467,7 +467,7 @@ pub(crate) mod tests {
         let folder = pack(
             dir.path(),
             "stripes",
-            r#"{ "image": "t.png", "height": 4, "shadowBand": 2 }"#,
+            r#"{ "tile": "t.png", "barHeight": 4, "shadowHeight": 2 }"#,
         );
         rows_png(&folder.join("t.png"), 3, &[10, 20, 100, 100, 200, 200]);
         let t = target(7, 4, 1.0, Edge::Bottom);

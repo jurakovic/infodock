@@ -22,50 +22,50 @@ The folder's name is the pack's name in the settings, so a renamed folder is ano
 ```json
 {
   "name": "Sunset",
-  "image": "tile.png",
-  "height": 25,
-  "shadowBand": 4
+  "tile": "tile.png",
+  "barHeight": 25,
+  "shadowHeight": 4
 }
 ```
 
 | Key | Value | Default |
 |---|---|---|
 | `name` | The name Settings shows | the folder's name |
-| `image` | The tile for a bar on either edge | |
-| `imageTop` | The tile for a bar at the top, in place of `image` | |
-| `imageBottom` | The tile for a bar at the bottom, in place of `image` | |
-| `height` | The bar height the tiles are drawn for, in px | 25 |
-| `shadowBand` | How many px of shadow each tile has, on the side facing the middle of the screen | 0, no shadow |
+| `tile` | The tile for a bar on either edge, or one for each: `{ "top": "top.png", "bottom": "bottom.png" }` | |
+| `barHeight` | The bar height the tiles are drawn for, in px | 25 |
+| `shadowHeight` | How many px of shadow each tile has, on the side facing the middle of the screen | 0, no shadow |
 
-Every edge needs a tile: `image`, or both `imageTop` and `imageBottom`. The names are plain file names in the pack's folder, without a path. `height` and `shadowBand` together are 1–512 px. The file is JSON without comments, at most 64 KB; other keys are ignored.
+A tile is given by its file's name in the pack's folder, without a path. `barHeight` and `shadowHeight` together are 1–512 px. The file is JSON without comments, at most 64 KB; other keys are ignored.
+
+Some packs have other names for these keys, and work as they are: `height` is `barHeight`, `shadowBand` is `shadowHeight`, and in place of `tile` there are `image`, for either edge, and `imageTop` and `imageBottom`, each for its own edge before `image`. Where a file has both names for one thing, the one in the table counts.
 
 ## Tiles
 
 - PNG or JPEG, known by their content whatever their extension, at most 1 MB and 512 × 512 px.
-- As tall as `height` and `shadowBand` together, give or take 1 px, and taller than the band; any width up to 512 px.
+- As tall as `barHeight` and `shadowHeight` together, give or take 1 px, and taller than the band; any width up to 512 px.
 - Repeated from the bar's left end to its right and never stretched sideways, so their left and right edges should meet without a seam.
 - Drawn for 100 % display scale: at 150 % the bar draws them half as large again.
 
 ## The shadow band
 
-A tile can carry a shadow, `shadowBand` px of it, which the bar shows beside itself on the side facing the middle of the screen: above a bar at the bottom, below one at the top. It is drawn in a window of its own that clicks pass through, and it takes the place of the bar's own shadow (Settings › Bar › Shadow), whatever that is set to. Draw it in black with transparency, darkest next to the bar.
+A tile can carry a shadow, `shadowHeight` px of it, which the bar shows beside itself on the side facing the middle of the screen: above a bar at the bottom, below one at the top. It is drawn in a window of its own that clicks pass through, and it takes the place of the bar's own shadow (Settings › Bar › Shadow), whatever that is set to. Draw it in black with transparency, darkest next to the bar.
 
 Where the band lies in a tile depends on the edge the tile is for:
 
 ```
-image, imageBottom               imageTop
-+------------------------+       +------------------------+
-| band (shadowBand px)   |       | bar part (height px)   |
-+------------------------+       +------------------------+
-| bar part (height px)   |       | band (shadowBand px)   |
-+------------------------+       +------------------------+
+for both edges, or "bottom"      "top"
++---------------------------+    +---------------------------+
+| band (shadowHeight px)    |    | bar part (barHeight px)   |
++---------------------------+    +---------------------------+
+| bar part (barHeight px)   |    | band (shadowHeight px)    |
++---------------------------+    +---------------------------+
 ```
 
-When `image` serves a bar at the top, its bar part is drawn as it is and its band is turned upside down below it, so the band's darkest rows still touch the bar. Give `imageTop` a tile of its own when the bar part should look different at the top, such as a highlight on the edge facing the middle of the screen.
+When the tile for both edges serves a bar at the top, its bar part is drawn as it is and its band is turned upside down below it, so the band's darkest rows still touch the bar. Give the top a tile of its own when the bar part should look different there, such as a highlight on the edge facing the middle of the screen.
 
 ## How the bar draws a pack
 
-- **Height**: the bar is as tall as Settings › Bar › Height says, 25 px by default in the Classic theme. When that differs from `height`, the bar part is scaled to it, top to bottom; the band keeps its size. The sensors lay out in the bar's height, whatever the tiles were drawn for.
+- **Height**: the bar is as tall as Settings › Bar › Height says, 25 px by default in the Classic theme. When that differs from `barHeight`, the bar part is scaled to it, top to bottom; the band keeps its size. The sensors lay out in the bar's height, whatever the tiles were drawn for.
 - **Opacity**: the bar part is drawn at the background opacity (Settings › Appearance › Background opacity, 50 % by default). With *Highlight on hover*, a half opaque layer lies under it while the pointer is over the bar, black, or white when the sensors' text is dark, also where the tile is transparent. The band keeps its own transparency.
 - **Color**: the pack keeps its own colors until you set a color under *Background color* › *A color of your choice*, which shows the theme's color until then. Once one is set, every pixel, the band's too, takes that color at the pixel's own lightness (0.299 R + 0.587 G + 0.114 B), its transparency kept, so a tile drawn in grays tints best. *Use theme default* beside the color, or *The theme's color*, gives the pack its own colors back.
 - **Text**: the sensors' text is white unless Settings › Sensors › Text color says otherwise, so keep the bar part dark enough behind it, also at half opacity over a light desktop.
@@ -87,14 +87,14 @@ These messages follow *The skin pack could not be installed:* after a failed ins
 | “…” cannot be the name of a skin pack. Rename the folder or file. | Use a name that does not start with a `.`. |
 | skin.json is not valid: … | Make it valid JSON, without comments, with the keys above. |
 | The folder has the name of a built-in skin. Rename the folder. | Rename the folder. |
-| skin.json names no image for one of the screen edges. | Give `image`, or both `imageTop` and `imageBottom`. |
-| The height and shadow band together must be 1–512 px. | Give `height` at least 1, and keep the two within 512. |
+| skin.json names no tile for one of the screen edges. | Give `tile` a file name, or one for both `top` and `bottom`. |
+| A tile's bar part and shadow band together must be 1–512 px tall. | Give `barHeight` at least 1, and keep it and `shadowHeight` within 512 together. |
 | “…” is not the name of a file in the skin's folder. | Name the file alone, without a folder or a drive. |
 | “tile.png” is missing. | Put the file in the folder, named as `skin.json` names it. |
 | “tile.png” is larger than 1 MB. | Make it smaller; `skin.json` itself is at most 64 KB. |
 | “tile.png” is not a PNG or JPEG image. | Save it as a PNG or a JPEG. |
 | “tile.png” is larger than 512 × 512 px. | Make it at most 512 px a side. |
-| “tile.png” is 30 px tall; the skin's height and shadow band need 34 px. | Make the tile as tall as `height` and `shadowBand` together, or change them. |
+| “tile.png” is 30 px tall; its bar part and shadow band need 34 px. | Make the tile as tall as `barHeight` and `shadowHeight` together, or change them. |
 
 ## Sharing a pack
 

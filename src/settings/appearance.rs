@@ -509,7 +509,7 @@ mod tests {
         let ok = write_pack(
             dir.path(),
             "ocean",
-            r#"{ "name": "Ocean blue", "image": "t.png" }"#,
+            r#"{ "name": "Ocean blue", "tile": "t.png" }"#,
         );
         crate::look::skins::tests::rows_png(&ok.join("t.png"), 2, &[100; 25]);
         let packs = pack::list(dir.path());

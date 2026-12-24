@@ -7,7 +7,7 @@ fn a_skin_packs_band_goes_on_the_side_facing_the_screen_center() {
     let folder = pack(
         skins.path(),
         "stripes",
-        r#"{ "image": "t.png", "shadowBand": 2 }"#,
+        r#"{ "tile": "t.png", "shadowHeight": 2 }"#,
     );
     rows_png(
         &folder.join("t.png"),
@@ -60,7 +60,7 @@ fn a_pack_installed_later_is_drawn_once_the_bar_hears_of_it() {
     let folder = pack(
         skins.path(),
         "stripes",
-        r#"{ "image": "t.png", "shadowBand": 2 }"#,
+        r#"{ "tile": "t.png", "shadowHeight": 2 }"#,
     );
     rows_png(
         &folder.join("t.png"),
@@ -116,7 +116,7 @@ fn the_bars_shadow_goes_where_a_skins_band_would() {
     let folder = pack(
         skins.path(),
         "stripes",
-        r#"{ "image": "t.png", "shadowBand": 2 }"#,
+        r#"{ "tile": "t.png", "shadowHeight": 2 }"#,
     );
     rows_png(
         &folder.join("t.png"),
