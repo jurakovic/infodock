@@ -66,7 +66,7 @@ When `image` serves a bar at the top, its bar part is drawn as it is and its ban
 ## How the bar draws a pack
 
 - **Height**: the bar is as tall as Settings › Bar › Height says, 25 px by default in the Classic theme. When that differs from `height`, the bar part is scaled to it, top to bottom; the band keeps its size. The sensors lay out in the bar's height, whatever the tiles were drawn for.
-- **Opacity**: the bar part is drawn at the background opacity (Settings › Appearance › Background opacity, 50 % by default), and more opaque while the pointer is over the bar with *Highlight on hover*. The band keeps its own transparency.
+- **Opacity**: the bar part is drawn at the background opacity (Settings › Appearance › Background opacity, 50 % by default). With *Highlight on hover*, a half opaque layer lies under it while the pointer is over the bar, black, or white when the sensors' text is dark, also where the tile is transparent. The band keeps its own transparency.
 - **Color**: the pack keeps its own colors until you set a color under *Background color* › *A color of your choice*, which shows the theme's color until then. Once one is set, every pixel, the band's too, takes that color at the pixel's own lightness (0.299 R + 0.587 G + 0.114 B), its transparency kept, so a tile drawn in grays tints best. *Use theme default* beside the color, or *The theme's color*, gives the pack its own colors back.
 - **Text**: the sensors' text is white unless Settings › Sensors › Text color says otherwise, so keep the bar part dark enough behind it, also at half opacity over a light desktop.
 

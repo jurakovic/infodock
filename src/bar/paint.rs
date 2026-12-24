@@ -6,18 +6,18 @@ use std::path::Path;
 use crate::config::model::{Edge, Settings};
 use crate::look::skins;
 use crate::look::theme::Theme;
-use crate::platform::{Bitmap, Canvas, OsAppearance, PlatformError, RectF, SizeF};
+use crate::platform::{Bitmap, Canvas, Color, OsAppearance, PlatformError, RectF, SizeF};
 
-/// How opaque the background is, `opacity` without the hover highlight, which takes away up to
-/// half of what shows through it. So the change shows at every opacity, a clear bar included,
-/// and is largest where the text needs it most: at the default opacity the text then reads over
-/// whatever is behind the bar.
-fn highlighted(opacity: f32, highlight: f32) -> f32 {
-    1.0 - (1.0 - opacity) * (1.0 - 0.5 * highlight)
+/// The layer the hover highlight puts under the background, itself unchanged: half opaque once
+/// it is fully in, so half as much shows through as before, at any opacity and through a skin
+/// that is translucent of its own. It is the one of black and white that `text`, the sensors',
+/// reads on better: at the default opacity the text then reads over whatever is behind the bar.
+fn highlight_layer(text: Color, highlight: f32) -> Color {
+    text.black_or_white().with_alpha(0.5 * highlight)
 }
 
 /// Draws the bar's background into a cleared canvas of `size` logical px: `skin`, the classic
-/// theme's rendered skin (`bar/skins`), or else the background color. `highlight` (0–1) is how
+/// theme's rendered skin (`look/skins`), or else the background color. `highlight` (0–1) is how
 /// far the hover highlight has faded in.
 pub(super) fn paint_bar(
     canvas: &mut dyn Canvas,
@@ -27,12 +27,15 @@ pub(super) fn paint_bar(
     highlight: f32,
     skin: Option<&Bitmap>,
 ) {
+    let bar = RectF::from_size(size);
     let background = theme.bar_background;
-    let opacity = highlighted(background.a, highlight);
+    if highlight > 0.0 {
+        canvas.fill_rect(bar, highlight_layer(theme.sensor_text, highlight));
+    }
     match skin {
         // The opacity applies to the skin only, not to the sensors.
-        Some(skin) => canvas.draw_bitmap(skin, RectF::from_size(size), opacity),
-        None => canvas.fill_rect(RectF::from_size(size), background.with_alpha(opacity)),
+        Some(skin) => canvas.draw_bitmap(skin, bar, background.a),
+        None => canvas.fill_rect(bar, background),
     }
     if let Some(hairline) = theme.hairline {
         // One px on the edge facing the screen center, whole physical px thick.
@@ -80,8 +83,8 @@ pub fn skin_preview(
 mod tests {
     use super::*;
     use crate::config::model::{Settings, ThemeId};
+    use crate::platform::OsAppearance;
     use crate::platform::recording::RecordingCanvas;
-    use crate::platform::{Color, OsAppearance};
 
     #[test]
     fn modern_bar_has_a_hairline_toward_the_screen_center() {
@@ -104,50 +107,87 @@ mod tests {
         );
     }
 
+    /// The OS in dark or light mode.
+    fn os(dark: bool) -> OsAppearance {
+        OsAppearance {
+            dark,
+            ..OsAppearance::default()
+        }
+    }
+
     #[test]
-    fn hover_highlight_takes_away_half_of_what_shows_through() {
-        let fill = |opacity: Option<u32>, highlight: f32| {
-            let mut s = Settings::modern();
-            s.background.opacity = opacity;
-            let theme = Theme::resolve(&s, OsAppearance::default());
+    fn hover_highlight_puts_a_layer_under_the_background() {
+        let fills = |dark: bool, highlight: f32| {
+            let theme = Theme::resolve(&Settings::modern(), os(dark));
             let mut canvas = RecordingCanvas::new(1.0);
             let size = SizeF::new(100.0, 28.0);
             paint_bar(&mut canvas, size, &theme, Edge::Bottom, highlight, None);
-            canvas.dump().lines().next().unwrap_or_default().to_owned()
+            let dump = canvas.dump();
+            let fills = dump.lines().filter(|l| l.contains("0,0 100×28 "));
+            fills
+                .map(|l| l.rsplit(' ').next().unwrap_or_default().to_owned())
+                .collect::<Vec<_>>()
         };
-        assert_eq!(fill(None, 1.0), "fill rect 0,0 100×28 #1C1C1F/75%");
-        assert_eq!(fill(Some(80), 1.0), "fill rect 0,0 100×28 #1C1C1F/90%");
-        assert_eq!(fill(Some(0), 1.0), "fill rect 0,0 100×28 #1C1C1F/50%");
-        assert_eq!(fill(Some(100), 1.0), "fill rect 0,0 100×28 #1C1C1F");
-        // Halfway in, a quarter of it.
-        assert_eq!(fill(Some(40), 0.5), "fill rect 0,0 100×28 #1C1C1F/55%");
-        assert_eq!(fill(Some(40), 0.0), "fill rect 0,0 100×28 #1C1C1F/40%");
+        assert_eq!(fills(true, 0.0), ["#1C1C1F/50%"]);
+        assert_eq!(fills(true, 0.5), ["#000000/25%", "#1C1C1F/50%"]);
+        assert_eq!(fills(true, 1.0), ["#000000/50%", "#1C1C1F/50%"]);
+        assert_eq!(fills(false, 1.0), ["#FFFFFF/50%", "#F3F3F3/50%"]);
     }
 
-    /// WCAG's 4.5:1, at the default opacity, over black and over white behind the bar: whatever
-    /// else is there is between them. Without the highlight no bar's text has it over both.
+    /// WCAG's 4.5:1, at the default opacity, in the rows of the meters and graphs
+    /// ([`Theme::graphic`]), a step from the bar's edges, over black and over white behind the
+    /// bar: whatever else is there is between them. Without the highlight no bar's text has it
+    /// over both.
     #[test]
     fn with_the_highlight_the_text_reads_over_anything() {
-        let light = OsAppearance {
-            dark: false,
-            ..OsAppearance::default()
-        };
-        for (settings, os) in [
-            (Settings::modern(), OsAppearance::default()),
-            (Settings::modern(), light),
-            (Settings::default(), OsAppearance::default()),
-        ] {
-            let theme = Theme::resolve(&settings, os);
+        let size = SizeF::new(40.0, 25.0);
+        // The least contrast of the text, over `background`: premultiplied pixels.
+        let least = |theme: &Theme, background: &[[f32; 4]], highlight: f32| {
             let text = theme.sensor_text;
-            let bar = theme.bar_background;
-            assert_eq!(bar.a, 0.5);
-            let contrast = |highlight| {
-                let bar = bar.with_alpha(highlighted(bar.a, highlight));
-                let over = |behind| text.contrast(bar.over(behind));
-                over(Color::BLACK).min(over(Color::WHITE))
+            let layer = highlight_layer(text, highlight);
+            let opacity = theme.bar_background.a;
+            assert_eq!(opacity, 0.5);
+            let drawn = |[r, g, b, a]: [f32; 4], behind: Color| {
+                let under = layer.over(behind);
+                let through = 1.0 - a * opacity;
+                Color {
+                    r: r * opacity + under.r * through,
+                    g: g * opacity + under.g * through,
+                    b: b * opacity + under.b * through,
+                    a: 1.0,
+                }
             };
-            assert!(contrast(1.0) >= 4.5, "{bar:?}: {}", contrast(1.0));
-            assert!(contrast(0.0) < 4.5, "{bar:?}: {}", contrast(0.0));
+            [Color::BLACK, Color::WHITE]
+                .into_iter()
+                .flat_map(|behind| background.iter().map(move |px| (px, behind)))
+                .map(|(px, behind)| text.contrast(drawn(*px, behind)))
+                .fold(f32::MAX, f32::min)
+        };
+        let check = |what: &str, theme: &Theme, background: &[[f32; 4]]| {
+            let (with, without) = (least(theme, background, 1.0), least(theme, background, 0.0));
+            assert!(with >= 4.5 && without < 4.5, "{what}: {with}, {without}");
+        };
+        for dark in [true, false] {
+            let theme = Theme::resolve(&Settings::modern(), os(dark));
+            let Color { r, g, b, .. } = theme.bar_background;
+            check("modern", &theme, &[[r, g, b, 1.0]]);
+        }
+        // The default one, Glass, is the only one that is translucent of its own.
+        for skin in skins::BuiltIn::ALL {
+            let mut s = Settings::default();
+            s.classic.skin = skin.id().into();
+            let theme = Theme::resolve(&s, os(true));
+            let spec = theme.skin.as_ref().expect("classic has a skin");
+            let target = skins::Target::of(size, 1.0, Edge::Bottom);
+            let skin = skins::render(Path::new("no-skins"), spec, target).expect("built in");
+            let (top, bottom) = theme.graphic(RectF::from_size(size));
+            let row = 4 * target.width as usize;
+            let pixels: Vec<[f32; 4]> = skin.bar.pixels()
+                [top as usize * row..bottom as usize * row]
+                .chunks_exact(4)
+                .map(|px| [px[0], px[1], px[2], px[3]].map(|c| f32::from(c) / 255.0))
+                .collect();
+            check(&spec.id, &theme, &pixels);
         }
     }
 
@@ -167,12 +207,12 @@ mod tests {
         paint_bar(&mut canvas, size, &theme, Edge::Bottom, 0.0, skin.as_ref());
         // The skin, and no hairline.
         assert_eq!(canvas.dump(), "bitmap 150×38 into 0,0 100×25 opacity 0.5\n");
-        // The hover highlight strengthens the skin as it does the modern background.
+        // The hover highlight goes under the skin as it does under the modern background.
         let mut canvas = RecordingCanvas::new(1.5);
         paint_bar(&mut canvas, size, &theme, Edge::Bottom, 1.0, skin.as_ref());
         assert_eq!(
             canvas.dump(),
-            "bitmap 150×38 into 0,0 100×25 opacity 0.75\n"
+            "fill rect 0,0 100×25 #000000/50%\nbitmap 150×38 into 0,0 100×25 opacity 0.5\n"
         );
     }
 
