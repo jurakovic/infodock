@@ -124,8 +124,8 @@ mod tests {
         assert_eq!(fill(Some(40), 0.0), "fill rect 0,0 100×28 #1C1C1F/40%");
     }
 
-    /// WCAG's 4.5:1, at the default opacity, over the worst there can be behind the bar: the
-    /// text's own color. Without the highlight only the light bar's text has it.
+    /// WCAG's 4.5:1, at the default opacity, over black and over white behind the bar: whatever
+    /// else is there is between them. Without the highlight no bar's text has it over both.
     #[test]
     fn with_the_highlight_the_text_reads_over_anything() {
         let light = OsAppearance {
@@ -142,11 +142,12 @@ mod tests {
             let bar = theme.bar_background;
             assert_eq!(bar.a, 0.5);
             let contrast = |highlight| {
-                let drawn = bar.with_alpha(highlighted(bar.a, highlight)).over(text);
-                text.contrast(drawn)
+                let bar = bar.with_alpha(highlighted(bar.a, highlight));
+                let over = |behind| text.contrast(bar.over(behind));
+                over(Color::BLACK).min(over(Color::WHITE))
             };
             assert!(contrast(1.0) >= 4.5, "{bar:?}: {}", contrast(1.0));
-            assert_eq!(contrast(0.0) >= 4.5, !theme.dark_backdrop());
+            assert!(contrast(0.0) < 4.5, "{bar:?}: {}", contrast(0.0));
         }
     }
 
