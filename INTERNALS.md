@@ -474,7 +474,7 @@ The fixtures are `tests/fixtures/legacy/` (`example.xml` with its expected resul
 
 | Topic | Payload | Source | Read |
 |---|---|---|---|
-| `cpu` | `{ total, user, kernel, idle, cores, logical }`, 0–100 | PDH `\Processor Information(_Total)\% Processor Utility` and its `(*)` instances, opened once (`platform/windows/cpu.rs`); `GetSystemTimes` deltas for user, kernel and idle (kernel includes idle) | by the sampler; the first sample after start or resume is discarded |
+| `cpu` | `{ total, user, kernel, cores, logical }`, 0–100, `user` and `kernel` adding up to `total` | PDH `\Processor Information(_Total)\% Processor Utility` and its `(*)` instances, opened once (`platform/windows/cpu.rs`); `GetSystemTimes` deltas for how the busy time divides into user and kernel (which Windows counts with the idle time), and for the total where the counter is missing | by the sampler; the first sample after start or resume is discarded |
 | `memory` | `{ total, available, used, load }` | `GlobalMemoryStatusEx` | by the sampler |
 | `swap` | `{ total, used, load }` over all page files | `NtQuerySystemInformation(SystemPageFileInformation)`, in pages of `GetSystemInfo`'s size; `swapfile.sys` skipped | by the sampler; `total == 0` means no page file |
 | `disk/<X:\>` | `{ present, total, free }` | `GetDiskFreeSpaceExW` | on a worker |

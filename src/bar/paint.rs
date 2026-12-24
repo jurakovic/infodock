@@ -484,9 +484,8 @@ mod tests {
                     let total = 35.0 + 30.0 * wave(7.0, 0.0);
                     Sample::Cpu(CpuSample {
                         total,
-                        user: total * 0.6,
+                        user: total * 0.7,
                         kernel: total * 0.3,
-                        idle: 100.0 - total,
                         cores: (0..8).map(|c| 50.0 + 45.0 * wave(5.0, c as f32)).collect(),
                         logical: 8,
                     })

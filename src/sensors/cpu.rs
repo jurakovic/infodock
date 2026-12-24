@@ -158,23 +158,21 @@ fn series_value(series: &str, sample: &CpuSample) -> f32 {
     }
 }
 
-/// The hint of every CPU sensor: how much of the processors' time programs and Windows itself
+/// The hint of every CPU sensor: how much of the total on the bar programs and Windows itself
 /// take, and how busy the busiest processor is, since a program that keeps only one busy hardly
-/// shows in the total. The two shares are of the processors' times, which the busy share on the
-/// bar may not come from (`providers/cpu.rs`), so they need not add up to it; they are clamped
-/// so that they add up to at most 100.
+/// shows in the total. The two are whole percents that add up to the one the bar shows.
 fn hint(sample: &CpuSample, cx: &SensorCtx) -> HintBlock {
-    let share = |value: f32| percent(f64::from(value));
-    let user = sample.user.clamp(0.0, 100.0);
-    let system = sample.kernel.clamp(0.0, 100.0 - user);
+    let whole = |value: f32| f64::from(value).round();
+    let programs = whole(sample.user);
+    let system = whole(sample.total) - programs;
     let block = HintBlock::new(t("sensor.cpu.hint.title"))
-        .row(t("sensor.cpu.series.user"), share(user))
-        .row(t("sensor.cpu.series.system"), share(system));
+        .row(t("sensor.cpu.series.user"), percent(programs))
+        .row(t("sensor.cpu.series.system"), percent(system));
     let cores = sample.cores.len();
     let busiest = sample.cores.iter().copied().fold(f32::NAN, f32::max);
     let block = if cores > 1 && busiest.is_finite() {
         let label = t_args("sensor.cpu.hint.busiest", &[("n", &cores.to_string())]);
-        block.row(label, share(busiest))
+        block.row(label, percent(f64::from(busiest)))
     } else {
         block
     };
@@ -583,9 +581,8 @@ mod tests {
     fn cpu(total: f32) -> Sample {
         Sample::Cpu(CpuSample {
             total,
-            user: 25.1,
-            kernel: 11.94,
-            idle: 63.0,
+            user: total * 0.75,
+            kernel: total * 0.25,
             cores: Vec::new(),
             logical: 8,
         })
@@ -701,8 +698,9 @@ mod tests {
         let mut h = Harness::new();
         let mut meter = created(&CpuMeterType, json!({}));
         assert_eq!(h.hint(meter.as_ref()), None, "nothing read yet");
-        let read = |cores: &[f32], user, kernel| {
+        let read = |cores: &[f32], user: f32, kernel: f32| {
             Sample::Cpu(CpuSample {
+                total: user + kernel,
                 user,
                 kernel,
                 cores: cores.to_vec(),
@@ -720,15 +718,41 @@ mod tests {
         );
         assert_eq!(meter.click(&h.ctx()), ClickResult::Handled);
         assert_eq!(h.platform.log(), ["open taskmgr.exe"]);
-        // The two parts add up to 100 at most; a single processor is not the busiest of any,
-        // and none is while they cannot be read. Without clicks, nothing about one.
+        // A single processor is not the busiest of any, and none is while they cannot be read.
+        // Without clicks, nothing about one.
         h.lock_clicks();
         for cores in [&[90.0][..], &[f32::NAN, f32::NAN], &[]] {
-            meter.on_sample(&Topic::Cpu, &read(cores, 80.0, 40.0), &h.ctx());
+            meter.on_sample(&Topic::Cpu, &read(cores, 60.0, 30.0), &h.ctx());
             assert_eq!(
                 h.hint(meter.as_ref()).as_deref(),
-                Some("Processor (CPU), Programs: 80%, System: 20%")
+                Some("Processor (CPU), Programs: 60%, System: 30%")
             );
+        }
+    }
+
+    /// The whole percents add up to the one on the bar, also where each rounded by itself would
+    /// not.
+    #[test]
+    fn the_hints_parts_add_up_to_the_bars_total() {
+        let mut h = Harness::new();
+        h.lock_clicks();
+        let mut meter = created(&CpuMeterType, json!({}));
+        for (user, kernel, total, parts) in [
+            (25.6, 11.8, "37%", "Programs: 26%, System: 11%"),
+            (25.4, 11.4, "37%", "Programs: 25%, System: 12%"),
+            (99.5, 0.5, "100%", "Programs: 100%, System: 0%"),
+            (0.4, 0.4, "1%", "Programs: 0%, System: 1%"),
+        ] {
+            let sample = CpuSample {
+                total: user + kernel,
+                user,
+                kernel,
+                ..CpuSample::default()
+            };
+            meter.on_sample(&Topic::Cpu, &Sample::Cpu(sample), &h.ctx());
+            assert_eq!(meter.accessible_value(&h.ctx()), total);
+            let hint = h.hint(meter.as_ref()).expect("a hint");
+            assert_eq!(hint, format!("Processor (CPU), {parts}"));
         }
     }
 

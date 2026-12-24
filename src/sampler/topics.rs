@@ -141,10 +141,9 @@ pub struct PathSample {
 pub struct CpuSample {
     /// The busy share, as Task Manager shows it.
     pub total: f32,
-    /// User, kernel (system, without idle) and idle time shares.
+    /// What programs and the system's own core take of it; the two add up to `total`.
     pub user: f32,
     pub kernel: f32,
-    pub idle: f32,
     /// The busy share per logical processor, in processor order; NaN for one that could not
     /// be read; empty where unavailable.
     pub cores: Vec<f32>,
