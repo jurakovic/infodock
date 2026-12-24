@@ -1,6 +1,6 @@
 //! `spacer` — empty space, optionally with a divider line.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde::Deserialize;
 
@@ -9,7 +9,7 @@ use super::schema::{FieldKind, Lit, PropField};
 use super::{
     Category, Dirty, DrawCtx, LayoutCtx, Props, Sensor, SensorCtx, SensorType, State, typed,
 };
-use crate::look::anim::{ANSWER, Easing, FRAME, Fade, RELEASE};
+use crate::look::anim::{FRAME, Fade};
 use crate::platform::{Canvas, RectF};
 
 const SCHEMA: &[PropField] = &[
@@ -143,13 +143,7 @@ impl Sensor for Spacer {
         if self.props.show_divider {
             return false;
         }
-        let (to, full) = if hovered {
-            (1.0, ANSWER)
-        } else {
-            (0.0, RELEASE)
-        };
-        let full = if cx.animate { full } else { Duration::ZERO };
-        self.hover.go(to, full, Easing::Out, now);
+        self.hover.show(hovered, cx.animate, now);
         self.advance(now)
     }
 
@@ -167,6 +161,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::look::anim::ANSWER;
     use crate::sensors::schema::resolve;
     use crate::sensors::test_support::{draw, measure};
 
@@ -194,11 +189,11 @@ mod tests {
         let t0 = Instant::now();
         sensor.on_hover(true, t0, &cx(true));
         assert_eq!(sensor.wake_at(t0), Some(t0 + FRAME));
-        // Ease-out at half time: seven eighths of 40 %.
+        // Half of 40 % at half time.
         assert!(sensor.on_wake(t0 + ANSWER / 2, &cx(true)));
         assert_eq!(
             draw(sensor.as_ref(), 9.0),
-            "fill rect 16,4 1×20 #FFFFFF/35%\n"
+            "fill rect 16,4 1×20 #FFFFFF/20%\n"
         );
         assert!(sensor.on_wake(t0 + ANSWER, &cx(true)));
         assert_eq!(sensor.wake_at(t0 + ANSWER), None);

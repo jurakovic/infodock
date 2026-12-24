@@ -88,7 +88,7 @@ src/
   look/             how Infodock looks, shared by the bar, the sensors and Settings
     theme.rs        the resolved Theme
     skins/          mod.rs (the configured skin, drawn and tinted, or its fallback), builtin.rs, pack.rs and raster.rs (skin packs), zip.rs, install.rs
-    anim.rs         fades and easing
+    anim.rs         the times of the bar's fades and of its rise, the curves, the frame interval
   sensors/
     mod.rs          the SensorType and Sensor traits, SensorCtx, LayoutCtx, DrawCtx
     schema.rs       property schemas: validation, defaults, storage rules
@@ -280,7 +280,13 @@ A block says what the bar has no room for, and repeats what the bar shows only w
 
 ### Animation, shadow, material
 
-`look/anim.rs`: fades are values 0–1 with cubic easing that a reversal resumes from where they are. The bar's frame timer (16 ms) runs only while one moves; sensors animate through their wake-ups. `animations: auto` follows the OS *Animation effects* (`SPI_GETCLIENTAREAANIMATION`, read again on `WM_SETTINGCHANGE`); without animations every transition jumps to its end. A Spacer's hidden divider, a hint and a popup show in the time WinUI's controls take to answer the pointer (`ANSWER`, 83 ms), and the divider goes in the one they take to let go of it (`RELEASE`, 167 ms); a hint and a popup go at once. The platform's window fades the hint and the popup in (`BarWindow::show_hint`, `show_popup`), stepped by its own timer; the bar logic says how long that takes, which is no time without animations.
+`look/anim.rs`: fades are values 0–1 that a reversal resumes from where they are. The bar's frame timer (16 ms) runs only while one moves; sensors animate through their wake-ups. `animations: auto` follows the OS *Animation effects* (`SPI_GETCLIENTAREAANIMATION`, read again on `WM_SETTINGCHANGE`); without animations every transition jumps to its end.
+
+The curves are those of Windows' motion guidance, and the times are its and those of WinUI's controls, but for the wheel's, which is Infodock's own. (Settings has its own, in `ui/settings.slint` and `ui/dropdown.slint`.)
+
+- **What fades in its place** (`Fade::show`: the hover highlight, a Spacer's hidden divider) goes evenly, showing in 83 ms (`ANSWER`), to answer the pointer, and going in 167 ms (`RELEASE`). A hint and a popup show in the same 83 ms and go at once; the platform's window fades them in (`BarWindow::show_hint`, `show_popup`), stepped by its own timer, over the time the bar logic gives it.
+- **What comes into view, or moves within it**, decelerates (`Easing::Decelerate`, `cubic-bezier(0, 0, 0, 1)`): the bar's rise, in 167 ms (`RISE`); the Folder Menu's list (`sensors/common/folder_browser.rs`, with its times), into a folder and back in 250 ms (`SLIDE`), and after a turn of the wheel in 100 ms (`GLIDE`).
+- **What leaves** accelerates, the mirror image (`Easing::Accelerate`): the bar sliding out, in 167 ms.
 
 - **Rise**: the bar thread moves the window off its place (`BarWindow::slide`) and paints its content in an opacity layer; a floating bar only fades. When a docked bar's edge changes, the bar thread slides it out, then asks for the redock (`BarHost::redock`) and rises at the new edge once it is placed.
 - **Shadow band** (`bar/shadow.rs`): black rows over the bar's width, 6 logical px deep in whole physical px, each row's alpha 18 % × (1 − d / depth)². It, or a skin's own band, is handed to the platform after each frame (`BarHandler::band`); the `band` window shows it beside the bar on the side facing the screen center, moves with the bar window and hides while the bar is hidden or off its place. The bar window itself stays as tall as the bar.

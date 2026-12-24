@@ -8,10 +8,15 @@ use crate::config::model::{Animations, BarMode, BarSettings};
 /// The frame interval while something animates.
 pub const FRAME: Duration = Duration::from_millis(16);
 
-/// How long what answers the pointer or a click takes to show, a hint or a popup included, and
-/// how long it takes to go: the two shorter durations of WinUI's controls.
+/// How long what fades in its place takes to show, a hint or a popup included, and how long it
+/// takes to go: the two shorter durations of WinUI's controls. It shows to answer the pointer or
+/// a click, so quickly, and goes slower, so a short crossing leaves something to be seen.
 pub const ANSWER: Duration = Duration::from_millis(83);
 pub const RELEASE: Duration = Duration::from_millis(167);
+/// How long the bar takes into its place or out of it. It moves no farther than its own height,
+/// so the shortest time Windows' motion guidance gives what comes into view, which is also the
+/// one for what leaves it.
+pub const RISE: Duration = Duration::from_millis(167);
 
 /// Whether the bar animates: the setting, or the OS "animation effects" for `auto`.
 pub fn enabled(setting: Animations, os: bool) -> bool {
@@ -34,19 +39,29 @@ pub fn slides_out(old: &BarSettings, new: &BarSettings) -> bool {
     old.edge != new.edge && old.mode == BarMode::Docked && new.mode == BarMode::Docked
 }
 
+/// How something gets from one end to the other: the curves of Windows' motion guidance.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Easing {
-    In,
-    Out,
+    /// Evenly: what fades in its place, where a curve would only make it look sudden.
+    Linear,
+    /// Fast at first, then slower and slower into its place: what comes into view, or moves
+    /// within it.
+    Decelerate,
+    /// The mirror image, faster and faster: what leaves.
+    Accelerate,
 }
 
 impl Easing {
-    /// `t` (0–1 through an animation) eased, cubic: slow start (in) or slow end (out).
+    /// `t` (0–1 through an animation) eased.
     pub fn apply(self, t: f32) -> f32 {
         let t = t.clamp(0.0, 1.0);
+        // The key spline of WinUI's controls, cubic-bezier(0, 0, 0, 1), solved for the way: its
+        // time is s³ and its way 3s² − 2s³. The other is cubic-bezier(1, 0, 1, 1).
+        let decelerate = |t: f32| 3.0 * t.cbrt().powi(2) - 2.0 * t;
         match self {
-            Easing::In => t * t * t,
-            Easing::Out => 1.0 - (1.0 - t).powi(3),
+            Easing::Linear => t,
+            Easing::Decelerate => decelerate(t),
+            Easing::Accelerate => 1.0 - decelerate(1.0 - t),
         }
     }
 }
@@ -69,7 +84,7 @@ impl Fade {
             to: value,
             start: now,
             duration: Duration::ZERO,
-            easing: Easing::Out,
+            easing: Easing::Linear,
         }
     }
 
@@ -106,6 +121,15 @@ impl Fade {
             easing,
         };
     }
+
+    /// Fades to shown or to gone, as everything does that fades in its place; returns whether
+    /// it was not on its way there already.
+    pub fn show(&mut self, shown: bool, animate: bool, now: Instant) -> bool {
+        let (to, full) = if shown { (1.0, ANSWER) } else { (0.0, RELEASE) };
+        let turns = to != self.to;
+        self.go(to, time(full, animate), Easing::Linear, now);
+        turns
+    }
 }
 
 #[cfg(test)]
@@ -115,37 +139,79 @@ mod tests {
     const MS: Duration = Duration::from_millis(1);
 
     #[test]
-    fn eases_in_and_out() {
+    fn the_curves_are_those_of_the_guidance() {
+        // The Bézier curve with the control points (x1, y1) and (x2, y2) at time `t`.
+        let bezier = |(x1, y1): (f32, f32), (x2, y2): (f32, f32), t: f32| {
+            let at = |p1: f32, p2: f32, s: f32| {
+                let u = 1.0 - s;
+                3.0 * u * u * s * p1 + 3.0 * u * s * s * p2 + s * s * s
+            };
+            let (mut low, mut high) = (0.0, 1.0);
+            for _ in 0..40 {
+                let s = (low + high) / 2.0;
+                if at(x1, x2, s) < t {
+                    low = s;
+                } else {
+                    high = s;
+                }
+            }
+            at(y1, y2, low)
+        };
+        for i in 0..=20 {
+            let t = i as f32 / 20.0;
+            assert_eq!(Easing::Linear.apply(t), t);
+            for (easing, p1, p2) in [
+                (Easing::Decelerate, (0.0, 0.0), (0.0, 1.0)),
+                (Easing::Accelerate, (1.0, 0.0), (1.0, 1.0)),
+            ] {
+                let (is, should) = (easing.apply(t), bezier(p1, p2, t));
+                assert!(
+                    (is - should).abs() < 1e-3,
+                    "{easing:?} at {t}: {is} {should}"
+                );
+            }
+        }
+        // Most of the way is done early, or late.
+        assert!(Easing::Decelerate.apply(0.25) > 0.65);
+        assert!(Easing::Accelerate.apply(0.75) < 0.35);
+    }
+
+    #[test]
+    fn what_fades_in_its_place_shows_quickly_and_goes_slower() {
         let t0 = Instant::now();
         let mut fade = Fade::at(0.0, t0);
         assert!(!fade.running(t0));
-        fade.go(1.0, 300 * MS, Easing::In, t0);
-        assert!(fade.running(t0 + 150 * MS));
-        // Ease-in: an eighth of the way at half time.
-        assert!((fade.value(t0 + 150 * MS) - 0.125).abs() < 1e-4);
-        assert_eq!(fade.value(t0 + 300 * MS), 1.0);
-        assert!(!fade.running(t0 + 300 * MS));
+        assert!(fade.show(true, true, t0));
+        assert!(!fade.show(true, true, t0 + MS), "on its way");
+        assert!(fade.running(t0 + 82 * MS));
+        assert!((fade.value(t0 + ANSWER / 2) - 0.5).abs() < 1e-4, "evenly");
+        assert_eq!(fade.value(t0 + ANSWER), 1.0);
+        assert!(!fade.running(t0 + ANSWER));
 
-        fade.go(0.0, 300 * MS, Easing::Out, t0 + 400 * MS);
-        // Ease-out: seven eighths of the way at half time.
-        assert!((fade.value(t0 + 550 * MS) - 0.125).abs() < 1e-4);
-        assert_eq!(fade.value(t0 + 700 * MS), 0.0);
+        let t1 = t0 + 400 * MS;
+        assert!(fade.show(false, true, t1));
+        assert!(fade.running(t1 + ANSWER));
+        assert!((fade.value(t1 + RELEASE / 2) - 0.5).abs() < 1e-4);
+        assert_eq!(fade.value(t1 + RELEASE), 0.0);
+
+        fade.show(true, false, t1 + RELEASE);
+        assert_eq!(fade.value(t1 + RELEASE), 1.0, "at once without animations");
     }
 
     #[test]
     fn reversing_halfway_takes_the_remaining_distance() {
         let t0 = Instant::now();
         let mut fade = Fade::at(0.0, t0);
-        fade.go(1.0, 200 * MS, Easing::Out, t0);
+        fade.go(1.0, 200 * MS, Easing::Decelerate, t0);
         let at = t0 + 100 * MS;
         let reached = fade.value(at);
-        fade.go(0.0, 300 * MS, Easing::Out, at);
+        fade.go(0.0, 400 * MS, Easing::Accelerate, at);
         assert_eq!(fade.value(at), reached);
-        assert!(fade.running(at + (300.0 * reached - 1.0) as u32 * MS));
-        assert!(!fade.running(at + (300.0 * reached + 1.0) as u32 * MS));
+        assert!(fade.running(at + (400.0 * reached - 1.0) as u32 * MS));
+        assert!(!fade.running(at + (400.0 * reached + 1.0) as u32 * MS));
         // Heading for the same target again changes nothing.
         let before = fade;
-        fade.go(0.0, 300 * MS, Easing::In, at + 50 * MS);
+        fade.go(0.0, 400 * MS, Easing::Linear, at + 50 * MS);
         assert_eq!(fade, before);
     }
 
@@ -172,7 +238,7 @@ mod tests {
     fn without_animations_it_jumps() {
         let t0 = Instant::now();
         let mut fade = Fade::at(0.0, t0);
-        fade.go(1.0, Duration::ZERO, Easing::In, t0);
+        fade.go(1.0, Duration::ZERO, Easing::Decelerate, t0);
         assert_eq!(fade.value(t0), 1.0);
         assert!(!fade.running(t0));
         assert!(enabled(Animations::Auto, true));

@@ -40,7 +40,7 @@ use crate::config::model::{
 };
 use crate::config::store::Revision;
 use crate::i18n::{t, t_args};
-use crate::look::anim::{self, ANSWER, Easing, Fade};
+use crate::look::anim::{self, ANSWER, Easing, Fade, RISE};
 use crate::look::skins::{self, SkinCache};
 use crate::look::theme::Theme;
 use crate::platform::geometry::{DEFAULT_FLOATING_WIDTH, nearer_edge};
@@ -102,10 +102,6 @@ mod tests;
 
 /// How often Esc is checked during a drag.
 const ESC_POLL: Duration = Duration::from_millis(50);
-/// The hover highlight fades in and out over this long.
-const HIGHLIGHT: Duration = Duration::from_millis(300);
-/// The bar rises into place, or slides out, over this long.
-const RISE: Duration = Duration::from_millis(300);
 /// How often the bar checks whether the capability probe has answered, and how
 /// long it checks before waiting for it.
 const PROBE_POLL: Duration = Duration::from_millis(25);
@@ -393,7 +389,7 @@ impl BarLogic {
                 if !self.sliding_out {
                     self.dismiss_hint(window);
                     self.sliding_out = true;
-                    self.shown.go(0.0, RISE, Easing::In, Instant::now());
+                    self.shown.go(0.0, RISE, Easing::Accelerate, Instant::now());
                     window.set_timer(TimerId::Frame, Some(anim::FRAME));
                 }
             } else {

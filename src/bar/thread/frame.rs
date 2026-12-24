@@ -52,7 +52,7 @@ impl BarLogic {
         let now = Instant::now();
         if self.animate {
             self.shown = Fade::at(0.0, now);
-            self.shown.go(1.0, RISE, Easing::Out, now);
+            self.shown.go(1.0, RISE, Easing::Decelerate, now);
         } else {
             self.shown = Fade::at(1.0, now);
         }
@@ -63,22 +63,10 @@ impl BarLogic {
     /// and out otherwise.
     pub(super) fn refresh_highlight(&mut self, window: &dyn BarWindow) {
         let on = self.inside && self.settings.bar.highlight_on_hover;
-        let (to, easing) = if on {
-            (1.0, Easing::In)
-        } else {
-            (0.0, Easing::Out)
-        };
-        if self.highlight.target() == to {
-            return;
+        if self.highlight.show(on, self.animate, Instant::now()) {
+            window.invalidate();
+            window.set_timer(TimerId::Frame, Some(anim::FRAME));
         }
-        let full = if self.animate {
-            HIGHLIGHT
-        } else {
-            Duration::ZERO
-        };
-        self.highlight.go(to, full, easing, Instant::now());
-        window.invalidate();
-        window.set_timer(TimerId::Frame, Some(anim::FRAME));
     }
 
     /// Draws the bar into a cleared canvas of `size` logical px: the background, the

@@ -657,14 +657,14 @@ impl FolderBrowser {
     fn animate(&mut self, now: Instant) -> bool {
         if let Some(slide) = &mut self.slide {
             let t = progress(slide.start, SLIDE, now);
-            slide.progress = Easing::Out.apply(t);
+            slide.progress = Easing::Decelerate.apply(t);
             if t >= 1.0 {
                 self.slide = None;
             }
         }
         if let Some(glide) = &self.glide {
             let t = progress(glide.start, GLIDE, now);
-            let scroll = glide.from + (glide.to - glide.from) * Easing::Out.apply(t);
+            let scroll = glide.from + (glide.to - glide.from) * Easing::Decelerate.apply(t);
             if t >= 1.0 {
                 self.glide = None;
             }
@@ -1529,7 +1529,7 @@ pub(crate) mod tests {
         b.layout(&h.ctx());
         assert!(
             b.slide.as_ref().is_some_and(|s| s.progress > 0.5),
-            "eased out"
+            "most of the way is done early"
         );
         h.wait(150);
         b.layout(&h.ctx());
