@@ -27,7 +27,7 @@ const WIDTH: f32 = 300.0;
 /// Space after the last thing in a row, and between the name, size and button.
 const END: f32 = 6.0;
 const GAP: f32 = 8.0;
-/// The *Eject* button: its height and the space either side of its text.
+/// The *Eject* button: its height, the space either side of its text and its corners.
 const BUTTON_HEIGHT: f32 = 22.0;
 const BUTTON_PAD: f32 = 10.0;
 const BUTTON_RADIUS: f32 = 4.0;
@@ -74,8 +74,21 @@ struct RowView {
     icon: Option<Bitmap>,
     name: TextLayout,
     size: Option<TextLayout>,
-    button: TextLayout,
+    /// The button's edges, content px, and its text.
+    button: RectF,
+    label: TextLayout,
     ejecting: bool,
+}
+
+/// The *Eject* button in row `index` of a list `width` wide, for a text `label` wide; content
+/// px. Its edges are on whole physical px, as its row's are, by rounding the spaces around it
+/// down, so it is never too small for its text.
+fn button_rect(cx: &PopupCtx, width: f32, index: usize, label: f32) -> RectF {
+    let top = index as f32 * ROW;
+    let space = cx.whole_px((ROW - BUTTON_HEIGHT) / 2.0);
+    let right = width - cx.whole_px(END);
+    let left = cx.whole_px(right - label - 2.0 * BUTTON_PAD);
+    RectF::new(left, top + space, right, top + ROW - space)
 }
 
 #[derive(Default)]
@@ -257,15 +270,6 @@ impl EjectList {
         self.list_height() + SEPARATOR
     }
 
-    /// Row `index`'s *Eject* button, content px.
-    fn button_rect(&self, index: usize) -> Option<RectF> {
-        let button = &self.view.rows.get(index)?.button;
-        let right = self.view.size.width - END;
-        let left = right - button.width() - 2.0 * BUTTON_PAD;
-        let top = index as f32 * ROW + (ROW - BUTTON_HEIGHT) / 2.0;
-        Some(RectF::new(left, top, right, top + BUTTON_HEIGHT))
-    }
-
     fn target_at(&self, at: PointF) -> Option<Target> {
         if at.x < 0.0 || at.x >= self.view.size.width || at.y < 0.0 {
             return None;
@@ -275,11 +279,11 @@ impl EjectList {
             return Some(Target::Footer);
         }
         let index = (at.y / ROW).floor() as usize;
-        let rect = self.button_rect(index)?;
+        let row = self.view.rows.get(index)?;
+        let rect = row.button;
         let inside =
             (rect.left..rect.right).contains(&at.x) && (rect.top..rect.bottom).contains(&at.y);
-        (inside && !self.view.rows[index].ejecting)
-            .then(|| Target::Eject(self.volumes[index].root.clone()))
+        (inside && !row.ejecting).then(|| Target::Eject(self.volumes[index].root.clone()))
     }
 
     /// The targets in keyboard order: the buttons of drives not being ejected, then the footer.
@@ -336,26 +340,26 @@ impl Popup for EjectList {
         let rows = self
             .volumes
             .iter()
-            .map(|volume| {
+            .enumerate()
+            .map(|(i, volume)| {
                 let ejecting = self.ejecting.contains(&volume.root);
                 let label = if ejecting {
                     &ejecting_label
                 } else {
                     &eject_label
                 };
-                let button = cx.text.layout(label, &style);
+                let label = cx.text.layout(label, &style);
+                let button = button_rect(cx, width, i, label.width());
                 let size = self
                     .sizes
                     .get(&size_key(volume))
                     .copied()
                     .flatten()
                     .map(|total| cx.text.layout(&format::bytes(total, cx.numbers), &style));
-                let used = button.width()
-                    + 2.0 * BUTTON_PAD
-                    + size.as_ref().map_or(0.0, |s| s.width() + GAP);
+                let used = size.as_ref().map_or(0.0, |s| s.width() + GAP);
                 let name_style = style
                     .clone()
-                    .max_width((width - TEXT_X - GAP - used - END).max(1.0));
+                    .max_width((button.left - GAP - used - TEXT_X).max(1.0));
                 let icon = match cx.icons.shell_icon(&volume.root, px) {
                     Fetched::Ready(icon) => Some(icon),
                     Fetched::Loading => None,
@@ -366,6 +370,7 @@ impl Popup for EjectList {
                     name: cx.text.layout(&disk::volume_name(volume), &name_style),
                     size,
                     button,
+                    label,
                     ejecting,
                 }
             })
@@ -395,39 +400,48 @@ impl Popup for EjectList {
             }
             let y = centered(canvas, top, ROW, &row.name);
             canvas.draw_text(&row.name, PointF::new(origin.x + TEXT_X, y), text);
-            let Some(button) = self.button_rect(i) else {
-                continue;
-            };
             let button = RectF::new(
-                origin.x + button.left,
-                origin.y + button.top,
-                origin.x + button.right,
-                origin.y + button.bottom,
+                origin.x + row.button.left,
+                origin.y + row.button.top,
+                origin.x + row.button.right,
+                origin.y + row.button.bottom,
             );
             if let Some(size) = &row.size {
                 let x = canvas.snap(button.left - GAP - size.width());
                 let y = centered(canvas, top, ROW, size);
                 canvas.draw_text(size, PointF::new(x, y), text.with_alpha(text.a * 0.7));
             }
-            let shape = Shape::RoundedRect {
-                rect: button,
-                radius: BUTTON_RADIUS,
-            };
             let marked =
                 matches!(&self.current, Some(Target::Eject(root)) if *root == self.volumes[i].root);
             if marked {
-                canvas.fill(&shape, &theme.popup_highlight.into());
+                canvas.fill(
+                    &Shape::RoundedRect {
+                        rect: button,
+                        radius: BUTTON_RADIUS,
+                    },
+                    &theme.popup_highlight.into(),
+                );
             }
+            // One logical px in whole physical px, inside the button's edges: a stroke is
+            // centered on its shape's edge, so the shape is half a line in.
+            let line = canvas.snap(1.0);
             let outline = text.with_alpha(text.a * if row.ejecting { 0.2 } else { 0.4 });
-            canvas.stroke(&shape, &outline.into(), 1.0);
+            canvas.stroke(
+                &Shape::RoundedRect {
+                    rect: button.inset(line / 2.0),
+                    radius: BUTTON_RADIUS - line / 2.0,
+                },
+                &outline.into(),
+                line,
+            );
             let color = if row.ejecting {
                 text.with_alpha(text.a * 0.5)
             } else {
                 text
             };
             let x = canvas.snap(button.left + BUTTON_PAD);
-            let y = centered(canvas, button.top, BUTTON_HEIGHT, &row.button);
-            canvas.draw_text(&row.button, PointF::new(x, y), color);
+            let y = centered(canvas, button.top, button.height(), &row.label);
+            canvas.draw_text(&row.label, PointF::new(x, y), color);
         }
         if let Some(message) = &view.message {
             let x = canvas.snap(origin.x + (width - message.width()) / 2.0);
@@ -582,7 +596,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::platform::recording::RecordingCanvas;
+    use crate::platform::recording::{DrawOp, RecordingCanvas};
     use crate::platform::{DriveKind, Modifiers};
     use crate::sensors::common::folder_browser::tests::Harness;
     use crate::sensors::test_support::theme;
@@ -630,7 +644,7 @@ mod tests {
 
     /// The middle of row `i`'s button.
     fn button(list: &EjectList, i: usize) -> PointF {
-        let rect = list.button_rect(i).expect("a button");
+        let rect = list.view.rows[i].button;
         PointF::new(
             (rect.left + rect.right) / 2.0,
             (rect.top + rect.bottom) / 2.0,
@@ -673,6 +687,69 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         list.poll(&h.ctx());
         assert_eq!(list.kind(), "eject-list");
+    }
+
+    #[test]
+    fn a_buttons_outline_is_sharp_and_inside_its_edges_at_every_scale() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0] {
+            let mut h = Harness::new();
+            h.scale = scale;
+            let (mut list, _) = list(vec![stick("E:\\", "STICK"), stick("G:\\", "")]);
+            list.layout(&h.ctx());
+            let at = button(&list, 1);
+            list.input(&PopupInput::PointerMove(at), &h.ctx());
+            let mut canvas = RecordingCanvas::new(scale);
+            list.draw(&mut canvas, PointF::new(0.0, 0.0), &theme());
+            let mut bands = Vec::new();
+            let mut outlines = Vec::new();
+            for op in &canvas.ops {
+                match op {
+                    DrawOp::Fill(Shape::RoundedRect { rect, radius }, _) => {
+                        bands.push((*rect, *radius));
+                    }
+                    DrawOp::Stroke(Shape::RoundedRect { rect, radius }, _, line) => {
+                        // The line covers half its width on either side of the shape's edge.
+                        let (outer, inner) = (rect.inset(-line / 2.0), rect.inset(line / 2.0));
+                        for v in [outer, inner]
+                            .iter()
+                            .flat_map(|r| [r.left, r.top, r.right, r.bottom])
+                        {
+                            let px = v * scale;
+                            assert!((px - px.round()).abs() < 1e-3, "{scale}: {op}");
+                        }
+                        assert!((line * scale - scale.round()).abs() < 1e-3, "{scale}: {op}");
+                        outlines.push((outer, radius + line / 2.0));
+                    }
+                    _ => {}
+                }
+            }
+            let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+            assert_eq!(outlines.len(), 2, "one per drive");
+            for (i, (outline, radius)) in outlines.iter().enumerate() {
+                // In the middle of its row, and as large as its text needs.
+                let row = i as f32 * ROW;
+                let (above, below) = (outline.top - row, row + ROW - outline.bottom);
+                assert!(near(above, below), "{scale}: {above} {below}");
+                assert!(outline.height() > BUTTON_HEIGHT - 1e-3, "{scale}");
+                let label = list.view.rows[i].label.width();
+                assert!(outline.width() > label + 2.0 * BUTTON_PAD - 1e-3, "{scale}");
+                assert!(near(*radius, BUTTON_RADIUS));
+            }
+            // The marked button's band has the outline's edges.
+            let [(band, radius)] = bands[..] else {
+                panic!("{scale}: one marked button: {bands:?}");
+            };
+            let (outline, _) = outlines[1];
+            for (a, b) in [
+                (band.left, outline.left),
+                (band.top, outline.top),
+                (band.right, outline.right),
+                (band.bottom, outline.bottom),
+                (radius, BUTTON_RADIUS),
+            ] {
+                assert!(near(a, b), "{scale}: {band:?} {outline:?}");
+            }
+        }
     }
 
     #[test]

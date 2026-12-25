@@ -262,8 +262,9 @@ mod tests {
         );
     }
 
-    /// The bubble, the rows' bands, the lines and the clips of both lists, at the scales
-    /// Windows offers, above and below the bar, in a size and scrolled to a place off the grid.
+    /// The bubble, the rows' bands, the lines, the clips and the buttons' outlines of both lists,
+    /// at the scales Windows offers, above and below the bar, in a size and scrolled to a place
+    /// off the grid.
     #[test]
     fn a_popup_is_drawn_on_whole_px_at_every_scale() {
         use std::sync::{Arc, Mutex};
@@ -342,15 +343,20 @@ mod tests {
                 open.place(size, &anchor, &theme);
                 let mut canvas = RecordingCanvas::new(scale);
                 paint(&mut canvas, &open, &theme);
-                let mut bands = 0;
+                let (mut bands, mut outlines) = (0, 0);
                 for op in &canvas.ops {
                     let rect = match op {
-                        DrawOp::Fill(Shape::Rect(rect), _) | DrawOp::PushClip(rect) => rect,
+                        DrawOp::Fill(Shape::Rect(rect), _) | DrawOp::PushClip(rect) => *rect,
                         // The bubble, not its shadow's rings.
                         DrawOp::Fill(Shape::RoundedRect { rect, radius }, _)
                             if *radius == theme.popup_radius =>
                         {
-                            rect
+                            *rect
+                        }
+                        // The outer edge of its line, which is centered on the shape's.
+                        DrawOp::Stroke(Shape::RoundedRect { rect, .. }, _, line) => {
+                            outlines += 1;
+                            rect.inset(-line / 2.0)
                         }
                         _ => continue,
                     };
@@ -361,8 +367,11 @@ mod tests {
                         assert!(off < 1e-2, "{scale} {edge:?}: {op}");
                     }
                 }
+                let buttons = usize::from(open.popup.kind() == "eject-list");
+                assert_eq!(outlines, buttons, "one for the drive");
                 assert_eq!(
-                    bands, 4,
+                    bands - outlines,
+                    4,
                     "the bubble, the clip, the line and the marked row"
                 );
             }
