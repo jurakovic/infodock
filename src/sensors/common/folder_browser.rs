@@ -370,13 +370,19 @@ impl FolderBrowser {
         }
     }
 
-    /// The current folder's listing has arrived, or failed: for the budget test.
-    #[cfg(all(test, windows))]
-    pub fn listed(&self) -> bool {
-        matches!(
-            self.level().listing,
-            Some(Listing::Ready(_) | Listing::Failed)
-        )
+    /// Lays the popup out with the current folder's items, for tests that need them: a busy
+    /// computer may list the folder later than the first layout waits.
+    #[cfg(test)]
+    pub fn layout_listed(&mut self, cx: &PopupCtx) -> SizeF {
+        let mut size = self.layout(cx);
+        if self.level_mut().receive(Duration::from_secs(10)) {
+            size = self.layout(cx);
+        }
+        assert!(
+            matches!(self.level().listing, Some(Listing::Ready(_))),
+            "the folder is not listed"
+        );
+        size
     }
 
     fn level(&self) -> &Level {

@@ -784,7 +784,7 @@ mod tests {
         use crate::bar::popup::{self, Open};
         use crate::platform::{FrameRenderer, RectF, UiWaker, text_engine};
         use crate::sensors::common::folder_browser::{FolderBrowser, Options};
-        use crate::sensors::popup::{Popup, PopupCtx, PopupReply};
+        use crate::sensors::popup::PopupCtx;
         use crate::sensors::{Fetched, IconSource};
         use crate::test_util::{median, record_budget};
 
@@ -852,14 +852,7 @@ mod tests {
                 width: 240.0,
                 height: 320.0,
             });
-            let mut size = browser.layout(&cx);
-            // A listing slower than the first layout's wait arrives later.
-            while !browser.listed() {
-                std::thread::sleep(Duration::from_millis(1));
-                if browser.poll(&cx) == PopupReply::Relayout {
-                    size = browser.layout(&cx);
-                }
-            }
+            let size = browser.layout_listed(&cx);
             let mut open = Open {
                 owner: "f".into(),
                 popup: Box::new(browser),

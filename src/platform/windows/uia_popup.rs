@@ -606,7 +606,7 @@ mod tests {
     use crate::look::theme::Theme;
     use crate::platform::{OsAppearance, SizeF, UiWaker, text_engine};
     use crate::sensors::common::folder_browser::{FolderBrowser, Options};
-    use crate::sensors::popup::{Popup, PopupCtx, PopupReply};
+    use crate::sensors::popup::{Popup, PopupCtx};
     use crate::sensors::{Fetched, IconSource};
     use crate::test_util::{median, record_budget};
 
@@ -656,13 +656,7 @@ mod tests {
             width: 240.0,
             height: 320.0,
         });
-        browser.layout(&cx);
-        while !browser.listed() {
-            std::thread::sleep(Duration::from_millis(1));
-            if browser.poll(&cx) == PopupReply::Relayout {
-                browser.layout(&cx);
-            }
-        }
+        browser.layout_listed(&cx);
         let described = || browser.accessible();
         assert!(described().rows.len() >= 5000, "every item is described");
 

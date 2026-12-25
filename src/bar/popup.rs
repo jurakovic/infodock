@@ -279,16 +279,18 @@ mod tests {
         for i in 0..30 {
             std::fs::write(dir.path().join(format!("f{i:02}")), b"x").expect("a file");
         }
-        let folder = || -> Box<dyn Popup> {
-            Box::new(FolderBrowser::new(Options {
+        let folder = |h: &Harness| -> Box<dyn Popup> {
+            let mut browser = FolderBrowser::new(Options {
                 folders: vec![dir.path().to_string_lossy().into_owned()],
                 title: "Data".into(),
                 show_hidden: false,
                 width: 241.0,
                 height: 333.0,
-            }))
+            });
+            browser.layout_listed(&h.ctx());
+            Box::new(browser)
         };
-        let drives = || -> Box<dyn Popup> {
+        let drives = |_: &Harness| -> Box<dyn Popup> {
             let drives = Drives {
                 volumes: vec![Volume::new("E:\\", DriveKind::Removable, "STICK")],
                 generation: 1,
@@ -299,7 +301,8 @@ mod tests {
             ))
         };
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
-        let lists: [&dyn Fn() -> Box<dyn Popup>; 2] = [&folder, &drives];
+        type MakeList<'a> = &'a dyn Fn(&Harness) -> Box<dyn Popup>;
+        let lists: [MakeList; 2] = [&folder, &drives];
         for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0] {
             for (edge, list) in [Edge::Bottom, Edge::Top]
                 .into_iter()
@@ -309,7 +312,7 @@ mod tests {
                 (h.scale, h.edge) = (scale, edge);
                 let mut open = Open {
                     owner: "f".into(),
-                    popup: list(),
+                    popup: list(&h),
                     frame: None,
                     room: h.room,
                     free_left: false,
