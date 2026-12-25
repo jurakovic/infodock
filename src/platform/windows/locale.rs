@@ -23,7 +23,7 @@ pub fn decode(bytes: &[u8], code_page: Option<u32>) -> Option<String> {
     let code_page = code_page.unwrap_or(CP_ACP);
     let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
     // SAFETY: the first call only measures; the second writes into a buffer of the measured
-    // length, which the call is told. Imported files are at most 16 MB, within an i32.
+    // length, which the call is told. Imported files are at most 16 MiB, within an i32.
     unsafe {
         let len = usize::try_from(MultiByteToWideChar(code_page, flags, bytes, None)).ok()?;
         let mut wide = vec![0u16; len];

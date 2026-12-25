@@ -1,6 +1,6 @@
 //! Skin packs: a folder in the skins folder whose `skin.json` names its tiles.
 //! A pack is checked when listed and again when drawn: only PNG and JPEG files named in
-//! `skin.json`, each at most 1 MB and 512 px a side, as tall as the bar part and the shadow band
+//! `skin.json`, each at most 1 MiB and 512 px a side, as tall as the bar part and the shadow band
 //! it declares (± 1 px).
 
 use std::fs;
@@ -344,7 +344,7 @@ pub fn check_file(
     Ok(bytes)
 }
 
-/// Reads an image file of at most 1 MB; `name` is what errors call it.
+/// Reads an image file of at most 1 MiB; `name` is what errors call it.
 pub fn read_image(path: &Path, name: &str) -> Result<Vec<u8>, PackError> {
     let size = fs::metadata(path)
         .ok()
@@ -647,7 +647,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn files_over_1_mb_are_refused() {
+    fn files_over_1_mib_are_refused() {
         let dir = tempfile::tempdir().expect("temp dir");
         let folder = pack(dir.path(), "big", r#"{ "tile": "t.png" }"#);
         fs::write(folder.join("t.png"), vec![0u8; 1024 * 1024 + 1]).expect("written");

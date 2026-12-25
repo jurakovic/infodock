@@ -456,7 +456,7 @@ mod tests {
     fn compressed_svg_is_inflated_with_a_cap() {
         let svgz = decode_image(&gzip(SQUARE.as_bytes()), None).expect("decoded");
         assert_eq!((svgz.width(), svgz.height()), (16, 8));
-        // 33 MB of whitespace after the SVG compresses to a few KB.
+        // Just over 32 MiB of whitespace after the SVG compresses to a few tens of KiB.
         let mut bomb = SQUARE.as_bytes().to_vec();
         bomb.resize(MAX_FILE_BYTES as usize + 1024, b' ');
         assert!(matches!(

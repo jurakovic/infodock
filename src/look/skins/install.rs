@@ -111,7 +111,7 @@ fn install_zip(dir: &Path, source: &Path) -> Result<pack::Pack, InstallError> {
         entries.iter().find(|e| e.name.eq_ignore_ascii_case(&path))
     };
     // `skin.json` first, and only the files it names after it: nothing else in the archive is
-    // extracted, so at most a few MB are written whatever it holds.
+    // extracted, so at most a few MiB are written whatever it holds.
     let manifest = entry(MANIFEST).ok_or(InstallError::NotAPack)?;
     if manifest.size > pack::MAX_MANIFEST_BYTES {
         return Err(PackError::TooLarge(MANIFEST.into()).into());
@@ -390,7 +390,7 @@ mod tests {
             ["skin.json", "tile.png"]
         );
 
-        // A named tile over 1 MB is refused before it is extracted.
+        // A named tile over 1 MiB is refused before it is extracted.
         let big = vec![0; 1024 * 1024 + 1];
         let bytes = zip(&[("skin.json", &manifest), ("tile.png", &big)], false);
         let path = from.path().join("Big.zip");

@@ -13,7 +13,7 @@ use crate::i18n::{t, t_args};
 /// The extension of exchange files, after the file's name.
 pub const EXTENSION: &str = "infodock.json";
 
-/// Exchange files larger than this are refused; a layout takes a few kB.
+/// Exchange files larger than this are refused; a layout takes a few KiB.
 const MAX_FILE: u64 = 16 * 1024 * 1024;
 /// Files with more sensors than this (unsupported legacy ones included) are refused: a bar
 /// holds a few dozen, and each costs memory at every start.

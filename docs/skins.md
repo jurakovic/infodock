@@ -35,13 +35,13 @@ The folder's name is the pack's name in the settings, so a renamed folder is ano
 | `barHeight` | The bar height the tiles are drawn for, in px | 25 |
 | `shadowHeight` | How many px of shadow each tile has, on the side facing the middle of the screen | 0, no shadow |
 
-A tile is given by its file's name in the pack's folder, without a path. `barHeight` and `shadowHeight` together are 1–512 px. The file is JSON without comments, at most 64 KB; other keys are ignored.
+A tile is given by its file's name in the pack's folder, without a path. `barHeight` and `shadowHeight` together are 1–512 px. The file is JSON without comments, at most 64 KiB; other keys are ignored.
 
 Some packs have other names for these keys, and work as they are: `height` is `barHeight`, `shadowBand` is `shadowHeight`, and in place of `tile` there are `image`, for either edge, and `imageTop` and `imageBottom`, each for its own edge before `image`. Where a file has both names for one thing, the one in the table counts.
 
 ## Tiles
 
-- PNG or JPEG, known by their content whatever their extension, at most 1 MB and 512 × 512 px.
+- PNG or JPEG, known by their content whatever their extension, at most 1 MiB and 512 × 512 px.
 - As tall as `barHeight` and `shadowHeight` together, give or take 1 px, and taller than the band; any width up to 512 px.
 - Repeated from the bar's left end to its right and never stretched sideways, so their left and right edges should meet without a seam.
 - Drawn for 100 % display scale: at 150 % the bar draws them half as large again.
@@ -92,7 +92,7 @@ These messages follow *The skin pack could not be installed:* after a failed ins
 | A tile's bar part and shadow band together must be 1–512 px tall. | Give `barHeight` at least 1, and keep it and `shadowHeight` within 512 together. |
 | “…” is not the name of a file in the skin's folder. | Name the file alone, without a folder or a drive. |
 | “tile.png” is missing. | Put the file in the folder, named as `skin.json` names it. |
-| “tile.png” is larger than 1 MB. | Make it smaller; `skin.json` itself is at most 64 KB. |
+| “tile.png” is larger than 1 MiB. | Make it smaller; `skin.json` itself is at most 64 KiB. |
 | “tile.png” is not a PNG or JPEG image. | Save it as a PNG or a JPEG. |
 | “tile.png” is larger than 512 × 512 px. | Make it at most 512 px a side. |
 | “tile.png” is 30 px tall; its bar part and shadow band need 34 px. | Make the tile as tall as `barHeight` and `shadowHeight` together, or change them. |
@@ -103,8 +103,8 @@ Zip it, with `skin.json` either at the top of the `.zip`, which then names the p
 
 | Message | What to change |
 |---|---|
-| The zip file is larger than 32 MB. | Leave out what the pack does not need. |
-| The zip file is encrypted, larger than 4 GB or compressed in a way Infodock cannot read. | Zip it without a password, its files stored or compressed with Deflate, as Windows' own zip files are. |
+| The zip file is larger than 32 MiB. | Leave out what the pack does not need. |
+| The zip file is encrypted, larger than 4 GiB or compressed in a way Infodock cannot read. | Zip it without a password, its files stored or compressed with Deflate, as Windows' own zip files are. |
 | It is not a zip file, or it is damaged. | Zip it again. |
 
 Installed packs are folders in `%APPDATA%\app.infodock.desktop\skins\`, which *Open skins folder* opens.
