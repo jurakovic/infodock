@@ -99,8 +99,8 @@ pub struct HintRow {
 pub struct HintValue {
     pub text: String,
     /// The longest texts it is expected to have, one per unit or word, since which is the widest
-    /// depends on the font; a longer one widens the column. Empty for a text that is not read
-    /// again and again, such as a date.
+    /// depends on the font; a longer one widens the column. Empty for a text that hardly
+    /// changes while a hint is open, such as a date.
     pub room: Vec<String>,
 }
 
@@ -287,8 +287,8 @@ mod tests {
         let texts = |value: HintValue| (value.text, value.room);
         let dbm = HintValue::with_room_for(-100, -58, |n| format!("{n} dBm"));
         assert_eq!(texts(dbm), ("-58 dBm".into(), vec!["-100 dBm".into()]));
-        let name = HintValue::from("5 GHz".to_owned());
-        assert_eq!(texts(name), ("5 GHz".into(), vec![]), "no reading");
+        let day = HintValue::from("Monday".to_owned());
+        assert_eq!(texts(day), ("Monday".into(), vec![]), "no reading");
     }
 
     #[test]

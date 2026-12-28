@@ -189,6 +189,14 @@ const LONGEST_DBM: i32 = -100;
 const LONGEST_CHANNEL: u32 = 233;
 /// A link rate, Mbit/s; a faster one widens the hint.
 const LONGEST_MBPS: u32 = 9999;
+/// The standards with the longest names, as [`WifiStatus::phy`] gives them.
+const LONGEST_PHYS: [&str; 4] = ["802.11ac", "802.11ad", "802.11ax", "802.11be"];
+/// The bands [`band_channel`] gives.
+const BANDS: [MsgKey; 3] = [
+    "sensor.wifi.band.2",
+    "sensor.wifi.band.5",
+    "sensor.wifi.band.6",
+];
 
 /// The message `key` with `n` as its `{name}`.
 fn with_number(key: MsgKey, name: &str, n: impl ToString) -> String {
@@ -279,13 +287,20 @@ impl Wifi {
                 let place = place.map(|(band, n)| {
                     let channel = |n| with_number("sensor.wifi.channel", "channel", n);
                     let channel = HintValue::with_room_for(LONGEST_CHANNEL, n, channel);
-                    (HintValue::from(t(band)), channel)
+                    let band = HintValue {
+                        text: t(band),
+                        room: BANDS.map(t).into(),
+                    };
+                    (band, channel)
                 });
                 let (band, channel) = place.unzip();
                 let mbps = |n| with_number("sensor.wifi.mbps", "value", n);
                 let speed = s.link_mbps;
                 let speed = speed.map(|n| HintValue::with_room_for(LONGEST_MBPS, n, mbps));
-                let standard = s.phy.map(|phy| HintValue::from(phy.to_owned()));
+                let standard = s.phy.map(|phy| HintValue {
+                    text: phy.to_owned(),
+                    room: LONGEST_PHYS.map(str::to_owned).into(),
+                });
                 let power = s.rssi_dbm;
                 let power = power.map(|n| HintValue::with_room_for(LONGEST_DBM, n, dbm));
                 block

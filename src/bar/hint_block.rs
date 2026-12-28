@@ -357,17 +357,17 @@ mod tests {
             })
         };
         let bin = |bytes: u64| Sample::RecycleBin(RecycleBin { items: 1, bytes });
-        let wifi = |quality, rssi, mhz, mbps| {
+        let wifi = |quality, rssi_dbm, frequency_mhz, link_mbps, phy| {
             Sample::Wifi(WifiStatus {
                 available: true,
                 radio_on: true,
                 connected: true,
                 ssid: Some("Home".into()),
                 quality,
-                rssi_dbm: Some(rssi),
-                frequency_mhz: Some(mhz),
-                link_mbps: Some(mbps),
-                phy: Some("802.11ax"),
+                rssi_dbm,
+                frequency_mhz,
+                link_mbps,
+                phy,
                 location_denied: false,
             })
         };
@@ -405,9 +405,35 @@ mod tests {
                 "wifi",
                 Topic::Wifi,
                 vec![
-                    wifi(9, -96, 2412, 72),
-                    wifi(78, -58, 5500, 866),
-                    wifi(100, -40, 7115, 5764),
+                    wifi(9, Some(-96), Some(2412), Some(72), Some("802.11n")),
+                    wifi(78, Some(-58), Some(5500), Some(866), Some("802.11ac")),
+                    wifi(100, Some(-40), Some(7115), Some(5764), Some("802.11be")),
+                ],
+            ),
+            // Without a link rate the standard is the first value of its row.
+            (
+                "wifi",
+                Topic::Wifi,
+                vec![
+                    wifi(9, Some(-96), Some(2412), None, Some("802.11n")),
+                    wifi(78, Some(-58), Some(5500), None, Some("802.11ax")),
+                ],
+            ),
+            // Nor are the signal's strength, the band and channel, and the standard always known.
+            (
+                "wifi",
+                Topic::Wifi,
+                vec![
+                    wifi(9, None, None, Some(72), Some("802.11n")),
+                    wifi(78, None, None, Some(1201), Some("802.11ax")),
+                ],
+            ),
+            (
+                "wifi",
+                Topic::Wifi,
+                vec![
+                    wifi(9, None, Some(2412), None, None),
+                    wifi(78, None, Some(5500), None, None),
                 ],
             ),
             (
