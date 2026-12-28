@@ -43,9 +43,7 @@ use windows::Win32::Foundation::{ERROR_SUCCESS, SYSTEMTIME};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
 };
-use windows::Win32::System::Time::{
-    DYNAMIC_TIME_ZONE_INFORMATION, SystemTimeToTzSpecificLocalTimeEx,
-};
+use windows::Win32::System::Time::{SystemTimeToTzSpecificLocalTime, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::Shell::{FOLDERID_CommonPrograms, FOLDERID_Programs};
 use windows::core::{PCWSTR, w};
 
@@ -329,11 +327,11 @@ impl Platform for WindowsPlatform {
     }
 }
 
-/// `utc` as the clocks in `zone` (this machine's with `None`) showed it, by the UTC offset in
-/// force at that time.
+/// `utc` in the time zone `zone` (this machine's with `None`), by the UTC offset that the zone's
+/// present rule for the clock changes gives for that time.
 fn to_local(
     utc: LocalTime,
-    zone: Option<&DYNAMIC_TIME_ZONE_INFORMATION>,
+    zone: Option<&TIME_ZONE_INFORMATION>,
 ) -> windows::core::Result<LocalTime> {
     let utc = SYSTEMTIME {
         wYear: utc.date.year as u16,
@@ -347,11 +345,11 @@ fn to_local(
         wMilliseconds: utc.millis,
     };
     let mut local = SYSTEMTIME::default();
-    // The `Ex` function goes by the clock changes of `utc`'s own year, which can differ from this
-    // year's.
+    // The `Ex` function takes the rule of `utc`'s own year, but looks the zone up in the registry
+    // by its name, and fails for a zone that has none.
     // SAFETY: the zone, if any, and `utc` are only read, and `local` is writable.
     unsafe {
-        SystemTimeToTzSpecificLocalTimeEx(zone.map(std::ptr::from_ref), &utc, &mut local)?;
+        SystemTimeToTzSpecificLocalTime(zone.map(std::ptr::from_ref), &utc, &mut local)?;
     }
     Ok(from_system_time(local))
 }
@@ -484,13 +482,11 @@ mod tests {
             wHour: hour,
             ..Default::default()
         };
-        let zone = DYNAMIC_TIME_ZONE_INFORMATION {
+        let zone = TIME_ZONE_INFORMATION {
             Bias: -60,
             StandardDate: last_sunday(10, 3),
             DaylightDate: last_sunday(3, 2),
             DaylightBias: -60,
-            // These dates in every year, not those the registry has for a zone's name.
-            DynamicDaylightTimeDisabled: true,
             ..Default::default()
         };
         // 22:30:15 UTC, as the clock showed it.
