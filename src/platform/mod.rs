@@ -721,13 +721,13 @@ pub trait Platform: Send + Sync {
     }
     /// The local wall-clock time; UTC where the platform does not know the time zone.
     fn local_time(&self) -> time::LocalTime {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        time::LocalTime::from_unix(
-            i64::try_from(now.as_secs()).unwrap_or(0),
-            now.subsec_millis() as u16,
-        )
+        utc_ago(std::time::Duration::ZERO)
+    }
+    /// The local wall-clock time it was `ago` ago, in the present time zone with its clock changes:
+    /// the current time less `ago` is off by the hour the clock skipped or repeated since for
+    /// daylight saving time. UTC where the platform does not know the time zone.
+    fn local_time_ago(&self, ago: std::time::Duration) -> time::LocalTime {
+        utc_ago(ago)
     }
     /// Opens `target` as Explorer would, for sensor clicks: a program such as
     /// `taskmgr.exe`, a file or folder, or a URI such as `ms-settings:dateandtime`. It runs in
@@ -967,6 +967,18 @@ pub trait AppBar: Send + Sync {
 pub enum PlatformError {
     #[error("{0}")]
     Os(String),
+}
+
+/// The UTC time it was `ago` ago; 1970-01-01 for any time before that.
+fn utc_ago(ago: std::time::Duration) -> time::LocalTime {
+    let then = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .saturating_sub(ago);
+    time::LocalTime::from_unix(
+        i64::try_from(then.as_secs()).unwrap_or(0),
+        then.subsec_millis() as u16,
+    )
 }
 
 /// The platform for this OS.

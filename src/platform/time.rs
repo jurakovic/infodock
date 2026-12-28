@@ -1,6 +1,7 @@
 //! Calendar dates and the local wall-clock time as plain data, as the
-//! platform reads them (`Platform::local_time`): days, weekdays, the day of the year and ISO
-//! 8601 week numbers. Pure; formatting with the locale's patterns is `sensors::dates`.
+//! platform reads them (`Platform::local_time`, `Platform::local_time_ago`): days, weekdays, the
+//! day of the year and ISO 8601 week numbers. Pure; formatting with the locale's patterns is
+//! `sensors::dates`.
 
 use std::time::Duration;
 
@@ -111,8 +112,7 @@ pub struct LocalTime {
 }
 
 impl LocalTime {
-    /// The UTC time `seconds` and `millis` after 1970-01-01, for platforms that do not know
-    /// the time zone.
+    /// The UTC time `seconds` and `millis` after 1970-01-01.
     pub fn from_unix(seconds: i64, millis: u16) -> Self {
         let in_day = seconds.rem_euclid(86_400);
         Self {
@@ -122,15 +122,6 @@ impl LocalTime {
             second: (in_day % 60) as u8,
             millis: millis.min(999),
         }
-    }
-
-    /// The day it was `seconds` ago, by this clock: an hour it skipped or repeated since then
-    /// for daylight saving time is not made up for.
-    pub fn date_before(&self, seconds: u64) -> Date {
-        let (hour, minute) = (i64::from(self.hour), i64::from(self.minute));
-        let now = self.date.days() * 86_400 + hour * 3600 + minute * 60 + i64::from(self.second);
-        let then = now.saturating_sub_unsigned(seconds);
-        Date::from_days(then.div_euclid(86_400))
     }
 
     /// How long until just after the next second starts (aligned, no polling).
@@ -186,9 +177,6 @@ mod tests {
         assert_eq!((t.hour, t.minute, t.second, t.millis), (1, 2, 3, 250));
         assert_eq!(t.until_next_second(), Duration::from_millis(770));
         assert_eq!(t.until_next_minute(), Duration::from_millis(56_770));
-        assert_eq!(t.date_before(3723), date(2026, 10, 13));
-        assert_eq!(t.date_before(3724), date(2026, 10, 12));
-        assert_eq!(t.date_before(3 * 86_400), date(2026, 10, 10));
         let before_1970 = LocalTime::from_unix(-1, 0);
         assert_eq!(before_1970.date, date(1969, 12, 31));
         assert_eq!(before_1970.second, 59);

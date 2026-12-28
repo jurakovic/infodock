@@ -185,13 +185,15 @@ Threads:
 
 | Group | Methods | Used by |
 |---|---|---|
-| Machine and session | `capabilities`, `probed_capabilities`, `monitors`, `appearance`, `locale`, `local_time`, `font_families` | all |
+| Machine and session | `capabilities`, `probed_capabilities`, `monitors`, `appearance`, `locale`, `local_time`, `local_time_ago`, `font_families` | all |
 | Readings | `uptime`, `logical_processors`, `cpu_reader`, `memory`, `page_files`, `volumes`, `disk_space`, `net_interfaces`, `net_interface`, `power_status`, `wifi_reader`, `recycle_bin`, `path_kind`, `list_dir`, `shell_icon` | providers, workers, Settings' lists; never the bar thread |
 | Shell | `open`, `launch`, `reveal`, `known_folder`, `compare_names`, `volume_of`, `file_operation`, `recycle`, `create_url_file`, `empty_recycle_bin` | sensors |
 | Power, devices, notifications, sound | `power`, `eject`, `notify`, `play_sound` | sensors |
 | System | `autostart`, `set_autostart`, `decode_code_page`, `process_memory` | Settings, the app, the log |
 
 Only `capabilities`, `monitors`, `appearance` and `uptime` are required; every other method has a default, which is what other OSes get (`stub.rs` implements just the four). Windows overrides all of them except three that are portable: `open` (which calls `launch`), `volume_of` (by the path's form) and `create_url_file` (plain file I/O).
+
+`local_time_ago` gives a time in the past as the clock showed it then: on Windows by the UTC offset in force at that time (`SystemTimeToTzSpecificLocalTimeEx`), not by today's, which is another one once daylight saving time has started or ended since. The Uptime's hint takes the day the computer started from it.
 
 `Capabilities` says what this machine has: `appbar`, `recycle_bin`, `start_menu`, `wifi`, `battery`, `power_modes`, `eject`, `per_core_cpu`. On Windows they are probed once per run, on a thread of their own, the slow probes side by side: `recycle_bin` when the shell knows the Recycle Bin folder (`SHGetKnownFolderIDList`), `start_menu` when the per-user Programs folder exists, `wifi` when the WLAN service answers and has a wireless interface (`wlanapi.dll` is loaded only for that), `battery` unless `GetSystemPowerStatus` says there is no system battery, `eject` always, `per_core_cpu` when the per-processor `% Processor Utility` counter can be added.
 

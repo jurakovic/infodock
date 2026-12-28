@@ -114,6 +114,8 @@ pub struct FakePlatform {
     /// `volume_of` knows no volumes, so every drop copies.
     no_volumes: bool,
     time: Mutex<Option<LocalTime>>,
+    /// How long ago the clock was put forward, and by how many seconds; never until set.
+    clock_change: Mutex<Option<(Duration, i64)>>,
     /// The locale for every `DateLocale`; en-US until set.
     locale: Mutex<Option<Locale>>,
     /// The OS appearance; the default until set.
@@ -153,6 +155,7 @@ impl FakePlatform {
             shell_busy: AtomicBool::new(false),
             no_volumes: false,
             time: Mutex::new(None),
+            clock_change: Mutex::new(None),
             locale: Mutex::new(None),
             appearance: Mutex::new(None),
             log: Mutex::new(Vec::new()),
@@ -219,6 +222,12 @@ impl FakePlatform {
         });
     }
 
+    /// The clock was put forward by `seconds` (back by a negative number) `ago` ago, as for
+    /// daylight saving time.
+    pub fn set_clock_change(&self, ago: Duration, seconds: i64) {
+        *lock(&self.clock_change) = Some((ago, seconds));
+    }
+
     /// From now on the locale is `locale`, as when the OS regional format changes.
     pub fn set_locale(&self, locale: Locale) {
         *lock(&self.locale) = Some(locale);
@@ -277,6 +286,16 @@ impl Platform for FakePlatform {
                 .unwrap_or_default();
             LocalTime::from_unix(now.as_secs() as i64, now.subsec_millis() as u16)
         })
+    }
+    fn local_time_ago(&self, ago: Duration) -> LocalTime {
+        let now = self.local_time();
+        let (hour, minute) = (i64::from(now.hour), i64::from(now.minute));
+        let seconds = now.date.days() * 86_400 + hour * 3600 + minute * 60 + i64::from(now.second);
+        let put_forward = match *lock(&self.clock_change) {
+            Some((change, seconds)) if ago > change => seconds,
+            _ => 0,
+        };
+        LocalTime::from_unix(seconds - ago.as_secs() as i64 - put_forward, now.millis)
     }
     fn locale(&self, _which: DateLocale) -> Locale {
         lock(&self.locale).clone().unwrap_or_else(Locale::en_us)

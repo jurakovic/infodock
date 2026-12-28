@@ -39,9 +39,12 @@ mod wlan;
 
 use std::mem::size_of;
 
-use windows::Win32::Foundation::ERROR_SUCCESS;
+use windows::Win32::Foundation::{ERROR_SUCCESS, SYSTEMTIME};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+};
+use windows::Win32::System::Time::{
+    DYNAMIC_TIME_ZONE_INFORMATION, SystemTimeToTzSpecificLocalTimeEx,
 };
 use windows::Win32::UI::Shell::{FOLDERID_CommonPrograms, FOLDERID_Programs};
 use windows::core::{PCWSTR, w};
@@ -205,16 +208,15 @@ impl Platform for WindowsPlatform {
 
     fn local_time(&self) -> LocalTime {
         // SAFETY: no arguments; it only reads the clock.
-        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-        let date = Date::new(i32::from(t.wYear), t.wMonth as u8, t.wDay as u8)
-            .unwrap_or_else(|| Date::from_days(0));
-        LocalTime {
-            date,
-            hour: t.wHour as u8,
-            minute: t.wMinute as u8,
-            second: t.wSecond as u8,
-            millis: t.wMilliseconds,
-        }
+        from_system_time(unsafe { windows::Win32::System::SystemInformation::GetLocalTime() })
+    }
+
+    fn local_time_ago(&self, ago: std::time::Duration) -> LocalTime {
+        let utc = super::utc_ago(ago);
+        to_local(utc, None).unwrap_or_else(|e| {
+            tracing::warn!("a past time could not be converted to local time: {e}");
+            utc
+        })
     }
 
     fn launch(&self, launch: &super::Launch) {
@@ -327,6 +329,46 @@ impl Platform for WindowsPlatform {
     }
 }
 
+/// `utc` as the clocks in `zone` (this machine's with `None`) showed it, by the UTC offset in
+/// force at that time.
+fn to_local(
+    utc: LocalTime,
+    zone: Option<&DYNAMIC_TIME_ZONE_INFORMATION>,
+) -> windows::core::Result<LocalTime> {
+    let utc = SYSTEMTIME {
+        wYear: utc.date.year as u16,
+        wMonth: u16::from(utc.date.month),
+        // 0 = Sunday.
+        wDayOfWeek: (u16::from(utc.date.weekday()) + 1) % 7,
+        wDay: u16::from(utc.date.day),
+        wHour: u16::from(utc.hour),
+        wMinute: u16::from(utc.minute),
+        wSecond: u16::from(utc.second),
+        wMilliseconds: utc.millis,
+    };
+    let mut local = SYSTEMTIME::default();
+    // The `Ex` function goes by the clock changes of `utc`'s own year, which can differ from this
+    // year's.
+    // SAFETY: the zone, if any, and `utc` are only read, and `local` is writable.
+    unsafe {
+        SystemTimeToTzSpecificLocalTimeEx(zone.map(std::ptr::from_ref), &utc, &mut local)?;
+    }
+    Ok(from_system_time(local))
+}
+
+/// The fields of a `SYSTEMTIME`, as Windows fills it.
+fn from_system_time(t: SYSTEMTIME) -> LocalTime {
+    let date = Date::new(i32::from(t.wYear), t.wMonth as u8, t.wDay as u8)
+        .unwrap_or_else(|| Date::from_days(0));
+    LocalTime {
+        date,
+        hour: t.wHour as u8,
+        minute: t.wMinute as u8,
+        second: t.wSecond as u8,
+        millis: t.wMilliseconds,
+    }
+}
+
 /// The accent color from Windows' color API, which has it where the DWM's
 /// registry value may not (seen 0 with the default blue on Windows 11).
 fn accent() -> Option<Color> {
@@ -430,5 +472,56 @@ mod tests {
         assert!(caps.start_menu, "{caps:?}");
         // Asked again: the same, without reading again.
         assert_eq!(WindowsPlatform.capabilities(), caps);
+    }
+
+    #[test]
+    fn past_times_have_the_offset_of_their_day() {
+        // Central Europe: an hour ahead of UTC, two from the last Sunday of March to the last
+        // one of October.
+        let last_sunday = |month, hour| SYSTEMTIME {
+            wMonth: month,
+            wDay: 5,
+            wHour: hour,
+            ..Default::default()
+        };
+        let zone = DYNAMIC_TIME_ZONE_INFORMATION {
+            Bias: -60,
+            StandardDate: last_sunday(10, 3),
+            DaylightDate: last_sunday(3, 2),
+            DaylightBias: -60,
+            // These dates in every year, not those the registry has for a zone's name.
+            DynamicDaylightTimeDisabled: true,
+            ..Default::default()
+        };
+        // 22:30:15 UTC, as the clock showed it.
+        let local = |year, month, day| {
+            let date = Date::new(year, month, day).expect("a date");
+            let utc = LocalTime::from_unix(date.days() * 86_400 + 81_015, 250);
+            let t = to_local(utc, Some(&zone)).expect("a local time");
+            assert_eq!((t.minute, t.second, t.millis), (30, 15, 250));
+            (t.date.year, t.date.month, t.date.day, t.hour)
+        };
+        assert_eq!(local(2026, 1, 14), (2026, 1, 14, 23));
+        assert_eq!(local(2026, 7, 14), (2026, 7, 15, 0));
+        assert_eq!(
+            local(2025, 10, 25),
+            (2025, 10, 26, 0),
+            "the last summer night"
+        );
+        assert_eq!(
+            local(2025, 10, 26),
+            (2025, 10, 26, 23),
+            "the first winter night"
+        );
+    }
+
+    #[test]
+    fn no_time_ago_is_the_local_time() {
+        let minutes =
+            |t: LocalTime| t.date.days() * 1440 + i64::from(t.hour) * 60 + i64::from(t.minute);
+        let now = WindowsPlatform.local_time();
+        let ago = WindowsPlatform.local_time_ago(std::time::Duration::ZERO);
+        // A minute can pass between the two; a wrong offset is at least a quarter of an hour.
+        assert!((minutes(ago) - minutes(now)).abs() <= 1, "{now:?} {ago:?}");
     }
 }

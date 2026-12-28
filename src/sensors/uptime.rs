@@ -240,8 +240,8 @@ impl Sensor for Uptime {
     /// bar.
     fn hint(&self, cx: &SensorCtx) -> Option<HintContent> {
         let uptime = self.uptime(Instant::now())?;
-        let started = cx.platform.local_time().date_before(uptime);
-        let started = format_date(&cx.locale.long_date, started, cx.locale);
+        let started = cx.platform.local_time_ago(Duration::from_secs(uptime));
+        let started = format_date(&cx.locale.long_date, started.date, cx.locale);
         let longest = if self.longest > uptime {
             duration_compact(self.longest)
         } else {
@@ -444,6 +444,37 @@ mod tests {
             h.hint(sensor.as_ref()).as_deref(),
             Some("Uptime, Started: Tuesday, September 29, 2026, Longest: this time")
         );
+    }
+
+    #[test]
+    fn the_start_is_the_day_its_clock_showed() {
+        // Now 9:05 on Tuesday, 13 October 2026; the clock changed 16 days ago.
+        let started = |up: u64, change: i64| {
+            let h = Harness::new();
+            h.platform.set_time(9, 5, 0);
+            h.platform
+                .set_clock_change(Duration::from_secs(16 * DAY), change);
+            let mut sensor = uptime(json!({}), json!({}));
+            sensor.on_sample(&Topic::Uptime, &sample(up), &h.ctx());
+            h.hint(sensor.as_ref()).expect("a hint")
+        };
+        let (since_0030, since_2330) = (22 * DAY + 8 * 3600 + 2100, 22 * DAY + 9 * 3600 + 2100);
+        for (up, change, day) in [
+            (since_0030, 0, "Monday, September 21"),
+            // Put forward since: it was 23:30.
+            (since_0030, 3600, "Sunday, September 20"),
+            (since_2330, 0, "Sunday, September 20"),
+            // Put back since: it was 0:30.
+            (since_2330, -3600, "Monday, September 21"),
+            // Started after the change.
+            (9 * 3600, 3600, "Tuesday, October 13"),
+        ] {
+            let hint = started(up, change);
+            assert!(
+                hint.starts_with(&format!("Uptime, Started: {day}, 2026,")),
+                "{hint}"
+            );
+        }
     }
 
     #[test]
