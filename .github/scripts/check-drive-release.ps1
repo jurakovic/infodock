@@ -13,8 +13,9 @@
 # that it let go of the drive for that lock with no reading left. The handle it watches the drive
 # with has no access, so it does not go through the file system and is not in the trace: the log is
 # what tells of it. A lock that failed otherwise is listed with the programs that had the drive
-# open, and passes. Without the app the drive locks, and with a file the script holds open the lock
-# fails and the trace names the script, so the check can see a holder.
+# open, and passes, but ten failed locks under one layout end its loop and fail it, whoever held the
+# drive. Without the app the drive locks, and with a file the script holds open the lock fails and
+# the trace names the script, so the check can see a holder.
 #
 # The app's log must also say, under each layout, that it watched the drive again after an unlock,
 # and its last line of letting go of the drive or watching it again must be a watch-again: a drive
@@ -273,8 +274,9 @@ function Get-ProcessLabel([int] $Id) {
     if ($process.ProcessName -eq 'svchost' -and $services) { "svchost.exe ($($services -join ', '))" } else { "$($process.ProcessName).exe" }
 }
 
-# How many failed locks end a loop, each of which takes some ten seconds to look into: a drive that
-# others hold this often leaves too few locks to judge Infodock by.
+# How many failed locks end a loop, each of which takes some ten seconds to look into, and fail its
+# layout: the loop is cut short, and what a program has held open since before a trace is not in it,
+# so failures this many may be Infodock's though no trace shows it.
 $MaxFailures = 10
 
 # Locks and unlocks drive `Letter` as fast as it can for `Seconds` under a trace of the files
@@ -439,7 +441,8 @@ try {
         })
         $ours = @($failures | Where-Object Ours)
         $detail = "$($loop.Tries) tries, $($failures.Count) failed, $($ours.Count) of them because of Infodock"
-        if ($failures.Count -ge $MaxFailures) { $detail += '; others hold the drive too often to judge Infodock' }
+        # Not when some are Infodock's: those fail the layout by themselves.
+        if ($ours.Count -eq 0 -and $failures.Count -ge $MaxFailures) { $detail += '; too many failed to judge Infodock by the rest' }
         Add-Result "With $($layout.Name), Infodock holds up no lock" ($ours.Count -eq 0 -and $failures.Count -lt $MaxFailures) "$detail; $($drives.Count) log lines name ${letter}:"
         foreach ($failure in $failures) {
             $lines = @("   A lock failed$(if ($failure.Ours) { ' because of Infodock' }) $(Format-Failure $failure)")
