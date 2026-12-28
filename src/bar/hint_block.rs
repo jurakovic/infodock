@@ -2,10 +2,12 @@
 //! a label at the left edge and its values lined up at the right one, and what a click leads to
 //! under a line, as a popup's footer is.
 
+use std::collections::BTreeSet;
+
 use crate::look::theme::{GRID, Theme};
 use crate::platform::{Canvas, Font, PointF, SizeF, TextEngine, TextLayout, TextStyle};
 use crate::sensors::common::popup_list::{self, SEPARATOR};
-use crate::sensors::hint::{Figure, HintBlock};
+use crate::sensors::hint::{Figure, HintBlock, HintRow, HintValue};
 
 /// The least space between a label and its value, and between two values: as wide as a line of
 /// text is tall at the default size, so that it is plainly wider than a space inside a value.
@@ -54,12 +56,12 @@ impl BlockLayout {
             (text(""), text(value), detail)
         });
         let rows = block.rows.iter().map(|row| {
-            let detail = row.detail.as_deref().map(text);
-            (text(&row.label), text(&row.value), detail)
+            let detail = row.detail.as_ref().map(|detail| text(&detail.text));
+            (text(&row.label), text(&row.value.text), detail)
         });
         let rows: Vec<_> = heads.into_iter().chain(rows).collect();
         let click = block.click.as_ref();
-        let click = click.map(|row| (text(&row.label), text(&row.value)));
+        let click = click.map(|[label, target]| (text(label), text(target)));
 
         let figure = block.figure.take().map(|mut figure| {
             let size = figure.layout(engine, theme);
@@ -67,11 +69,25 @@ impl BlockLayout {
         });
 
         let widest = |widths: &mut dyn Iterator<Item = f32>| widths.fold(0.0, f32::max);
+        // A column of values is as wide as the widest its readings can have, whatever they are
+        // now, so that the hint keeps its width; the rows often share those texts.
+        let room = |value: fn(&HintRow) -> Option<&HintValue>| {
+            let values = block.rows.iter().filter_map(value);
+            let texts: BTreeSet<&String> = values.flat_map(|value| &value.room).collect();
+            widest(&mut texts.into_iter().map(|longest| text(longest).width()))
+        };
         let labels = widest(&mut rows.iter().map(|(label, ..)| label.width()));
         let values = widest(&mut rows.iter().map(|(_, value, _)| value.width()));
+        let values = values.max(room(|row| Some(&row.value)));
         let details = rows.iter().filter_map(|(.., detail)| detail.as_ref());
+        let details = widest(&mut details.map(TextLayout::width));
+        let details = details.max(room(|row| row.detail.as_ref()));
         // The second values with the space before them.
-        let details = widest(&mut details.map(|detail| COLUMN_GAP + detail.width()));
+        let details = if details > 0.0 {
+            COLUMN_GAP + details
+        } else {
+            0.0
+        };
         let columns = labels + COLUMN_GAP + values + details;
         let mut width = title
             .width()
@@ -189,23 +205,23 @@ mod tests {
     fn labels_start_at_the_left_and_values_end_at_the_right() {
         // 12 px popup text: 6 px per character, 15 px lines.
         let (size, dump) = drawn(usage(&Harness::new()), 1.0, &theme());
-        // "Total" 30 px, "27.0 GiB" 48 and "16%" 18, with 16 px between them.
-        assert_eq!(size.width, 30.0 + 16.0 + 48.0 + 16.0 + 18.0);
+        // "Total" 30 px, and room for "999.9 GiB", 54, and "100%", 24, with 16 px between them.
+        assert_eq!(size.width, 30.0 + 16.0 + 54.0 + 16.0 + 24.0);
         // The title, 4 px, three rows, 8 px with the line, what a click leads to.
         assert_eq!(size.height, 15.0 + 4.0 + 3.0 * 15.0 + 8.0 + 15.0);
         assert_eq!(place(&dump, "Memory"), "0,0");
         assert_eq!(place(&dump, "Used"), "0,19");
         // A shorter value ends where the longer ones do, and one without a second value stays
         // in its column.
-        assert_eq!(place(&dump, "5.0 GiB"), "52,19");
-        assert_eq!(place(&dump, "27.0 GiB"), "46,34");
-        assert_eq!(place(&dump, "32.0 GiB"), "46,49");
-        assert_eq!(place(&dump, "16%"), "110,19");
-        assert_eq!(place(&dump, "84%"), "110,34");
+        assert_eq!(place(&dump, "5.0 GiB"), "58,19");
+        assert_eq!(place(&dump, "27.0 GiB"), "52,34");
+        assert_eq!(place(&dump, "32.0 GiB"), "52,49");
+        assert_eq!(place(&dump, "16%"), "122,19");
+        assert_eq!(place(&dump, "84%"), "122,34");
         assert_eq!(place(&dump, "Click"), "0,72");
-        assert_eq!(place(&dump, "Task Manager"), "56,72");
+        assert_eq!(place(&dump, "Task Manager"), "68,72");
         // The line over it, from edge to edge.
-        assert!(dump.contains("fill rect 0,68 128×1 #FFFFFF/25%"), "{dump}");
+        assert!(dump.contains("fill rect 0,68 140×1 #FFFFFF/25%"), "{dump}");
     }
 
     #[test]
@@ -243,11 +259,10 @@ mod tests {
 
     #[test]
     fn heads_stand_over_the_values_they_name() {
-        let [label, now] = row("Receive", "1.2 MiB/s");
-        let top = Some("11.8 MiB/s".to_owned());
+        let values = ["1.2 MiB/s", "11.8 MiB/s"].map(|value| Some(value.to_owned().into()));
         let block = HintBlock::new("Wi-Fi")
             .heads("Now".into(), "Full height".into())
-            .facts(label, [Some(now), top]);
+            .facts("Receive".into(), values);
         assert_eq!(
             block.spoken(),
             "Wi-Fi, Receive: Now 1.2 MiB/s, Full height 11.8 MiB/s"
@@ -259,6 +274,173 @@ mod tests {
         assert_eq!(place(&dump, "1.2 MiB/s"), "58,34");
         assert_eq!(place(&dump, "Full height"), "128,19");
         assert_eq!(place(&dump, "11.8 MiB/s"), "134,34");
+    }
+
+    #[test]
+    fn a_column_has_room_for_the_longest_its_readings_can_be() {
+        let percent = HintValue::percent;
+        let block = |value, detail| {
+            let row = [value, detail].map(Some);
+            HintBlock::new("Wi-Fi").facts("Signal".into(), row)
+        };
+        // "Signal" 36 px, "100%" 24, "100%" 24 again.
+        for (value, detail) in [(9.0, 10.0), (10.0, 9.0), (100.0, 0.0)] {
+            let (size, dump) = drawn(block(percent(value), percent(detail)), 1.0, &theme());
+            assert_eq!(size.width, 36.0 + 16.0 + 24.0 + 16.0 + 24.0, "{dump}");
+        }
+        // A reading longer than that still has its room, and so has a text beside it.
+        let long = || HintValue::with_room_for(9, 12345, |n: u32| n.to_string());
+        let (size, _) = drawn(block(long(), percent(1.0)), 1.0, &theme());
+        assert_eq!(size.width, 36.0 + 16.0 + 30.0 + 16.0 + 24.0);
+        let (size, _) = drawn(
+            block(percent(1.0), "802.11ax".to_owned().into()),
+            1.0,
+            &theme(),
+        );
+        assert_eq!(size.width, 36.0 + 16.0 + 24.0 + 16.0 + 48.0);
+    }
+
+    /// Each sensor's hint is as wide for any of its readings while what it shows stays the same.
+    #[test]
+    fn a_hint_keeps_its_width_while_its_readings_change() {
+        use std::time::Duration;
+
+        use crate::platform::{BatteryState, RecycleBin, WifiStatus};
+        use crate::sampler::{
+            BatterySample, CpuSample, DiskSample, MemorySample, NetSample, Sample, SwapSample,
+            Topic,
+        };
+        use crate::sensors::HintContent;
+        use crate::sensors::registry::registry;
+        use crate::sensors::test_support::created;
+
+        const MIB: u64 = 1 << 20;
+        const TOTAL: u64 = 32 << 30;
+        let cpu = |busy: f32| {
+            Sample::Cpu(CpuSample {
+                total: busy,
+                user: busy,
+                cores: vec![busy, 0.0],
+                ..CpuSample::default()
+            })
+        };
+        let load = |used: u64| 100.0 * used as f32 / TOTAL as f32;
+        let memory = |used: u64| {
+            Sample::Memory(MemorySample {
+                total: TOTAL,
+                used,
+                load: load(used),
+                ..MemorySample::default()
+            })
+        };
+        let swap = |used: u64| {
+            Sample::Swap(SwapSample {
+                total: TOTAL,
+                used,
+                load: load(used),
+            })
+        };
+        let disk = |used: u64| {
+            Sample::Disk(DiskSample {
+                present: true,
+                total: TOTAL,
+                free: TOTAL - used,
+            })
+        };
+        let net = |rate: u64| {
+            Sample::Net(NetSample {
+                present: true,
+                up: true,
+                alias: "Wi-Fi".into(),
+                rx_rate: rate as f64,
+                ..NetSample::default()
+            })
+        };
+        let bin = |bytes: u64| Sample::RecycleBin(RecycleBin { items: 1, bytes });
+        let wifi = |quality, rssi, mhz, mbps| {
+            Sample::Wifi(WifiStatus {
+                available: true,
+                radio_on: true,
+                connected: true,
+                ssid: Some("Home".into()),
+                quality,
+                rssi_dbm: Some(rssi),
+                frequency_mhz: Some(mhz),
+                link_mbps: Some(mbps),
+                phy: Some("802.11ax"),
+                location_denied: false,
+            })
+        };
+        let battery = |percent: f32, left: Option<u64>| {
+            Sample::Battery(BatterySample {
+                present: true,
+                name: "Battery".into(),
+                percent,
+                ac_online: false,
+                state: BatteryState::Discharging,
+                time_to_empty: left.map(|minutes| Duration::from_secs(60 * minutes)),
+                time_to_full: None,
+            })
+        };
+        let sizes = [9 * MIB, 10 * MIB, 999 * MIB, 12 << 30, TOTAL];
+        // Without the row of what a click leads to, which can be wider than the readings.
+        let mut h = Harness::new();
+        h.lock_clicks();
+        for (kind, topic, samples) in [
+            (
+                "cpu-meter",
+                Topic::Cpu,
+                [9.0, 10.0, 100.0].map(cpu).to_vec(),
+            ),
+            ("memory-meter", Topic::Memory, sizes.map(memory).to_vec()),
+            ("swap-meter", Topic::Swap, sizes.map(swap).to_vec()),
+            (
+                "disk-meter",
+                Topic::Disk("C:\\".into()),
+                sizes.map(disk).to_vec(),
+            ),
+            ("network-graph", Topic::Net(None), sizes.map(net).to_vec()),
+            ("recycle-bin", Topic::RecycleBin, sizes.map(bin).to_vec()),
+            (
+                "wifi",
+                Topic::Wifi,
+                vec![
+                    wifi(9, -96, 2412, 72),
+                    wifi(78, -58, 5500, 866),
+                    wifi(100, -40, 7115, 5764),
+                ],
+            ),
+            (
+                "battery",
+                Topic::Battery(0),
+                vec![
+                    battery(100.0, None),
+                    battery(9.0, Some(59)),
+                    battery(10.0, Some(60)),
+                    battery(80.0, Some(11 * 60)),
+                ],
+            ),
+        ] {
+            let ty = registry().get(kind).expect("a type");
+            let mut sensor = created(ty, serde_json::json!({}));
+            let widths: Vec<f32> = samples
+                .iter()
+                .map(|sample| {
+                    sensor.on_sample(&topic, sample, &h.ctx());
+                    let Some(HintContent::Block(block)) = sensor.hint(&h.ctx()) else {
+                        panic!("{kind} has no block");
+                    };
+                    assert!(!block.rows.is_empty(), "{kind}");
+                    BlockLayout::new(block, &FixedMetrics, &h.theme)
+                        .size()
+                        .width
+                })
+                .collect();
+            assert!(
+                widths.iter().all(|width| *width == widths[0]),
+                "{kind}: {widths:?}"
+            );
+        }
     }
 
     /// A square with a side of so many px.

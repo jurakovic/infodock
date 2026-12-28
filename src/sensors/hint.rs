@@ -59,8 +59,8 @@ pub struct HintBlock {
     /// What the rows' two values are, where their units do not say it.
     pub heads: Option<[String; 2]>,
     pub rows: Vec<HintRow>,
-    /// What a click leads to.
-    pub click: Option<HintRow>,
+    /// What a click leads to: the label of its row, and the name.
+    pub click: Option<[String; 2]>,
 }
 
 /// A picture in a hint, the Date's calendar, that lays itself out and draws itself in the popup
@@ -89,8 +89,57 @@ impl std::fmt::Debug for dyn Figure {
 #[derive(Debug, PartialEq)]
 pub struct HintRow {
     pub label: String,
-    pub value: String,
-    pub detail: Option<String>,
+    pub value: HintValue,
+    pub detail: Option<HintValue>,
+}
+
+/// A value of a row, and the room its column keeps for it, so that an open hint stays as wide as
+/// it is while the reading changes.
+#[derive(Debug, PartialEq)]
+pub struct HintValue {
+    pub text: String,
+    /// The longest texts it is expected to have, one per unit or word, since which is the widest
+    /// depends on the font; a longer one widens the column. Empty for a text that is not read
+    /// again and again, such as a date.
+    pub room: Vec<String>,
+}
+
+impl From<String> for HintValue {
+    fn from(text: String) -> Self {
+        let room = Vec::new();
+        Self { text, room }
+    }
+}
+
+impl HintValue {
+    /// `value` as `write` writes it, with room for `longest`, the value with the longest text.
+    pub fn with_room_for<T>(longest: T, value: T, write: impl Fn(T) -> String) -> Self {
+        Self {
+            text: write(value),
+            room: vec![write(longest)],
+        }
+    }
+
+    /// A whole percentage up to `100%`.
+    pub fn percent(value: f64) -> Self {
+        Self::with_room_for(100.0, value, percent)
+    }
+
+    /// A size, with room for every size.
+    pub fn bytes(n: u64, numbers: Numbers) -> Self {
+        Self {
+            text: format::bytes(n, numbers),
+            room: format::longest_sizes(numbers),
+        }
+    }
+
+    /// A rate, with room for every rate.
+    pub fn rate(bytes_per_second: f64, numbers: Numbers) -> Self {
+        Self {
+            text: format::rate(bytes_per_second, numbers),
+            room: format::longest_rates(numbers),
+        }
+    }
 }
 
 impl HintBlock {
@@ -116,12 +165,12 @@ impl HintBlock {
         self
     }
 
-    pub fn row(self, label: String, value: String) -> Self {
-        self.facts(label, [Some(value), None])
+    pub fn row(self, label: String, value: impl Into<HintValue>) -> Self {
+        self.facts(label, [Some(value.into()), None])
     }
 
     /// A row of the values that are known, the first one the main one; none without any.
-    pub fn facts(mut self, label: String, values: [Option<String>; 2]) -> Self {
+    pub fn facts(mut self, label: String, values: [Option<HintValue>; 2]) -> Self {
         let mut values = values.into_iter().flatten();
         if let Some(value) = values.next() {
             self.rows.push(HintRow {
@@ -136,35 +185,31 @@ impl HintBlock {
     /// The rows of everything that fills up: what is used, which is `share` percent, what is
     /// left, and the total they add up to. The shares are whole and add up to 100.
     pub fn usage(self, used: u64, total: u64, share: f64, numbers: Numbers) -> Self {
-        let size = |n: u64| Some(format::bytes(n, numbers));
+        let size = |n: u64| Some(HintValue::bytes(n, numbers));
         let share = share.round();
         let left = total.saturating_sub(used);
         self.facts(
             t("sensor.usage.hint.used"),
-            [size(used), Some(percent(share))],
+            [size(used), Some(HintValue::percent(share))],
         )
         .facts(
             t("sensor.usage.hint.left"),
-            [size(left), Some(percent(100.0 - share))],
+            [size(left), Some(HintValue::percent(100.0 - share))],
         )
         .facts(t("sensor.usage.hint.total"), [size(total), None])
     }
 
     /// What a click leads to, by its name; only while a click would reach the sensor.
     pub fn click(mut self, cx: &SensorCtx, target: impl FnOnce() -> String) -> Self {
-        self.click = cx.clicks().then(|| HintRow {
-            label: t("sensor.hint.click"),
-            value: target(),
-            detail: None,
-        });
+        self.click = cx.clicks().then(|| [t("sensor.hint.click"), target()]);
         self
     }
 
     /// It as one line, which screen readers read.
     pub fn spoken(&self) -> String {
-        let named = |i: usize, value: &String| match &self.heads {
-            Some(heads) => format!("{} {value}", heads[i]),
-            None => value.clone(),
+        let named = |i: usize, value: &HintValue| match &self.heads {
+            Some(heads) => format!("{} {}", heads[i], value.text),
+            None => value.text.clone(),
         };
         let row = |row: &HintRow| {
             let detail = row.detail.as_ref().map(|detail| named(1, detail));
@@ -174,7 +219,7 @@ impl HintBlock {
         };
         let lines = [Some(self.title.clone()), self.note.clone()];
         let click = self.click.as_ref();
-        let click = click.map(|click| format!("{}: {}", click.label, click.value));
+        let click = click.map(|[label, target]| format!("{label}: {target}"));
         let rows = self.rows.iter().map(row).chain(click);
         let lines: Vec<String> = lines.into_iter().flatten().chain(rows).collect();
         lines.join(", ")
@@ -201,7 +246,7 @@ mod tests {
 
     #[test]
     fn a_row_holds_the_values_that_are_known() {
-        let some = |s: &str| Some(s.to_owned());
+        let some = |s: &str| Some(s.to_owned().into());
         let block = HintBlock::new("Link")
             .facts("Both".into(), [some("1"), some("2")])
             .facts("Second".into(), [None, some("2")])
@@ -217,9 +262,33 @@ mod tests {
             (f64::NAN, ["0%"; 2]),
         ] {
             let block = HintBlock::new("").usage(1, 2, share, Numbers::default());
-            let shown = [0, 1].map(|i| block.rows[i].detail.clone().expect("a share"));
-            assert_eq!(shown, shares);
+            let share = |i: usize| block.rows[i].detail.as_ref().expect("a share");
+            assert_eq!([0, 1].map(|i| share(i).text.as_str()), shares);
         }
+    }
+
+    #[test]
+    fn a_reading_has_room_for_the_longest_it_can_be() {
+        let numbers = Numbers::default();
+        let fits = |value: HintValue| {
+            let longest = value.room.iter().map(String::len).max();
+            assert!(longest >= Some(value.text.len()), "{value:?}");
+        };
+        // In steps of 1 %, up to the largest unit's 999.9.
+        let mut n = 1.0;
+        while n < 999.9 * (1u64 << 40) as f64 {
+            fits(HintValue::bytes(n as u64, numbers));
+            fits(HintValue::rate(n, numbers));
+            n *= 1.01;
+        }
+        for whole in 0..=100 {
+            fits(HintValue::percent(f64::from(whole)));
+        }
+        let texts = |value: HintValue| (value.text, value.room);
+        let dbm = HintValue::with_room_for(-100, -58, |n| format!("{n} dBm"));
+        assert_eq!(texts(dbm), ("-58 dBm".into(), vec!["-100 dBm".into()]));
+        let name = HintValue::from("5 GHz".to_owned());
+        assert_eq!(texts(name), ("5 GHz".into(), vec![]), "no reading");
     }
 
     #[test]

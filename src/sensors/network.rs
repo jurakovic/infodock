@@ -11,7 +11,7 @@ use super::common::dual_graph::{self, Series};
 use super::common::graph::{self, GraphText, PlotStyle};
 use super::common::history::History;
 use super::format::{Numbers, longest_rates, rate};
-use super::hint::HintBlock;
+use super::hint::{HintBlock, HintValue};
 use super::legacy::{self, LegacyCtx, LegacyKey};
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -316,7 +316,7 @@ impl Sensor for NetworkGraph {
             // The bar's two lines have no names, and the graph's halves no scale.
             let (rx_scale, tx_scale) = self.scales();
             let traffic = |now: f64, top: f32| {
-                [now, f64::from(top)].map(|value| Some(rate(value, cx.numbers)))
+                [now, f64::from(top)].map(|value| Some(HintValue::rate(value, cx.numbers)))
             };
             let block = if s.description.is_empty() || s.description == s.alias {
                 block

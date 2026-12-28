@@ -11,8 +11,7 @@ use super::common::icon_label::IconLabel;
 use super::common::icon_set::{RECYCLE_EMPTY, RECYCLE_FULL};
 use super::common::two_line::TwoLine;
 use super::drop::{DragInfo, DropAction, Dropped};
-use super::format;
-use super::hint::HintBlock;
+use super::hint::{HintBlock, HintValue};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -213,7 +212,7 @@ impl Sensor for Bin {
         let block = match self.bin {
             Some(bin) if bin.items > 0 => block.row(
                 t("sensor.recycleBin.hint.size"),
-                format::bytes(bin.bytes, cx.numbers),
+                HintValue::bytes(bin.bytes, cx.numbers),
             ),
             _ => block,
         };

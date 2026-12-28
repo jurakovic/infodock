@@ -16,7 +16,7 @@ use super::common::icon_set::{
 };
 use super::common::two_line::TwoLine;
 use super::format;
-use super::hint::HintBlock;
+use super::hint::{HintBlock, HintValue};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -52,6 +52,8 @@ const GROWTH: f32 = 2.0;
 const LONGEST: Duration = Duration::from_secs(60 * 60);
 /// The readings an estimate needs span at least this much time.
 const SHORTEST: Duration = Duration::from_secs(5 * 60);
+/// The longest time the hint keeps room for, `23h 59m`: one of a day or more widens it.
+const LONGEST_SHOWN: Duration = Duration::from_secs((24 * 60 - 1) * 60);
 
 /// Select options: `$head`s, then percentages labeled `80%` and so on. The levels go up in
 /// fives, as laptops' charge limits do, from 60 %, the lowest of the usual ones.
@@ -376,6 +378,14 @@ fn duration(minutes: Option<f32>) -> String {
         || t("sensor.battery.unknown"),
         |m| format::duration_compact(m.round() as u64 * 60),
     )
+}
+
+/// The [`duration`] of so many minutes in the hint, with room for a time and for the word.
+fn hint_time(time: Option<f32>) -> HintValue {
+    HintValue {
+        text: duration(time),
+        room: vec![duration(Some(minutes(LONGEST_SHOWN))), duration(None)],
+    }
 }
 
 /// The latest readings of a charge in progress, oldest first: when, and the percentage as the
@@ -704,19 +714,22 @@ impl BatterySensor {
     /// what a battery is looked at for, and the bar shows the charge unless told otherwise.
     fn hint_block(&self) -> Option<HintBlock> {
         let status = self.status()?;
+        let percent = f64::from(self.sample.as_ref()?.percent);
         let block = HintBlock::new(self.name());
         let time = match status {
             Status::NoBattery => return Some(block.note(t("sensor.battery.hint.absent"))),
-            Status::Draining { .. } => Some(duration(self.time_to_empty())),
-            Status::Charging => Some(duration(self.time_to_full())),
+            Status::Draining { .. } => Some(hint_time(self.time_to_empty())),
+            Status::Charging => Some(hint_time(self.time_to_full())),
             Status::Full => None,
         };
         let unplugged = self.track.unplugged_for;
-        let unplugged = unplugged.map(|time| format::duration_compact(time.as_secs()));
+        let compact = |time: Duration| format::duration_compact(time.as_secs());
+        let unplugged =
+            unplugged.map(|time| HintValue::with_room_for(LONGEST_SHOWN, time, compact));
         Some(
             block
                 .facts(self.showing(Show::Time), [time, None])
-                .row(t("sensor.battery.hint.charge"), self.percent())
+                .row(t("sensor.battery.hint.charge"), HintValue::percent(percent))
                 .facts(t("sensor.battery.hint.unplugged"), [unplugged, None]),
         )
     }

@@ -11,7 +11,7 @@ use super::common::icon_label::IconLabel;
 use super::common::icon_set::WIFI;
 use super::common::two_line::TwoLine;
 use super::format;
-use super::hint::HintBlock;
+use super::hint::{HintBlock, HintValue};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -182,6 +182,14 @@ fn band_channel(mhz: u32) -> Option<(&'static str, u32)> {
     })
 }
 
+/// The readings the hint keeps room for, those with the longest texts. No received power has
+/// more digits than this one.
+const LONGEST_DBM: i32 = -100;
+/// The highest channel, of the 6 GHz band.
+const LONGEST_CHANNEL: u32 = 233;
+/// A link rate, Mbit/s; a faster one widens the hint.
+const LONGEST_MBPS: u32 = 9999;
+
 /// The message `key` with `n` as its `{name}`.
 fn with_number(key: MsgKey, name: &str, n: impl ToString) -> String {
     t_args(key, &[(name, &n.to_string())])
@@ -269,17 +277,21 @@ impl Wifi {
                 };
                 let place = s.frequency_mhz.and_then(band_channel);
                 let place = place.map(|(band, n)| {
-                    let channel = with_number("sensor.wifi.channel", "channel", n);
-                    (t(band), channel)
+                    let channel = |n| with_number("sensor.wifi.channel", "channel", n);
+                    let channel = HintValue::with_room_for(LONGEST_CHANNEL, n, channel);
+                    (HintValue::from(t(band)), channel)
                 });
                 let (band, channel) = place.unzip();
+                let mbps = |n| with_number("sensor.wifi.mbps", "value", n);
                 let speed = s.link_mbps;
-                let speed = speed.map(|mbps| with_number("sensor.wifi.mbps", "value", mbps));
-                let standard = s.phy.map(str::to_owned);
+                let speed = speed.map(|n| HintValue::with_room_for(LONGEST_MBPS, n, mbps));
+                let standard = s.phy.map(|phy| HintValue::from(phy.to_owned()));
+                let power = s.rssi_dbm;
+                let power = power.map(|n| HintValue::with_room_for(LONGEST_DBM, n, dbm));
                 block
                     .facts(
                         t("sensor.wifi.hint.signal"),
-                        [Some(Self::percent(s)), s.rssi_dbm.map(dbm)],
+                        [Some(HintValue::percent(f64::from(s.quality))), power],
                     )
                     .facts(t("sensor.wifi.hint.band"), [band, channel])
                     .facts(t("sensor.wifi.hint.link"), [speed, standard])

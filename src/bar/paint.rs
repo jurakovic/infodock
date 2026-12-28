@@ -1422,15 +1422,16 @@ mod tests {
             }
         }
 
-        // Hints: one with a line under its title and two named values in a row, above a bottom
-        // bar and below a top bar, and Date's, with its calendar.
+        // Hints: one with a line under its title and two named values in a row, in columns with
+        // room for longer ones, above a bottom bar and below a top bar, and Date's, with its
+        // calendar.
         use crate::bar::hint::Prepared;
         use crate::bar::placement::Anchor;
         use crate::platform::time::Date;
         use crate::platform::{Locale, RectF};
         use crate::sensors::HintContent;
         use crate::sensors::date::hint_block;
-        use crate::sensors::hint::{HintBlock, HintRow};
+        use crate::sensors::hint::{HintBlock, HintRow, HintValue};
         for (name, settings, os, edge, calendar) in [
             ("hint-modern", Settings::modern(), dark, Edge::Bottom, false),
             (
@@ -1462,15 +1463,17 @@ mod tests {
                     scale,
                     edge,
                 };
-                let row = |label: &str, value: &str, detail: Option<&str>| HintRow {
+                let click = |target: &str| ["Click".to_owned(), target.to_owned()];
+                const MIB: f64 = (1 << 20) as f64;
+                let rates = |label: &str, now: f64, top: f64| HintRow {
                     label: label.into(),
-                    value: value.into(),
-                    detail: detail.map(str::to_owned),
+                    value: HintValue::rate(now * MIB, Default::default()),
+                    detail: Some(HintValue::rate(top * MIB, Default::default())),
                 };
                 let block = if calendar {
                     let today = Date::new(2026, 10, 13).expect("a date");
                     let mut block = hint_block(today, Some(0), &Locale::en_us());
-                    block.click = Some(row("Click", "Windows Settings", None));
+                    block.click = Some(click("Windows Settings"));
                     block
                 } else {
                     HintBlock {
@@ -1478,10 +1481,10 @@ mod tests {
                         note: Some("Intel(R) Wi-Fi 6E AX211".into()),
                         heads: Some(["Now".into(), "Full height".into()]),
                         rows: vec![
-                            row("Receive", "1.2 MiB/s", Some("11.8 MiB/s")),
-                            row("Send", "86.0 KiB/s", Some("2.3 MiB/s")),
+                            rates("Receive", 1.2, 11.8),
+                            rates("Send", 86.0 / 1024.0, 2.3),
                         ],
-                        click: Some(row("Click", "Network Connections", None)),
+                        click: Some(click("Network Connections")),
                         ..HintBlock::default()
                     }
                 };

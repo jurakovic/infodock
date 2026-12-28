@@ -11,7 +11,7 @@ use super::common::graph::{self, GraphStyle, GraphText, Growth, PlotStyle};
 use super::common::history::History;
 use super::common::meter::Meter;
 use super::format::percent;
-use super::hint::{HintBlock, app_name};
+use super::hint::{HintBlock, HintValue, app_name};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField};
 use super::{
@@ -166,13 +166,13 @@ fn hint(sample: &CpuSample, cx: &SensorCtx) -> HintBlock {
     let programs = whole(sample.user);
     let system = whole(sample.total) - programs;
     let block = HintBlock::new(t("sensor.cpu.hint.title"))
-        .row(t("sensor.cpu.series.user"), percent(programs))
-        .row(t("sensor.cpu.series.system"), percent(system));
+        .row(t("sensor.cpu.series.user"), HintValue::percent(programs))
+        .row(t("sensor.cpu.series.system"), HintValue::percent(system));
     let cores = sample.cores.len();
     let busiest = sample.cores.iter().copied().fold(f32::NAN, f32::max);
     let block = if cores > 1 && busiest.is_finite() {
         let label = t_args("sensor.cpu.hint.busiest", &[("n", &cores.to_string())]);
-        block.row(label, percent(f64::from(busiest)))
+        block.row(label, HintValue::percent(f64::from(busiest)))
     } else {
         block
     };
