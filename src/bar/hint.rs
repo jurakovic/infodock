@@ -294,13 +294,15 @@ enum Pending {
 /// to another sensor.
 #[derive(Debug, Default)]
 pub struct Hover {
-    /// The sensor under the pointer that may show a hint.
+    /// The sensor under the pointer, with or without a hint.
+    under: Option<String>,
+    /// The same sensor, if it may show a hint.
     hovered: Option<String>,
     /// The sensor whose hint is shown.
     shown: Option<String>,
     pending: Option<Pending>,
-    /// No hint for this sensor until the pointer leaves it.
-    dismissed: Option<String>,
+    /// No hint for the sensor under the pointer until the pointer leaves it.
+    dismissed: bool,
 }
 
 impl Hover {
@@ -318,11 +320,12 @@ impl Hover {
         show_delay: Duration,
         hide_delay: Duration,
     ) -> Step {
-        if self.dismissed.as_deref().is_some_and(|d| Some(d) != id) {
-            self.dismissed = None;
+        if self.under.as_deref() != id {
+            self.under = id.map(str::to_owned);
+            self.dismissed = false;
         }
         let id = id
-            .filter(|id| self.dismissed.as_deref() != Some(*id))
+            .filter(|_| !self.dismissed)
             // With no hint shown, one without a hint counts too: it may have one, such as after
             // its first reading, by the time the show delay is over.
             .filter(|id| self.shown.as_deref().is_none_or(|s| s == *id) || has_hint(id));
@@ -358,7 +361,6 @@ impl Hover {
 
     /// The pointer left the bar.
     pub fn leave(&mut self, hide_delay: Duration) -> Step {
-        self.dismissed = None;
         self.over(None, |_| false, Duration::ZERO, hide_delay)
     }
 
@@ -382,12 +384,8 @@ impl Hover {
 
     /// A click, a press, a menu or a drag.
     pub fn dismiss(&mut self) -> Step {
-        // Dismissed again (a click that opens a popup): the earlier sensor stays dismissed.
-        self.dismissed = self
-            .hovered
-            .take()
-            .or_else(|| self.shown.clone())
-            .or_else(|| self.dismissed.take());
+        self.dismissed = true;
+        self.hovered = None;
         self.pending = None;
         match self.shown.take() {
             Some(_) => Step::Hide,
@@ -584,6 +582,35 @@ mod tests {
             over(&mut h, Some("a")),
             Step::Wait(SHOW),
             "a may show again"
+        );
+    }
+
+    #[test]
+    fn a_click_beside_the_shown_sensor_does_not_dismiss_that_one() {
+        // Within the hide delay, on a sensor without a hint or in a gap.
+        for clicked in [Some("spacer1"), None] {
+            let mut h = Hover::default();
+            over(&mut h, Some("a"));
+            h.timer();
+            over(&mut h, clicked);
+            assert_eq!(h.dismiss(), Step::Hide);
+            assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW), "{clicked:?}");
+        }
+    }
+
+    #[test]
+    fn a_click_dismisses_a_sensor_without_hint_too() {
+        let mut h = Hover::default();
+        over(&mut h, Some("a"));
+        h.timer();
+        over(&mut h, Some("spacer1"));
+        h.dismiss();
+        // Again, as by a click that opens a popup.
+        assert_eq!(h.dismiss(), Step::StopWaiting);
+        assert_eq!(
+            over(&mut h, Some("spacer1")),
+            Step::Idle,
+            "still over it: a hint it has by now stays closed"
         );
     }
 
