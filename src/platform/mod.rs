@@ -365,7 +365,8 @@ pub struct RecycleBin {
 /// An entry of a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirItem {
-    /// As the shell shows it: a file without its extension where the shell leaves that out.
+    /// As the shell shows it: a folder under its translated name, if it has one, a file without
+    /// its extension where the shell leaves that out. A file's translated name is not looked for.
     pub name: String,
     pub path: String,
     /// A folder (or a link to one), not a file.
@@ -401,9 +402,9 @@ impl Listed {
 pub struct LeftOut(HashMap<String, bool>);
 
 impl LeftOut {
-    /// The file `name` as the shell shows it; `ask` has the shell name this file, and is called
-    /// when its extension comes up for the first time. Where the shell gives no answer, names
-    /// with it stay whole.
+    /// The file `name`, without an extension the shell leaves out; `ask` has the shell name this
+    /// file, and is called when its extension comes up for the first time. Where the shell gives
+    /// no answer, names with it stay whole.
     pub fn shown<'a>(&mut self, name: &'a str, ask: impl FnOnce() -> Option<String>) -> &'a str {
         let stem = without_extension(name);
         let extension = name[stem.len()..].to_lowercase();
@@ -751,7 +752,7 @@ pub trait Platform: Send + Sync {
             Err(_) => PathKind::Missing,
         }
     }
-    /// The entries of folder `path`, unsorted, named as the shell shows them; why not when it
+    /// The entries of folder `path`, unsorted, named as [`DirItem::name`] says; why not when it
     /// cannot be read, as while the OS removes, locks or dismounts its drive. It may wait for a
     /// network server, so it runs off the bar thread.
     fn list_dir(&self, path: &str) -> Result<Vec<DirItem>, String> {

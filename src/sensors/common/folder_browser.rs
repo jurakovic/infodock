@@ -59,7 +59,7 @@ const TYPE_AHEAD: Duration = Duration::from_secs(1);
 /// A folder or file in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
-    /// As the shell shows it.
+    /// As [`DirItem::name`].
     pub name: String,
     pub path: String,
     pub folder: bool,
@@ -118,10 +118,10 @@ fn sort(items: &mut [Item], cmp: impl Fn(&str, &str) -> Ordering) {
     items.sort_by(|a, b| b.folder.cmp(&a.folder).then_with(|| cmp(&a.name, &b.name)));
 }
 
-/// Several folders' lists as one: folders with the same name (ignoring case)
-/// become one folder holding the union of their children, and of files with the same name
-/// the earlier list's wins. A file's whole name counts, which may not show. Sorted as
-/// [`prepare`] sorts.
+/// Several folders' lists as one: folders with the same name (ignoring case) become one folder
+/// holding the union of their children, shown as in the earliest list, and of files with the same
+/// name the earlier list's wins. The names on disk count, which may not be the ones shown. Sorted
+/// as [`prepare`] sorts.
 pub fn merge(lists: Vec<Vec<Item>>, cmp: impl Fn(&str, &str) -> Ordering) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
     let mut seen: HashMap<(bool, String), usize> = HashMap::new();
@@ -1357,6 +1357,62 @@ pub(crate) mod tests {
         let merged = merge(lists.into(), crate::platform::natural_cmp);
         let paths: Vec<&str> = merged.iter().map(|i| i.path.as_str()).collect();
         assert_eq!(paths, [r"U\Setup.lnk", r"A\Setup.txt"]);
+    }
+
+    /// Folders shown under translated names merge by those on disk, and sort by the shown ones.
+    #[test]
+    fn translated_folders_merge_by_their_names_on_disk() {
+        let folder = |name: &str, path: &str| Item {
+            name: name.into(),
+            path: path.into(),
+            folder: true,
+            also: Vec::new(),
+        };
+        let user = vec![
+            folder("Zubehör", r"U\Accessories"),
+            folder("Autostart", r"U\Startup"),
+        ];
+        let all = vec![
+            folder("Accessories", r"A\accessories"),
+            folder("Autostart", r"A\Autostart"),
+        ];
+        let merged = merge(vec![user, all], crate::platform::natural_cmp);
+        assert_eq!(
+            merged,
+            [
+                folder("Autostart", r"U\Startup"),
+                folder("Autostart", r"A\Autostart"),
+                Item {
+                    also: vec![r"A\accessories".into()],
+                    ..folder("Zubehör", r"U\Accessories")
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_translated_folder_goes_by_the_name_shown() {
+        let h = Harness::new();
+        let mut b = browser(r"C:\Data");
+        let entries = [
+            ("Zubehör", "Accessories"),
+            ("Musik", "Music"),
+            ("Autostart", "Startup"),
+        ]
+        .map(|(shown, name)| DirItem {
+            name: shown.into(),
+            ..entry(name, true, Listed::Always)
+        });
+        let items = prepare(entries.into(), false, crate::platform::natural_cmp);
+        b.level_mut().listing = Some(Listing::Ready(items));
+        b.layout(&h.ctx());
+        assert_eq!(texts(&drawn(&b)), ["Data", "Autostart", "Musik", "Zubehör"]);
+        // Typing finds it, and inside it the header has its name; it is listed by its path.
+        b.input(&PopupInput::Char('z'), &h.ctx());
+        assert_eq!(b.level().current, Some(Target::Row(2)));
+        assert_eq!(b.input(&key(Key::Enter), &h.ctx()), PopupReply::Relayout);
+        assert_eq!(b.name(), "Zubehör");
+        assert_eq!(b.level().folders, [r"C:\Data\Accessories"]);
     }
 
     #[test]

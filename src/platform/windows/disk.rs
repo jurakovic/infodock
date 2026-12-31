@@ -9,9 +9,9 @@
 
 use windows::Win32::Foundation::ERROR_NOT_READY;
 use windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM,
-    FILE_FLAGS_AND_ATTRIBUTES, GetDiskFreeSpaceExW, GetDriveTypeW, GetFileAttributesW,
-    GetLogicalDriveStringsW, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_READONLY,
+    FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES, GetDiskFreeSpaceExW, GetDriveTypeW,
+    GetFileAttributesW, GetLogicalDriveStringsW, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Diagnostics::Debug::{
@@ -184,7 +184,7 @@ pub fn path_kind(path: &str) -> PathKind {
 }
 
 /// The entries of folder `path` with their attributes (no "insert a disk" dialogs), named as
-/// Explorer shows them: links to folders (junctions) count as folders. While Windows takes its
+/// [`DirItem::name`] says: links to folders (junctions) count as folders. While Windows takes its
 /// drive, the drive is not ready.
 pub fn list_dir(path: &str) -> Result<Vec<DirItem>, String> {
     use std::os::windows::fs::MetadataExt;
@@ -199,30 +199,34 @@ pub fn list_dir(path: &str) -> Result<Vec<DirItem>, String> {
         .filter_map(Result::ok)
         .filter_map(|entry| {
             // From the directory listing itself: no further call per entry, but one for each
-            // extension.
+            // extension and each folder that may have a translated name.
             let attributes = entry.metadata().ok()?.file_attributes();
             let has = |attribute: FILE_FLAGS_AND_ATTRIBUTES| attributes & attribute.0 != 0;
             let folder = has(FILE_ATTRIBUTE_DIRECTORY);
+            let listed =
+                Listed::by_attributes(has(FILE_ATTRIBUTE_HIDDEN), has(FILE_ATTRIBUTE_SYSTEM));
+            // Explorer reads a folder's `desktop.ini`, where a translated name is, only if the
+            // folder has one of these. One that is never listed needs no name.
+            let marked = has(FILE_ATTRIBUTE_READONLY) || has(FILE_ATTRIBUTE_SYSTEM);
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
             Some(DirItem {
-                name: if folder {
-                    name
-                } else {
+                name: if !folder {
                     left_out.shown(&name, || shell_name(&path)).to_owned()
+                } else if marked && listed != Listed::Never {
+                    shell_name(&path).unwrap_or(name)
+                } else {
+                    name
                 },
                 path: path.to_string_lossy().into_owned(),
                 folder,
-                listed: Listed::by_attributes(
-                    has(FILE_ATTRIBUTE_HIDDEN),
-                    has(FILE_ATTRIBUTE_SYSTEM),
-                ),
+                listed,
             })
         })
         .collect())
 }
 
-/// The name Explorer shows for the file `path`.
+/// The name Explorer shows for the file or folder `path`.
 fn shell_name(path: &Path) -> Option<String> {
     // SAFETY: a valid path string and no bind context; the name the item hands over is freed
     // below.
@@ -268,6 +272,8 @@ pub(super) fn is_system(root: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, SetFileAttributesW};
+
     use super::*;
 
     /// Runs on the Windows CI runner (`cargo test -- --ignored`).
@@ -339,6 +345,39 @@ mod tests {
                 (by_setting("notes", "notes.txt"), Listed::Always),
             ]
         );
+    }
+
+    /// Runs on the Windows CI runner (`cargo test -- --ignored`).
+    #[test]
+    #[ignore = "uses the Windows shell"]
+    fn a_folder_has_the_name_its_desktop_ini_gives_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (read_only, system) = (FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_SYSTEM);
+        for (name, translated, attribute) in [
+            ("Accessories", Some("Zubehoer"), read_only),
+            ("Games", Some("Spiele"), system),
+            ("Music", None, read_only),
+            // Neither attribute: Explorer does not look for a `desktop.ini`.
+            ("Tools", Some("Werkzeuge"), FILE_ATTRIBUTE_NORMAL),
+        ] {
+            let folder = dir.path().join(name);
+            std::fs::create_dir(&folder).expect("a folder");
+            if let Some(translated) = translated {
+                let ini = format!("[.ShellClassInfo]\r\nLocalizedResourceName={translated}\r\n");
+                std::fs::write(folder.join("desktop.ini"), ini).expect("a file");
+            }
+            // SAFETY: a valid path string.
+            unsafe { SetFileAttributesW(&HSTRING::from(folder.as_path()), attribute) }
+                .expect("marked");
+        }
+        let mut listed = list_dir(&dir.path().to_string_lossy()).expect("listed");
+        listed.sort_by(|a, b| a.path.cmp(&b.path));
+        let names: Vec<&str> = listed.iter().map(|item| item.name.as_str()).collect();
+        assert_eq!(names, ["Zubehoer", "Spiele", "Music", "Tools"]);
+        for item in &listed {
+            // Also where the shell was not asked, it has no other name.
+            assert_eq!(shell_name(Path::new(&item.path)).as_ref(), Some(&item.name));
+        }
     }
 
     #[test]
