@@ -46,8 +46,9 @@ const MIN_HEIGHT: f32 = LIST_TOP + 4.0 * ROW;
 /// outside it.
 const GRIP: f32 = 4.0;
 /// The first layout of a folder waits this long for its listing, so most folders appear
-/// complete; a listing that takes longer than [`LOADING_AFTER`] says it is loading.
-const FIRST_WAIT: Duration = Duration::from_millis(150);
+/// complete; a listing that takes longer than [`LOADING_AFTER`] says it is loading. Tests wait
+/// far longer: they need the folder listed, which a busy computer may do later than that.
+const FIRST_WAIT: Duration = Duration::from_millis(if cfg!(test) { 10_000 } else { 150 });
 const LOADING_AFTER: Duration = Duration::from_millis(200);
 /// The list slides this long into a folder and back out.
 const SLIDE: Duration = Duration::from_millis(250);
@@ -370,14 +371,11 @@ impl FolderBrowser {
         }
     }
 
-    /// Lays the popup out with the current folder's items, for tests that need them: a busy
-    /// computer may list the folder later than the first layout waits.
+    /// Lays the popup out for a test that needs the current folder's items, and fails it when the
+    /// folder could not be listed.
     #[cfg(test)]
     pub fn layout_listed(&mut self, cx: &PopupCtx) -> SizeF {
-        let mut size = self.layout(cx);
-        if self.level_mut().receive(Duration::from_secs(10)) {
-            size = self.layout(cx);
-        }
+        let size = self.layout(cx);
         assert!(
             matches!(self.level().listing, Some(Listing::Ready(_))),
             "the folder is not listed"

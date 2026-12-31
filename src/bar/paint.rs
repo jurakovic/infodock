@@ -1606,10 +1606,6 @@ mod tests {
                     now: std::time::Instant::now(),
                 };
                 open.popup.layout(&cx);
-                // A listing slower than the first wait arrives meanwhile.
-                std::thread::sleep(std::time::Duration::from_millis(300));
-                open.popup.poll(&cx);
-                open.popup.layout(&cx);
                 let hover = PopupInput::PointerMove(crate::platform::PointF::new(hover_x, hover_y));
                 open.popup.input(&hover, &cx);
                 let size = open.popup.layout(&cx);

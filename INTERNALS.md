@@ -594,6 +594,7 @@ Test support:
 - `test_util::FakePlatform`, one fake for every test: what a test sets (capabilities, volumes, connections, shell icons and whether they are busy, the clock, the locale) it answers with; what it is asked to do (opening, launching, file operations, ejecting, notifying) it records instead.
 - `sensors/test_support.rs`: the sensor tests' `Harness` (the fake platform, default settings and theme, fixed text metrics; `ctx()`, `layout()`, `drawn()`), and `resolved` / `created` for props from a schema.
 - `bar/thread/tests/`: the bar logic driven end to end with a fake window and host.
+- In test builds, the first layout of a Folder Menu's or Start Menu's popup waits up to 10 s for the folder's listing instead of 150 ms (`FIRST_WAIT` in `folder_browser.rs`), so tests and the bar's renders find its items there on a busy computer too; `layout_listed()` also fails a test whose folder could not be listed.
 - Renders go to `target/screenshots/`; drawing code is tested on Linux against the recording canvas.
 
 ## CI
