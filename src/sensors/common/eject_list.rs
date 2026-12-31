@@ -422,18 +422,10 @@ impl Popup for EjectList {
                     &theme.popup_highlight.into(),
                 );
             }
-            // One logical px in whole physical px, inside the button's edges: a stroke is
-            // centered on its shape's edge, so the shape is half a line in.
+            // One logical px in whole physical px.
             let line = canvas.snap(1.0);
             let outline = text.with_alpha(text.a * if row.ejecting { 0.2 } else { 0.4 });
-            canvas.stroke(
-                &Shape::RoundedRect {
-                    rect: button.inset(line / 2.0),
-                    radius: BUTTON_RADIUS - line / 2.0,
-                },
-                &outline.into(),
-                line,
-            );
+            canvas.outline(button, BUTTON_RADIUS, line, outline);
             let color = if row.ejecting {
                 text.with_alpha(text.a * 0.5)
             } else {
@@ -700,32 +692,11 @@ mod tests {
             list.input(&PopupInput::PointerMove(at), &h.ctx());
             let mut canvas = RecordingCanvas::new(scale);
             list.draw(&mut canvas, PointF::new(0.0, 0.0), &theme());
-            let mut bands = Vec::new();
-            let mut outlines = Vec::new();
-            for op in &canvas.ops {
-                match op {
-                    DrawOp::Fill(Shape::RoundedRect { rect, radius }, _) => {
-                        bands.push((*rect, *radius));
-                    }
-                    DrawOp::Stroke(Shape::RoundedRect { rect, radius }, _, line) => {
-                        // The line covers half its width on either side of the shape's edge.
-                        let (outer, inner) = (rect.inset(-line / 2.0), rect.inset(line / 2.0));
-                        for v in [outer, inner]
-                            .iter()
-                            .flat_map(|r| [r.left, r.top, r.right, r.bottom])
-                        {
-                            let px = v * scale;
-                            assert!((px - px.round()).abs() < 1e-3, "{scale}: {op}");
-                        }
-                        assert!((line * scale - scale.round()).abs() < 1e-3, "{scale}: {op}");
-                        outlines.push((outer, radius + line / 2.0));
-                    }
-                    _ => {}
-                }
-            }
             let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+            let outlines = canvas.sharp_outlines();
             assert_eq!(outlines.len(), 2, "one per drive");
-            for (i, (outline, radius)) in outlines.iter().enumerate() {
+            for (i, (outline, radius, line)) in outlines.iter().enumerate() {
+                assert!(near(line * scale, scale.round()), "{scale}: {line}");
                 // In the middle of its row, and as large as its text needs.
                 let row = i as f32 * ROW;
                 let (above, below) = (outline.top - row, row + ROW - outline.bottom);
@@ -736,10 +707,18 @@ mod tests {
                 assert!(near(*radius, BUTTON_RADIUS));
             }
             // The marked button's band has the outline's edges.
+            let bands: Vec<_> = canvas
+                .ops
+                .iter()
+                .filter_map(|op| match op {
+                    DrawOp::Fill(Shape::RoundedRect { rect, radius }, _) => Some((*rect, *radius)),
+                    _ => None,
+                })
+                .collect();
             let [(band, radius)] = bands[..] else {
                 panic!("{scale}: one marked button: {bands:?}");
             };
-            let (outline, _) = outlines[1];
+            let (outline, ..) = outlines[1];
             for (a, b) in [
                 (band.left, outline.left),
                 (band.top, outline.top),

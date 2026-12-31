@@ -218,6 +218,30 @@ impl RecordingCanvas {
         }
         out
     }
+
+    /// The rounded rectangles outlined, in order: their outer edges, the radius of the corners
+    /// there and the line's width. Fails the test where an edge of a line is not on a whole
+    /// physical px, which blurs it.
+    #[cfg(test)]
+    pub fn sharp_outlines(&self) -> Vec<(RectF, f32, f32)> {
+        let mut outlines = Vec::new();
+        for op in &self.ops {
+            let DrawOp::Stroke(Shape::RoundedRect { rect, radius }, _, width) = op else {
+                continue;
+            };
+            // The line covers half its width on either side of the shape's edge.
+            let (outer, inner) = (rect.inset(-width / 2.0), rect.inset(width / 2.0));
+            for v in [outer, inner]
+                .iter()
+                .flat_map(|r| [r.left, r.top, r.right, r.bottom])
+            {
+                let px = v * self.scale;
+                assert!((px - px.round()).abs() < 1e-3, "{}: {op}", self.scale);
+            }
+            outlines.push((outer, radius + width / 2.0, *width));
+        }
+        outlines
+    }
 }
 
 impl Canvas for RecordingCanvas {

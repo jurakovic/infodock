@@ -1,4 +1,5 @@
 use super::*;
+use crate::platform::Color;
 
 /// The x where the focus ring starts.
 fn ring_left(logic: &mut BarLogic) -> Option<f32> {
@@ -7,10 +8,11 @@ fn ring_left(logic: &mut BarLogic) -> Option<f32> {
     rect.split(',').next()?.parse().ok()
 }
 
-/// The x where the ring around sensor `id` starts.
+/// The x where the ring around sensor `id` starts: the middle of its 2 px line.
 fn ring_left_of(logic: &BarLogic, id: &str) -> f32 {
     let (x, _) = logic.sensors.place_of(id).expect("placed");
-    (x - (logic.theme.gap / 2.0).min(3.0)).max(1.5)
+    let reach = ((logic.theme.gap / 2.0).min(3.0) + 1.0).round();
+    (x - reach).max(1.0) + 1.0
 }
 
 #[test]
@@ -68,7 +70,7 @@ fn the_ring_goes_around_the_bar_when_the_setting_asks() {
     };
     let (mut logic, window, _, _) = bar(settings);
     logic.focus_bar(&window);
-    assert_eq!(ring_left(&mut logic), Some(1.5), "around the bar itself");
+    assert_eq!(ring_left(&mut logic), Some(2.0), "around the bar itself");
     key(&mut logic, &window, Key::Tab, false);
     let first = logic.focused_sensor().expect("a sensor");
     let expected = ring_left_of(&logic, &first);
@@ -77,6 +79,57 @@ fn the_ring_goes_around_the_bar_when_the_setting_asks() {
         Some(expected),
         "then around the sensor"
     );
+}
+
+#[test]
+fn the_ring_is_sharp_at_every_scale() {
+    let settings = Settings {
+        bar_focus_ring: true,
+        ..Settings::default()
+    };
+    let (mut logic, window, _, _) = bar(settings);
+    // Black on the dark bar, so the line inside the ring is drawn too.
+    logic.theme.accent = Color::BLACK;
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+    for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0] {
+        // As large as the bar's window, a whole number of physical px.
+        let px = |v: f32| (v * scale).round() / scale;
+        let size = SizeF::new(px(WIDTH), px(logic.theme.bar_height as f32));
+        let drawn = |logic: &mut BarLogic| {
+            let mut canvas = RecordingCanvas::new(scale);
+            logic.paint(&mut canvas, size);
+            let outlines = canvas.sharp_outlines();
+            let [(ring, _, line), (inner, _, thin)] = outlines[..] else {
+                panic!("{scale}: the ring and the line inside it: {outlines:?}");
+            };
+            assert!(near(line * scale, (2.0 * scale).round()), "{scale}: {line}");
+            assert!(near(thin * scale, scale.round()), "{scale}: {thin}");
+            let within = ring.inset(line);
+            assert!(
+                near(inner.left, within.left) && near(inner.right, within.right),
+                "{scale}: {inner:?} inside {ring:?}"
+            );
+            // As far from the bar's top as from its bottom, and not on them.
+            assert!(ring.top > 0.0, "{scale}");
+            assert!(near(ring.top, size.height - ring.bottom), "{scale}");
+            ring
+        };
+        logic.focus_bar(&window);
+        let ring = drawn(&mut logic);
+        assert!(near(ring.left, ring.top), "{scale}: around the bar");
+        assert!(near(ring.left, size.width - ring.right), "{scale}");
+        for id in logic.sensors.focus_order() {
+            key(&mut logic, &window, Key::Tab, false);
+            assert_eq!(logic.focused_sensor().as_ref(), Some(&id));
+            let ring = drawn(&mut logic);
+            // As far from the sensor on both sides, but for the rounding of its own edges.
+            let (x, width) = logic.sensors.place_of(&id).expect("placed");
+            let (before, after) = (x - ring.left, ring.right - x - width);
+            assert!((before - after).abs() * scale < 1.0 + 1e-3, "{scale}: {id}");
+            assert!(before > 0.0 && after > 0.0, "{scale}: {id}");
+        }
+        key(&mut logic, &window, Key::Escape, false);
+    }
 }
 
 #[test]

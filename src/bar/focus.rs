@@ -1,16 +1,16 @@
 //! The keyboard on the bar, the pure part: which sensor Tab moves the focus ring
 //! to, where the focus goes when its sensor is removed, and where and how the ring is drawn.
 
-use crate::platform::{Color, RectF, SizeF};
+use crate::platform::{Canvas, Color, RectF, SizeF};
 
-/// How far the ring lies inside the bar, logical px; its stroke is centered on that line.
-const RING_INSET: f32 = 1.5;
-/// The ring's stroke and corners, logical px.
+/// How far the ring stays from the bar's edges, logical px.
+const RING_INSET: f32 = 0.5;
+/// The width of the ring's line and the radius of its outer corners, logical px.
 pub(super) const RING_WIDTH: f32 = 2.0;
-pub(super) const RING_RADIUS: f32 = 3.0;
+pub(super) const RING_RADIUS: f32 = 4.0;
 /// The contrast the ring needs against the bar on its own: WCAG's 3:1 for focus indicators.
 const RING_CONTRAST: f32 = 3.0;
-/// The stroke of the line inside a ring that lacks it, logical px.
+/// The width of the line inside a ring that lacks it, logical px.
 pub(super) const INNER_WIDTH: f32 = 1.0;
 
 /// A move of the focus ring.
@@ -64,40 +64,41 @@ pub(super) fn after_change(old: &[String], new: &[String], current: &str) -> Opt
         .cloned()
 }
 
-/// The focus ring's rectangle on a bar of `size`, logical px: around the sensor at `place`
-/// (its x and width), or around the whole bar when no sensor has the focus. It reaches a
-/// little beyond the sensor, into the gap, so it does not cover the sensor's edges.
-pub(super) fn ring(place: Option<(f32, f32)>, size: SizeF, gap: f32) -> RectF {
-    let (top, bottom) = (RING_INSET, size.height - RING_INSET);
+/// The focus ring's outer edges on a bar of `size` logical px, a whole number of `canvas`'
+/// physical px: around the sensor at `place` (its x and width), or around the whole bar when no
+/// sensor has the focus. The line inside them is centered a little beyond the sensor, in the
+/// gap, so it does not cover the sensor's edges where the gap has room for it. The edges are on
+/// whole physical px: the distances from the sensor and from the bar's edges are rounded, not
+/// each edge, so they are the same on either side.
+pub(super) fn ring(canvas: &dyn Canvas, place: Option<(f32, f32)>, size: SizeF, gap: f32) -> RectF {
+    let inset = canvas.snap(RING_INSET);
+    let bar = RectF::from_size(size).inset(inset);
     match place {
         Some((x, width)) => {
-            let reach = (gap / 2.0).min(3.0);
+            let reach = canvas.snap((gap / 2.0).min(3.0) + RING_WIDTH / 2.0);
             RectF::new(
-                (x - reach).max(RING_INSET),
-                top,
-                (x + width + reach).min(size.width - RING_INSET),
-                bottom,
+                (canvas.snap(x) - reach).max(bar.left),
+                bar.top,
+                (canvas.snap(x + width) + reach).min(bar.right),
+                bar.bottom,
             )
         }
-        None => RectF::new(RING_INSET, top, size.width - RING_INSET, bottom),
+        None => bar,
     }
 }
 
-/// The line drawn just inside the ring when the accent is too close to the bar's `background`
-/// for the ring to show on its own (an accent like the bar's color, or black on a dark bar):
-/// its rectangle inside `ring` and white or black, whichever stands out more from the
-/// background. `None` when the accent has the contrast.
-pub(super) fn inner_line(ring: RectF, accent: Color, background: Color) -> Option<(RectF, Color)> {
-    if accent.contrast(background) >= RING_CONTRAST {
-        return None;
-    }
-    let line = ring.inset((RING_WIDTH + INNER_WIDTH) / 2.0);
-    Some((line, background.black_or_white()))
+/// The color of the line drawn just inside the ring when the accent is too close to the bar's
+/// `background` for the ring to show on its own (an accent like the bar's color, or black on a
+/// dark bar): white or black, whichever stands out more from the background. `None` when the
+/// accent has the contrast.
+pub(super) fn inner_line(accent: Color, background: Color) -> Option<Color> {
+    (accent.contrast(background) < RING_CONTRAST).then(|| background.black_or_white())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::recording::RecordingCanvas;
 
     fn ids(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
@@ -166,51 +167,56 @@ mod tests {
 
     #[test]
     fn the_ring_surrounds_the_sensor_or_the_bar() {
+        let canvas = RecordingCanvas::new(1.0);
         let size = SizeF::new(1000.0, 28.0);
+        let ring = |place, gap| ring(&canvas, place, size, gap);
         assert_eq!(
-            ring(Some((100.0, 50.0)), size, 8.0),
-            RectF::new(97.0, 1.5, 153.0, 26.5),
-            "into the gap, at most 3 px"
+            ring(Some((100.0, 50.0)), 8.0),
+            RectF::new(96.0, 1.0, 154.0, 27.0),
+            "its line centered in the gap, at most 3 px from the sensor"
         );
         assert_eq!(
-            ring(Some((100.0, 50.0)), size, 2.0),
-            RectF::new(99.0, 1.5, 151.0, 26.5),
-            "half a narrow gap"
+            ring(Some((100.0, 50.0)), 2.0),
+            RectF::new(98.0, 1.0, 152.0, 27.0),
+            "in the middle of a narrow gap"
         );
         assert_eq!(
-            ring(Some((0.0, 40.0)), size, 8.0),
-            RectF::new(1.5, 1.5, 43.0, 26.5),
+            ring(Some((100.0, 50.0)), 1.0),
+            RectF::new(98.0, 1.0, 152.0, 27.0),
+            "not over the sensor, and as far from it on either side"
+        );
+        assert_eq!(
+            ring(Some((0.0, 40.0)), 8.0),
+            RectF::new(1.0, 1.0, 44.0, 27.0),
             "kept inside the bar"
         );
-        assert_eq!(ring(None, size, 8.0), RectF::new(1.5, 1.5, 998.5, 26.5));
+        assert_eq!(ring(None, 8.0), RectF::new(1.0, 1.0, 999.0, 27.0));
     }
 
     #[test]
     fn the_ring_gets_a_line_where_the_accent_is_close_to_the_bar() {
-        let ring = RectF::new(1.5, 1.5, 98.5, 26.5);
         let blue = Color::rgba(0x00, 0x78, 0xD4, 1.0);
         let dark = Color::rgba(0x20, 0x20, 0x20, 1.0);
         let light = Color::rgba(0xF3, 0xF3, 0xF3, 1.0);
         assert_eq!(
-            inner_line(ring, blue, dark),
+            inner_line(blue, dark),
             None,
             "the default blue on a dark bar"
         );
-        assert_eq!(inner_line(ring, blue, light), None, "and on a light bar");
-        let line = inner_line(ring, Color::BLACK, dark);
+        assert_eq!(inner_line(blue, light), None, "and on a light bar");
         assert_eq!(
-            line,
-            Some((RectF::new(3.0, 3.0, 97.0, 25.0), Color::WHITE)),
-            "black on a dark bar: a white line inside the ring's stroke"
+            inner_line(Color::BLACK, dark),
+            Some(Color::WHITE),
+            "black on a dark bar: a white line"
         );
         assert_eq!(
-            inner_line(ring, Color::rgba(0xE0, 0xE0, 0xE0, 1.0), light).map(|(_, c)| c),
+            inner_line(Color::rgba(0xE0, 0xE0, 0xE0, 1.0), light),
             Some(Color::BLACK),
             "a pale accent on a light bar: a black line"
         );
         let navy = Color::rgba(0x1F, 0x3A, 0x5F, 1.0);
         assert!(
-            inner_line(ring, navy, Color::BLACK).is_some(),
+            inner_line(navy, Color::BLACK).is_some(),
             "a dark accent on a black bar"
         );
     }

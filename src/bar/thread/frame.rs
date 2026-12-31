@@ -141,25 +141,13 @@ impl BarLogic {
                 .and_then(|id| self.sensors.place_of(id))
         });
         if let Some(place) = place.filter(|p| p.is_some() || self.settings.bar_focus_ring) {
-            let rect = focus::ring(place, size, self.theme.gap);
-            canvas.stroke(
-                &Shape::RoundedRect {
-                    rect,
-                    radius: focus::RING_RADIUS,
-                },
-                &Brush::Solid(self.theme.accent),
-                focus::RING_WIDTH,
-            );
+            let ring = focus::ring(canvas, place, size, self.theme.gap);
+            let (accent, line) = (self.theme.accent, canvas.snap(focus::RING_WIDTH));
+            canvas.outline(ring, focus::RING_RADIUS, line, accent);
             let background = self.theme.bar_background.with_alpha(1.0);
-            if let Some((inner, color)) = focus::inner_line(rect, self.theme.accent, background) {
-                canvas.stroke(
-                    &Shape::RoundedRect {
-                        rect: inner,
-                        radius: focus::RING_RADIUS - focus::RING_WIDTH / 2.0,
-                    },
-                    &Brush::Solid(color),
-                    focus::INNER_WIDTH,
-                );
+            if let Some(color) = focus::inner_line(accent, background) {
+                let (radius, inner) = (focus::RING_RADIUS - line, canvas.snap(focus::INNER_WIDTH));
+                canvas.outline(ring.inset(line), radius, inner, color);
             }
         }
         if opacity < 1.0 {

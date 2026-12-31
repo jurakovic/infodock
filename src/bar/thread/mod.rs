@@ -45,9 +45,9 @@ use crate::look::skins::{self, SkinCache};
 use crate::look::theme::Theme;
 use crate::platform::geometry::{DEFAULT_FLOATING_WIDTH, nearer_edge};
 use crate::platform::{
-    AccessibleAction, AccessibleBar, Band, BarGeometry, BarHandler, BarWindow, Brush, Canvas,
-    DragEvent, DropEffect, Key, Locale, Modifiers, OsAppearance, Platform, PointF, PointerButton,
-    PopupCursor, PopupInput, Rect, RectF, Shape, SizeF, TextEngine, TimerId, UiEvent, UiWaker,
+    AccessibleAction, AccessibleBar, Band, BarGeometry, BarHandler, BarWindow, Canvas, DragEvent,
+    DropEffect, Key, Locale, Modifiers, OsAppearance, Platform, PointF, PointerButton, PopupCursor,
+    PopupInput, Rect, RectF, SizeF, TextEngine, TimerId, UiEvent, UiWaker,
 };
 use crate::sampler::{Change, ChangeSink, Delivery, TopicRequest};
 use crate::sensors::drop::{DragInfo, DropAction};

@@ -306,6 +306,18 @@ pub trait Canvas {
         self.fill(&Shape::Rect(rect), &Brush::Solid(color));
     }
 
+    /// Outlines a rounded rectangle with a line `width` px wide that lies wholly inside
+    /// `edges`, whose corners have `radius`: sharp where the edges and the width are whole
+    /// physical px, which a line centered on such edges is only when it is an even number of
+    /// them wide.
+    fn outline(&mut self, edges: RectF, radius: f32, width: f32, color: Color) {
+        let shape = Shape::RoundedRect {
+            rect: edges.inset(width / 2.0),
+            radius: radius - width / 2.0,
+        };
+        self.stroke(&shape, &Brush::Solid(color), width);
+    }
+
     /// `value` rounded to whole physical px, for crisp edges and text baselines.
     fn snap(&self, value: f32) -> f32 {
         let scale = self.scale();
