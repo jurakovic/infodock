@@ -5,10 +5,14 @@
 
 use super::{DrawCtx, HintContent, LayoutCtx, Sensor, SensorCtx};
 use crate::i18n::{t, t_args};
-use crate::platform::{Canvas, PointF, RectF, Shape, TextLayout, TextStyle};
+use crate::platform::{Canvas, PointF, RectF, TextLayout, TextStyle};
 
 /// Space between the outline and the label.
 const PAD: f32 = 4.0;
+/// Space between the outline and the top and bottom of the sensors' strip.
+const SPACE: f32 = 3.0;
+/// The radius of the outline's outer corners.
+const RADIUS: f32 = 3.5;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Missing {
@@ -64,15 +68,16 @@ impl Sensor for Placeholder {
     fn draw(&self, canvas: &mut dyn Canvas, cx: &DrawCtx) {
         let r = cx.rect;
         let color = cx.theme.sensor_text;
-        let frame = RectF::new(r.left + 0.5, r.top + 3.5, r.right - 0.5, r.bottom - 3.5);
-        canvas.stroke(
-            &Shape::RoundedRect {
-                rect: frame,
-                radius: 3.0,
-            },
-            &color.faded(0.3).into(),
-            1.0,
+        // On whole physical px, and so is the line's width, one logical px. The space is rounded
+        // by itself, so it is the same above and below.
+        let space = canvas.snap(SPACE);
+        let frame = RectF::new(
+            canvas.snap(r.left),
+            canvas.snap(r.top) + space,
+            canvas.snap(r.right),
+            canvas.snap(r.bottom) - space,
         );
+        canvas.outline(frame, RADIUS, canvas.snap(1.0), color.faded(0.3));
         if let Some(layout) = &self.layout {
             let y = canvas.snap(r.top + (r.height() - layout.height()) / 2.0);
             canvas.draw_text(layout, PointF::new(r.left + PAD, y), color.faded(0.55));
@@ -120,6 +125,34 @@ mod tests {
              text \"cpu-graph\" Segoe UI Variable Text 600 10px at 16,8 #FFFFFF/55%\n"
         );
         assert!(sensor.inactive());
+    }
+
+    #[test]
+    fn its_outline_is_sharp_at_every_scale() {
+        let h = Harness::new();
+        let theme = &h.theme;
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0] {
+            // The first sensor's place and, off the whole physical px, the next one's.
+            for left in [12.0, 66.0] {
+                let mut sensor = Placeholder::unknown("cpu-graph");
+                let width = sensor.measure(&h.layout());
+                let rect = RectF::new(left, 0.0, left + width, 28.0);
+                let mut canvas = RecordingCanvas::new(scale);
+                sensor.draw(&mut canvas, &DrawCtx { theme, rect });
+                let outlines = canvas.sharp_outlines();
+                let [(edges, _, line)] = outlines[..] else {
+                    panic!("{scale}: one outline: {outlines:?}");
+                };
+                assert!(near(line * scale, scale.round()), "{scale}: {line}");
+                // As wide as the sensor, and in the middle of the bar.
+                for (edge, side) in [(edges.left, rect.left), (edges.right, rect.right)] {
+                    assert!((edge - side).abs() * scale < 0.501, "{scale}: {edges:?}");
+                }
+                assert!(near(edges.top * scale, (3.0 * scale).round()), "{scale}");
+                assert!(near(edges.top, 28.0 - edges.bottom), "{scale}: {edges:?}");
+            }
+        }
     }
 
     #[test]
