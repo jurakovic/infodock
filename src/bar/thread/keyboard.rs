@@ -65,14 +65,8 @@ impl BarLogic {
         keys.sensor = next;
         window.invalidate();
         if self.popups.open.is_none() {
-            let id = self
-                .focused_sensor()
-                .filter(|_| self.settings.popups_enabled);
-            let popups = &self.settings.popups;
-            let step = self
-                .hover
-                .over(id.as_deref(), popups.show_delay(), popups.hide_delay());
-            self.apply_hint(window, step);
+            let id = self.focused_sensor();
+            self.hint_over(window, id.as_deref());
         }
     }
 

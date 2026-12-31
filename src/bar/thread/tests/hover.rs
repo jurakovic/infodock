@@ -108,6 +108,62 @@ fn placeholders_explain_themselves() {
     assert_eq!(hint.0.left, 6);
 }
 
+/// The middle of sensor `id`.
+fn middle(logic: &BarLogic, id: &str) -> PointF {
+    let (x, width) = logic.sensors.place_of(id).expect("placed");
+    PointF::new(x + width / 2.0, 14.0)
+}
+
+#[test]
+fn a_hint_survives_the_way_over_a_sensor_without_one() {
+    let (mut logic, window, _, mut config) = bar(Settings::default());
+    // Neither a Spacer nor a Text that fits has a hint.
+    let sensor = |id: &str, kind: &str, props: serde_json::Value| SensorInstance {
+        id: id.into(),
+        kind: kind.into(),
+        props: props.as_object().cloned().unwrap_or_default(),
+    };
+    config.layout.center.extend([
+        sensor("s_spacer", "spacer", serde_json::json!({})),
+        sensor("s_text", "text", serde_json::json!({ "text": "Hello" })),
+        sensor(
+            "s_image",
+            "image",
+            serde_json::json!({ "popupText": "Second" }),
+        ),
+    ]);
+    let logo = config.layout.center[0].id.clone();
+    logic.apply_config(&window, config);
+    logic.sync_sensors(&window);
+    logic.paint(&mut RecordingCanvas::new(1.0), SizeF::new(WIDTH, 28.0));
+    let [logo, spacer, text, image] =
+        [logo.as_str(), "s_spacer", "s_text", "s_image"].map(|id| middle(&logic, id));
+    let first = format!("Infodock {}", crate::VERSION);
+    let hide = Some(Duration::from_millis(300));
+
+    hover(&mut logic, &window, logo);
+    hint_timer(&mut logic, &window);
+    assert!(window.hint.borrow().is_some());
+    hover(&mut logic, &window, spacer);
+    assert_eq!(window.hint_timer.take(), hide, "as after leaving the bar");
+    hover(&mut logic, &window, text);
+    assert_eq!(window.hint_timer.get(), None, "the delay is not restarted");
+    assert!(window.hint.borrow().is_some(), "the logo's, still");
+    assert_eq!(*window.hint_name.borrow(), first);
+    hover(&mut logic, &window, image);
+    assert!(window.hint.borrow().is_some());
+    assert_eq!(*window.hint_name.borrow(), "Second", "swapped at once");
+
+    // Resting on it: hidden after the hide delay, and the next hint waits again.
+    hover(&mut logic, &window, spacer);
+    assert_eq!(window.hint_timer.get(), hide);
+    hint_timer(&mut logic, &window);
+    assert!(window.hint.borrow().is_none());
+    hover(&mut logic, &window, logo);
+    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(400)));
+    assert!(window.hint.borrow().is_none());
+}
+
 #[test]
 fn a_hint_is_rebuilt_only_when_its_sensor_changes() {
     use crate::sampler::{CpuSample, Sample, Topic};

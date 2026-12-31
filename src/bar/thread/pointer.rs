@@ -156,12 +156,7 @@ impl BarLogic {
         if self.popups.open.is_some() {
             return;
         }
-        let over = over.filter(|_| self.settings.popups_enabled);
-        let popups = &self.settings.popups;
-        let step = self
-            .hover
-            .over(over.as_deref(), popups.show_delay(), popups.hide_delay());
-        self.apply_hint(window, step);
+        self.hint_over(window, over.as_deref());
     }
 
     /// The pointer's look over the bar: the resize cursor at a floating bar's ends,

@@ -222,6 +222,30 @@ fn the_focused_sensors_hint_shows_after_the_delay() {
 }
 
 #[test]
+fn a_hint_stays_for_the_hide_delay_as_the_ring_moves_to_a_sensor_without_one() {
+    let (mut logic, window, _, mut config) = bar(Settings::default());
+    // A Text that fits has no hint.
+    config.layout.right.push(SensorInstance {
+        id: "s_text".into(),
+        kind: "text".into(),
+        props: crate::sensors::Props::new(),
+    });
+    logic.apply_config(&window, config);
+    logic.sync_sensors(&window);
+    logic.focus_bar(&window);
+    key(&mut logic, &window, Key::End, false);
+    key(&mut logic, &window, Key::Left, false);
+    hint_timer(&mut logic, &window);
+    assert!(window.hint.borrow().is_some(), "the Time's hint");
+    key(&mut logic, &window, Key::Right, false);
+    assert_eq!(logic.focused_sensor().as_deref(), Some("s_text"));
+    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(300)));
+    assert!(window.hint.borrow().is_some());
+    hint_timer(&mut logic, &window);
+    assert!(window.hint.borrow().is_none());
+}
+
+#[test]
 fn enter_and_space_click_the_focused_sensor() {
     let (mut logic, window, _, config) = bar(Settings {
         locked: true,

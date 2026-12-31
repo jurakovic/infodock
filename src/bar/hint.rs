@@ -1,7 +1,6 @@
-//! The hover hint: a rounded bubble with a pointer triangle toward the sensor and an optional
-//! soft shadow, around a block of a title and rows (`hint_block.rs`) or plain lines of text. The
-//! hint window (platform) shows what this draws; timing lives in `thread/hover.rs`, placement
-//! in `placement.rs`.
+//! The hover hint: its bubble with a pointer triangle toward the sensor, around a block of a
+//! title and rows (`hint_block.rs`) or plain lines of text, placed by `placement.rs`; and when
+//! it shows and hides ([`Hover`]), which `thread/hover.rs` carries out in the hint window.
 
 use std::time::Duration;
 
@@ -290,8 +289,9 @@ enum Pending {
 
 /// When the hint shows and hides: after the show delay over a sensor, until the
 /// hide delay after the pointer left it; moving to another sensor while a hint is shown swaps
-/// it at once. A click, a press, a menu or a drag dismisses the hint until the pointer moves to
-/// another sensor.
+/// it at once, and one without a hint, such as a Spacer, is then passed like the gap between
+/// two sensors. A click, a press, a menu or a drag dismisses the hint until the pointer moves
+/// to another sensor.
 #[derive(Debug, Default)]
 pub struct Hover {
     /// The sensor under the pointer that may show a hint.
@@ -309,12 +309,23 @@ impl Hover {
         self.shown.as_deref()
     }
 
-    /// The pointer is over sensor `id`, or over none (or hints are off).
-    pub fn over(&mut self, id: Option<&str>, show_delay: Duration, hide_delay: Duration) -> Step {
+    /// The pointer is over sensor `id`, or over none (or hints are off). `has_hint` is asked
+    /// only while another sensor's hint is shown.
+    pub fn over(
+        &mut self,
+        id: Option<&str>,
+        has_hint: impl FnOnce(&str) -> bool,
+        show_delay: Duration,
+        hide_delay: Duration,
+    ) -> Step {
         if self.dismissed.as_deref().is_some_and(|d| Some(d) != id) {
             self.dismissed = None;
         }
-        let id = id.filter(|id| self.dismissed.as_deref() != Some(*id));
+        let id = id
+            .filter(|id| self.dismissed.as_deref() != Some(*id))
+            // With no hint shown, one without a hint counts too: it may have one, such as after
+            // its first reading, by the time the show delay is over.
+            .filter(|id| self.shown.as_deref().is_none_or(|s| s == *id) || has_hint(id));
         if self.hovered.as_deref() == id {
             return Step::Idle;
         }
@@ -348,7 +359,7 @@ impl Hover {
     /// The pointer left the bar.
     pub fn leave(&mut self, hide_delay: Duration) -> Step {
         self.dismissed = None;
-        self.over(None, Duration::ZERO, hide_delay)
+        self.over(None, |_| false, Duration::ZERO, hide_delay)
     }
 
     /// The hint timer is due.
@@ -496,8 +507,9 @@ mod tests {
     const SHOW: Duration = Duration::from_millis(400);
     const HIDE: Duration = Duration::from_millis(300);
 
+    /// Every sensor has a hint but the spacers.
     fn over(h: &mut Hover, id: Option<&str>) -> Step {
-        h.over(id, SHOW, HIDE)
+        h.over(id, |id| !id.starts_with("spacer"), SHOW, HIDE)
     }
 
     #[test]
@@ -533,6 +545,27 @@ mod tests {
         over(&mut h, None);
         assert_eq!(over(&mut h, Some("b")), Step::StopWaiting);
         assert_eq!(h.shown(), Some("b"));
+    }
+
+    #[test]
+    fn a_sensor_without_hint_is_like_a_gap_on_the_way() {
+        let mut h = Hover::default();
+        over(&mut h, Some("a"));
+        h.timer();
+        // One hide delay from a on, however many of them and gaps follow.
+        assert_eq!(over(&mut h, Some("spacer1")), Step::Wait(HIDE));
+        assert_eq!(over(&mut h, Some("spacer1")), Step::Idle);
+        assert_eq!(over(&mut h, None), Step::Idle);
+        assert_eq!(over(&mut h, Some("spacer2")), Step::Idle);
+        assert_eq!(h.shown(), Some("a"));
+        assert_eq!(over(&mut h, Some("b")), Step::Show("b".into()));
+        // Back to b within the hide delay: its hint stays.
+        assert_eq!(over(&mut h, Some("spacer1")), Step::Wait(HIDE));
+        assert_eq!(over(&mut h, Some("b")), Step::StopWaiting);
+        // Longer on the way than that: the next hint takes the show delay again.
+        assert_eq!(over(&mut h, Some("spacer1")), Step::Wait(HIDE));
+        assert_eq!(h.timer(), Step::Hide);
+        assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW));
     }
 
     #[test]

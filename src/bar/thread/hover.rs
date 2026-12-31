@@ -1,4 +1,4 @@
-//! The hover hint: when it shows and hides, and where.
+//! The hover hint on the bar thread: shows and hides it as [`Hover`] decides, by its sensor.
 
 use super::*;
 
@@ -6,6 +6,19 @@ impl BarLogic {
     /// Closes the hint now and cancels its delay.
     pub(super) fn dismiss_hint(&mut self, window: &dyn BarWindow) {
         let step = self.hover.dismiss();
+        self.apply_hint(window, step);
+    }
+
+    /// The pointer or the focus ring is on sensor `id`, or on none: its hint follows.
+    pub(super) fn hint_over(&mut self, window: &dyn BarWindow, id: Option<&str>) {
+        let env = sensor_env!(self, false);
+        let popups = &self.settings.popups;
+        let step = self.hover.over(
+            id.filter(|_| self.settings.popups_enabled),
+            |id| self.sensors.hint(id, &env).is_some(),
+            popups.show_delay(),
+            popups.hide_delay(),
+        );
         self.apply_hint(window, step);
     }
 
