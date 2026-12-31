@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use super::common::icon::{self, BarIcon, IconSize, IconStyle, Own};
 use super::common::icon_set::{APP, GLOBE};
-use super::hint::from_host;
+use super::hint::{from_host, without_login};
 use super::legacy::LegacyKey;
 use super::schema::{FieldKind, Lit, PropField, SelectOption};
 use super::{
@@ -181,12 +181,15 @@ struct ShortcutProps {
 }
 
 /// What an address is called: a web address by where it leads, its host and what follows, any
-/// other (`ms-settings:display`) as it is. An address goes from the site to the page to its
-/// details, so a long one ends in `…`.
+/// other (`ms-settings:display`) whole, both without a user name and password. An address goes
+/// from the site to the page to its details, so a long one ends in `…`.
 fn address_title(address: &str) -> String {
-    let name = from_host(address).map_or(address, |rest| rest.strip_suffix('/').unwrap_or(rest));
+    let name = from_host(address).map_or_else(
+        || without_login(address),
+        |rest| rest.strip_suffix('/').unwrap_or(rest).to_owned(),
+    );
     if name.chars().count() <= ADDRESS_MAX {
-        return name.to_owned();
+        return name;
     }
     let start: String = name.chars().take(ADDRESS_MAX - 1).collect();
     format!("{start}…")
@@ -459,7 +462,19 @@ mod tests {
             ),
             ("https://example.com/@me", "example.com/@me"),
             ("https:///", "https:///"),
+            ("https://me:secret@/", "https:///"),
             ("ftp://example.com/pub/", "ftp://example.com/pub/"),
+            ("ftp://me:secret@example.com", "ftp://example.com"),
+            (
+                "sftp://me:p@ss@example.com:22/~me/a@b",
+                "sftp://example.com:22/~me/a@b",
+            ),
+            ("ssh://me@example.com", "ssh://example.com"),
+            (
+                "microsoft-edge:https://me:secret@example.com/",
+                "microsoft-edge:https://example.com/",
+            ),
+            ("mailto:me@example.com", "mailto:me@example.com"),
             ("ms-settings:display", "ms-settings:display"),
             ("obsidian://open?vault=x", "obsidian://open?vault=x"),
         ] {
@@ -472,6 +487,12 @@ mod tests {
         let long = address_title(&format!("https://{fits}c"));
         assert_eq!(long, format!("example.com/{}…", "č".repeat(47)));
         assert_eq!(address_title(&"m".repeat(61)), "m".repeat(59) + "…");
+        // A user name and password take none of the room.
+        let path = "p".repeat(42);
+        assert_eq!(
+            address_title(&format!("ftp://me:secret@example.com/{path}")),
+            format!("ftp://example.com/{path}")
+        );
     }
 
     #[test]
@@ -598,6 +619,9 @@ mod tests {
         sensor.on_sample(&topic, &path(PathKind::File), &h.ctx());
         assert_eq!(sensor.accessible_value(&h.ctx()), "app");
         assert_eq!(hint(&h, &create(json!({ "title": "My tool" }))), "My tool");
+        let ftp = create(json!({ "url": "ftp://me:secret@example.com/pub" }));
+        assert_eq!(hint(&h, &ftp), "ftp://example.com/pub");
+        assert_eq!(ftp.accessible_value(&h.ctx()), "ftp://example.com/pub");
         assert_eq!(
             hint(&h, &create(json!({}))),
             "Choose a target in Properties"
@@ -645,6 +669,10 @@ mod tests {
         assert_eq!(
             summary(json!({ "target": "C:\\x.exe", "url": "https://example.com/" })),
             Some("example.com".into())
+        );
+        assert_eq!(
+            summary(json!({ "url": "ftp://me:secret@example.com/pub" })),
+            Some("ftp://example.com/pub".into())
         );
         assert_eq!(
             summary(json!({ "url": "https://example.com/", "title": "X" })),

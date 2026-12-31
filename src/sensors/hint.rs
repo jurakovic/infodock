@@ -9,16 +9,14 @@ use crate::platform::{Canvas, PointF, SizeF, TextEngine, file_name, without_exte
 
 /// How a hint names an app or address the user has a click open: a file by its name without the
 /// extension, as a Shortcut names its target, a web address by its host, and any other address
-/// (`outlookcal:`, `file:///…`) as it is.
+/// (`outlookcal:`, `file:///…`) as [`without_login`] gives it.
 pub fn app_name(app: &str) -> String {
     // One letter is a drive.
     let address = app.find(':').is_some_and(|scheme| scheme > 1);
-    let name = if address {
-        web_host(app).unwrap_or(app)
-    } else {
-        without_extension(file_name(app))
-    };
-    name.to_owned()
+    if !address {
+        return without_extension(file_name(app)).to_owned();
+    }
+    web_host(app).map_or_else(|| without_login(app), str::to_owned)
 }
 
 /// The host of a web address; `None` where [`from_host`] gives none.
@@ -26,22 +24,35 @@ fn web_host(address: &str) -> Option<&str> {
     from_host(address)?.split(HOST_END).next()
 }
 
-/// What ends the host of a web address.
+/// What ends the host of an address.
 const HOST_END: [char; 3] = ['/', '?', '#'];
 
 /// A web address from its host on, without the scheme, user name and password before it; `None`
 /// for one without a host and for other addresses, where the scheme says what follows it.
 pub(super) fn from_host(address: &str) -> Option<&str> {
-    let (scheme, rest) = address.split_once("://")?;
-    if !["http", "https"]
+    let (scheme, rest) = split_at_host(address)?;
+    let web = ["http://", "https://"]
         .iter()
-        .any(|web| scheme.eq_ignore_ascii_case(web))
-    {
-        return None;
-    }
+        .any(|web| scheme.eq_ignore_ascii_case(web));
+    (web && !rest.is_empty() && !rest.starts_with(HOST_END)).then_some(rest)
+}
+
+/// The whole address, less a user name and password: what it is called must not give them away.
+pub(super) fn without_login(address: &str) -> String {
+    split_at_host(address).map_or_else(
+        || address.to_owned(),
+        |(scheme, rest)| format!("{scheme}{rest}"),
+    )
+}
+
+/// An address up to its host, `ftp://`, and from there on; a user name and password, which
+/// stand between the two, are in neither. `None` without a `//`, which they only follow: in
+/// `mailto:me@example.com` the part before the `@` is no login.
+fn split_at_host(address: &str) -> Option<(&str, &str)> {
+    let (scheme, rest) = address.split_at(address.find("://")? + "://".len());
     let authority = rest.split(HOST_END).next()?;
     let host = authority.rfind('@').map_or(0, |at| at + 1);
-    (host < authority.len()).then(|| &rest[host..])
+    Some((scheme, &rest[host..]))
 }
 
 /// What a sensor is about and what its readings are made of: a title with rows of a label and
@@ -303,7 +314,12 @@ mod tests {
             ),
             ("HTTP://me:secret@example.com#today", "example.com"),
             ("https:///", "https:///"),
+            ("https://me:secret@/", "https:///"),
             ("file:///C:/cal.html", "file:///C:/cal.html"),
+            (
+                "webcal://me:secret@example.com/my.ics",
+                "webcal://example.com/my.ics",
+            ),
             ("obsidian://open?vault=x", "obsidian://open?vault=x"),
         ] {
             assert_eq!(app_name(app), name);
