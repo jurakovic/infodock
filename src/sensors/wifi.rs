@@ -182,8 +182,8 @@ fn band_channel(mhz: u32) -> Option<(&'static str, u32)> {
     })
 }
 
-/// The readings the hint keeps room for, those with the longest texts. No received power has
-/// more digits than this one.
+/// The readings with the longest texts, which the hint keeps room for, as the bar does for the
+/// received power. No received power has more digits than this one.
 const LONGEST_DBM: i32 = -100;
 /// The highest channel, of the 6 GHz band.
 const LONGEST_CHANNEL: u32 = 233;
@@ -268,6 +268,16 @@ impl Wifi {
         .unwrap_or_else(|| Self::percent(status))
     }
 
+    /// The values the sensor has room for, so it keeps its width while the signal changes and
+    /// while there is none. A network's name has the room it takes.
+    fn longest_values(&self) -> Vec<String> {
+        let mut values = vec![t("sensor.wifi.offline"), format::percent(100.0)];
+        if self.props.display == Display::Dbm {
+            values.push(dbm(LONGEST_DBM));
+        }
+        values
+    }
+
     /// The network, then what a slow connection can come from: the signal, the band and the
     /// link; or what to do while there is none of it. A network whose name Windows withholds
     /// has the reason under *Wi-Fi*.
@@ -328,7 +338,8 @@ impl Sensor for Wifi {
         let look = Look::built_in(IconSize::Own, WIFI[level], 100);
         let mut icon = BarIcon::default();
         icon.measure(look.inactive(self.inactive()), cx);
-        let text = TwoLine::new(cx.text, cx.theme, &self.label(), &self.value(), &[]);
+        let (label, value) = (self.label(), self.value());
+        let text = TwoLine::new(cx.text, cx.theme, &label, &value, &self.longest_values());
         let view = IconLabel::new(icon, text);
         let width = view.width();
         self.view = Some(view);
@@ -473,6 +484,38 @@ mod tests {
             dump.starts_with("bitmap 24×20 into 12,4 24×20 opacity 1\n"),
             "{dump}"
         );
+    }
+
+    /// Under a title, where no network's name decides the width: from before the first sample,
+    /// with any signal and with none.
+    #[test]
+    fn keeps_its_width_while_the_signal_changes() {
+        let h = Harness::new();
+        let at = |quality, rssi_dbm| WifiStatus {
+            quality,
+            rssi_dbm,
+            ..connected()
+        };
+        let offline = WifiStatus {
+            connected: false,
+            ssid: None,
+            ..connected()
+        };
+        // 24 + 3 + "offline" (7 × 5 px), or "-100 dBm" (8).
+        for (display, width) in [("percent", 62.0), ("dbm", 67.0)] {
+            let mut wifi = create(json!({ "display": display, "title": "Home" }));
+            assert_eq!(measure(&mut wifi), width, "not read yet");
+            for status in [
+                at(9, Some(-96)),
+                at(100, Some(-40)),
+                at(1, Some(-100)),
+                at(78, None),
+                offline.clone(),
+            ] {
+                feed(&h, &mut wifi, status);
+                assert_eq!(measure(&mut wifi), width, "{}", wifi.value());
+            }
+        }
     }
 
     /// Under the title, or under what it is the name of, which stays there offline; the

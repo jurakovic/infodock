@@ -52,7 +52,8 @@ const GROWTH: f32 = 2.0;
 const LONGEST: Duration = Duration::from_secs(60 * 60);
 /// The readings an estimate needs span at least this much time.
 const SHORTEST: Duration = Duration::from_secs(5 * 60);
-/// The longest time the hint keeps room for, `23h 59m`: one of a day or more widens it.
+/// The longest time there is room for, on the bar and in the hint, `23h 59m`: one of a day or
+/// more can widen them.
 const LONGEST_SHOWN: Duration = Duration::from_secs((24 * 60 - 1) * 60);
 
 /// Select options: `$head`s, then percentages labeled `80%` and so on. The levels go up in
@@ -323,6 +324,27 @@ pub enum Status {
     },
 }
 
+impl Status {
+    const ALL: [Self; 5] = [
+        Self::NoBattery,
+        Self::Charging,
+        Self::Full,
+        Self::Draining { low: false },
+        Self::Draining { low: true },
+    ];
+
+    /// What the first line says.
+    fn label(self) -> String {
+        t(match self {
+            Self::NoBattery => "sensor.battery.state.none",
+            Self::Charging => "sensor.battery.state.charging",
+            Self::Full => "sensor.battery.state.full",
+            Self::Draining { low: false } => "sensor.battery.state.inUse",
+            Self::Draining { low: true } => "sensor.battery.state.low",
+        })
+    }
+}
+
 /// The status of `sample` with *assume charged at* `assume` (`None`: as the OS says).
 pub fn status(sample: &BatterySample, assume: Option<f32>) -> Status {
     if !sample.present {
@@ -380,12 +402,26 @@ fn duration(minutes: Option<f32>) -> String {
     )
 }
 
+/// The longest texts [`duration`] gives: a time and the word.
+fn longest_times() -> [String; 2] {
+    [Some(minutes(LONGEST_SHOWN)), None].map(duration)
+}
+
 /// The [`duration`] of so many minutes in the hint, with room for a time and for the word.
 fn hint_time(time: Option<f32>) -> HintValue {
     HintValue {
         text: duration(time),
-        room: vec![duration(Some(minutes(LONGEST_SHOWN))), duration(None)],
+        room: longest_times().into(),
     }
+}
+
+/// The texts the sensor has room for: what it says in every state, as a percentage and as a
+/// time. So it is as wide when the charger comes or goes, or after a click, as it was before.
+fn longest_texts() -> Vec<String> {
+    let mut texts = Status::ALL.map(Status::label).to_vec();
+    texts.push(format::percent(100.0));
+    texts.extend(longest_times());
+    texts
 }
 
 /// The latest readings of a charge in progress, oldest first: when, and the percentage as the
@@ -665,17 +701,9 @@ impl BatterySensor {
             .map_or_else(String::new, |s| format::percent(f64::from(s.percent)))
     }
 
-    /// The first line: the state.
+    /// The first line: the state; nothing before the first sample.
     fn label(&self) -> String {
-        let key = match self.status() {
-            None => return String::new(),
-            Some(Status::NoBattery) => "sensor.battery.state.none",
-            Some(Status::Charging) => "sensor.battery.state.charging",
-            Some(Status::Full) => "sensor.battery.state.full",
-            Some(Status::Draining { low: false }) => "sensor.battery.state.inUse",
-            Some(Status::Draining { low: true }) => "sensor.battery.state.low",
-        };
-        t(key)
+        self.status().map_or_else(String::new, Status::label)
     }
 
     /// The second line: the percentage, or the time left or to full.
@@ -784,7 +812,13 @@ impl Sensor for BatterySensor {
         let view = View {
             icon,
             icon_size: (logical_w, logical_h),
-            text: TwoLine::new(cx.text, cx.theme, &self.label(), &self.value(), &[]),
+            text: TwoLine::new(
+                cx.text,
+                cx.theme,
+                &self.label(),
+                &self.value(),
+                &longest_texts(),
+            ),
         };
         let width = (logical_w + GAP + view.text.width()).ceil();
         self.view = Some(view);
@@ -1028,10 +1062,8 @@ mod tests {
             ..h.layout()
         };
         let width = battery.measure(&cx);
-        assert_eq!(
-            width,
-            (20.0 + GAP + battery_text_width(&battery, &cx)).ceil()
-        );
+        // 20 + 3 + "Low Battery" (11 × 5 px).
+        assert_eq!(width, 78.0);
         let mut canvas = RecordingCanvas::new(1.5);
         battery.draw(
             &mut canvas,
@@ -1057,7 +1089,7 @@ mod tests {
     fn the_text_ends_inside_the_width_at_any_scale() {
         use crate::look::theme::Theme;
         let h = Harness::new();
-        // "Charging" 40.4 px wide, so a fraction of a px left out shows.
+        // The room for "Low Battery" is 55.55 px, so a fraction of a px left out shows.
         let theme = Theme {
             small_size: 10.1,
             ..h.theme.clone()
@@ -1116,10 +1148,6 @@ mod tests {
         }
     }
 
-    fn battery_text_width(battery: &BatterySensor, cx: &LayoutCtx) -> f32 {
-        TwoLine::new(cx.text, cx.theme, &battery.label(), &battery.value(), &[]).width()
-    }
-
     #[test]
     fn labels_values_and_the_icon() {
         let h = Harness::new();
@@ -1138,9 +1166,9 @@ mod tests {
             ("In Use", "73%")
         );
         assert!(!battery.inactive());
-        // 19 + 3 + "In Use" (6 × 5 px).
-        assert_eq!(measure(&mut battery), 52.0);
-        let dump = draw(&battery, 52.0);
+        // 19 + 3 + "Low Battery" (11 × 5 px).
+        assert_eq!(measure(&mut battery), 77.0);
+        let dump = draw(&battery, 77.0);
         let lines: Vec<&str> = dump.lines().collect();
         // Centered: 2.5 px from the top, on whole px.
         assert_eq!(lines[0], "bitmap 19×23 into 12,3 19×23 opacity 1", "{dump}");
@@ -1191,11 +1219,59 @@ mod tests {
         assert_eq!(none.label(), "No Battery");
         assert!(none.inactive());
         measure(&mut none);
-        let dump = draw(&none, 60.0);
+        let dump = draw(&none, 77.0);
         assert!(!dump.contains("fill rect"), "{dump}");
         assert!(
             dump.starts_with("bitmap 19×23 into 12,3 19×23 opacity 0.78"),
             "{dump}"
+        );
+    }
+
+    /// From before the first sample, in every state, with the percentage or a time.
+    #[test]
+    fn keeps_its_width_whatever_it_shows() {
+        let h = Harness::new();
+        for show in ["percent", "time"] {
+            let mut battery = create(json!({ "onBatteryShow": show, "chargingShow": show }));
+            let width = measure(&mut battery);
+            for (percent, ac, state) in [
+                (9.0, false, BatteryState::Discharging),
+                (100.0, false, BatteryState::Discharging),
+                (9.0, true, BatteryState::Charging),
+                (100.0, true, BatteryState::Full),
+            ] {
+                for minutes in [None, Some(9), Some(23 * 60 + 59)] {
+                    let time = minutes.map(|m| Duration::from_secs(m * 60));
+                    let sample = BatterySample {
+                        time_to_empty: time,
+                        time_to_full: time,
+                        ..sample(percent, ac, state)
+                    };
+                    feed(&h, &mut battery, sample);
+                    let shown = (battery.label(), battery.value());
+                    assert_eq!(measure(&mut battery), width, "{shown:?}");
+                }
+            }
+            let gone = BatterySample {
+                present: false,
+                ..sample(0.0, true, BatteryState::Unknown)
+            };
+            feed(&h, &mut battery, gone);
+            assert_eq!(measure(&mut battery), width, "No Battery");
+        }
+        // Which is the widest depends on the font, so there is room for each.
+        assert_eq!(
+            longest_texts(),
+            [
+                "No Battery",
+                "Charging",
+                "Full",
+                "In Use",
+                "Low Battery",
+                "100%",
+                "23h 59m",
+                "unknown"
+            ]
         );
     }
 

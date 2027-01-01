@@ -24,6 +24,9 @@ use crate::sampler::{Change, Sample, Topic, TopicRequest};
 
 /// What a click and *Show deleted items* open.
 const FOLDER: &str = "shell:RecycleBinFolder";
+/// The highest number of items the sensor has room for: about as wide as its own title. A higher
+/// one can widen it.
+const MOST_ITEMS: u64 = 9999;
 /// The menu items.
 const OPEN: MenuId = 0;
 const EMPTY_BIN: MenuId = 1;
@@ -143,6 +146,14 @@ struct BinProps {
     interval: u64,
 }
 
+/// `empty`, `1 item`, `12 items`.
+fn count(items: u64) -> String {
+    match items {
+        0 => t("sensor.recycleBin.empty"),
+        _ => t_count("common.items", items, &[]),
+    }
+}
+
 struct Bin {
     props: BinProps,
     /// From the `recycle-bin` topic; `None` before its first sample.
@@ -159,13 +170,9 @@ impl Bin {
         }
     }
 
-    /// `empty`, `1 item`, `12 items`; nothing before the first sample.
+    /// How many items there are; nothing before the first sample.
     fn value(&self) -> String {
-        match self.bin {
-            None => String::new(),
-            Some(bin) if bin.items == 0 => t("sensor.recycleBin.empty"),
-            Some(bin) => t_count("common.items", bin.items, &[]),
-        }
+        self.bin.map_or_else(String::new, |bin| count(bin.items))
     }
 
     fn full(&self) -> bool {
@@ -193,7 +200,10 @@ impl Sensor for Bin {
             },
             cx,
         );
-        let text = TwoLine::new(cx.text, cx.theme, &self.title(), &self.value(), &[]);
+        // So the text takes the same room while items come and go, whatever the title; the
+        // user's own images can still change the sensor's width.
+        let longest = [0, MOST_ITEMS].map(count);
+        let text = TwoLine::new(cx.text, cx.theme, &self.title(), &self.value(), &longest);
         let view = IconLabel::new(icon, text);
         let width = view.width();
         self.view = Some(view);
@@ -354,6 +364,22 @@ mod tests {
             "Trash",
             "a title of its own"
         );
+    }
+
+    /// With the built-in icons, which are equally wide, under a title shorter than the counts:
+    /// from before the first sample.
+    #[test]
+    fn keeps_its_width_while_items_come_and_go() {
+        let h = Harness::new();
+        let mut bin = create(json!({ "title": "Bin" }));
+        // 24 + 3 + "9999 items" (10 × 5 px).
+        assert_eq!(measure(&mut bin), 77.0, "not read yet");
+        for items in [0, 1, 9, 10, 9999] {
+            bin.on_sample(&Topic::RecycleBin, &sample(items, 10), &h.ctx());
+            assert_eq!(measure(&mut bin), 77.0, "{items}");
+        }
+        bin.on_sample(&Topic::RecycleBin, &sample(10_000, 10), &h.ctx());
+        assert_eq!(measure(&mut bin), 82.0, "more than there is room for");
     }
 
     #[test]
