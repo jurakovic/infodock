@@ -390,6 +390,32 @@ fn a_click_keeps_the_hint_closed_under_the_pointer_as_the_keyboard_leaves() {
 }
 
 #[test]
+fn a_clicks_hint_stays_closed_under_the_pointer_wherever_the_ring_goes() {
+    let (mut logic, window, _, config) = bar(Settings::default());
+    logic.focus_bar(&window);
+    hover(&mut logic, &window, LOGO);
+    press(&mut logic, &window, LOGO, false);
+    release(&mut logic, &window, LOGO);
+    key(&mut logic, &window, Key::End, false);
+    assert_ne!(
+        logic.focused_sensor(),
+        Some(config.layout.center[0].id.clone())
+    );
+    hint_timer(&mut logic, &window);
+    assert!(window.hint.borrow().is_some(), "the ring's hint");
+    let near = PointF::new(LOGO.x + 1.0, 14.0);
+    hover(&mut logic, &window, near);
+    assert!(window.hint.borrow().is_some(), "left alone");
+    key(&mut logic, &window, Key::Escape, false);
+    assert!(window.hint.borrow().is_none());
+    hover(&mut logic, &window, LOGO);
+    assert_eq!(window.hint_timer.get(), None, "still over the logo");
+    logic.on_event(&window, UiEvent::PointerLeave);
+    hover(&mut logic, &window, near);
+    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(400)));
+}
+
+#[test]
 fn enter_and_space_click_the_focused_sensor() {
     let (mut logic, window, _, config) = bar(Settings {
         locked: true,

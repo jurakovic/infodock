@@ -298,19 +298,24 @@ enum Pending {
 /// When the hint shows and hides: after the show delay over a sensor, until the
 /// hide delay after the pointer left it; moving to another sensor while a hint is shown swaps
 /// it at once, and one without a hint, such as a Spacer, is then passed like the gap between
-/// two sensors. The keyboard's focus ring moves the hint like the pointer. A click, a press, a
-/// menu or a drag dismisses it until the pointer leaves the sensor or the ring moves.
+/// two sensors. The keyboard's focus ring, as a key moves it, moves the hint like the pointer. A
+/// click, a press, a menu or a drag dismisses it: the pointer, which also moves within a sensor,
+/// brings it back only after leaving the sensor, a key whenever it moves the ring to one.
 #[derive(Debug, Default)]
 pub struct Hover {
+    /// The sensor under the pointer, with or without a hint.
+    pointer: Option<String>,
     /// The sensor under the pointer or with the focus ring, whichever moved last, with or
     /// without a hint.
     under: Option<String>,
-    /// The same sensor, if it may show a hint.
+    /// The sensor whose hint is to show: the one in `under` if it may show one, or none after
+    /// the hint was closed; still the ring's while the pointer moves on a dismissed sensor.
     hovered: Option<String>,
     /// The sensor whose hint is shown.
     shown: Option<String>,
     pending: Option<Pending>,
-    /// No hint for the sensor in `under` until the pointer leaves it or the ring moves.
+    /// The pointer brings no hint until it leaves the sensor in `pointer`, wherever the ring
+    /// is meanwhile.
     dismissed: bool,
 }
 
@@ -330,17 +335,22 @@ impl Hover {
         show_delay: Duration,
         hide_delay: Duration,
     ) -> Step {
-        // The ring comes anew each time, also to the sensor it was on when the hotkey made it
-        // start over.
-        if mover == Mover::Ring || self.under.as_deref() != id {
+        if self.under.as_deref() != id {
             self.under = id.map(str::to_owned);
-            self.dismissed = false;
         }
-        let id = id
-            .filter(|_| !self.dismissed)
-            // With no hint shown, one without a hint counts too: it may have one, such as after
-            // its first reading, by the time the show delay is over.
-            .filter(|id| self.shown.as_deref().is_none_or(|s| s == *id) || has_hint(id));
+        if mover == Mover::Pointer {
+            if self.pointer.as_deref() != id {
+                self.pointer = id.map(str::to_owned);
+                self.dismissed = false;
+            }
+            // A hint shown or on its way now is the ring's.
+            if self.dismissed {
+                return Step::Idle;
+            }
+        }
+        // With no hint shown, one without a hint counts too: it may have one, such as after
+        // its first reading, by the time the show delay is over.
+        let id = id.filter(|id| self.shown.as_deref().is_none_or(|s| s == *id) || has_hint(id));
         if self.hovered.as_deref() == id {
             return Step::Idle;
         }
@@ -394,28 +404,28 @@ impl Hover {
         }
     }
 
-    /// A click, a press, a menu or a drag.
+    /// A click, a press, a menu or a drag, on the sensor the pointer or the ring came to last.
     pub fn dismiss(&mut self) -> Step {
-        self.dismissed = true;
+        if self.under == self.pointer {
+            self.dismissed = true;
+        }
+        self.close()
+    }
+
+    /// The keyboard left the bar: the hint closes, but that dismisses no sensor, and only the
+    /// pointer is left.
+    pub fn keyboard_left(&mut self) -> Step {
+        self.under.clone_from(&self.pointer);
+        self.close()
+    }
+
+    fn close(&mut self) -> Step {
         self.hovered = None;
         self.pending = None;
         match self.shown.take() {
             Some(_) => Step::Hide,
             None => Step::StopWaiting,
         }
-    }
-
-    /// The keyboard left the bar, with the pointer over sensor `pointer` or over none: the hint
-    /// closes, but that dismisses no sensor. One dismissed before stays so only if the pointer
-    /// is still over it.
-    pub fn keyboard_left(&mut self, pointer: Option<&str>) -> Step {
-        let stays = self.dismissed && self.under.as_deref() == pointer;
-        let step = self.dismiss();
-        if !stays {
-            self.under = None;
-            self.dismissed = false;
-        }
-        step
     }
 
     /// The hint that was to be shown has no content: nothing is shown.
@@ -654,34 +664,65 @@ mod tests {
         // The pointer elsewhere, or resting on the ring's sensor.
         for pointer in [None, Some("b"), Some("a")] {
             let mut h = Hover::default();
-            over(&mut h, Some("a"));
+            over(&mut h, pointer);
+            ring_on(&mut h, "a");
             h.timer();
-            assert_eq!(h.keyboard_left(pointer), Step::Hide);
+            assert_eq!(h.keyboard_left(), Step::Hide);
             assert_eq!(h.shown(), None);
             assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW), "{pointer:?}");
             // Before the show delay is over.
-            assert_eq!(h.keyboard_left(pointer), Step::StopWaiting);
+            assert_eq!(h.keyboard_left(), Step::StopWaiting);
             assert_eq!(h.timer(), Step::Idle);
             assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW), "{pointer:?}");
         }
     }
 
     #[test]
-    fn a_clicked_sensor_stays_dismissed_after_the_keyboard_only_under_the_pointer() {
+    fn a_click_under_the_pointer_outlasts_the_ring_and_the_keyboard() {
+        let mut h = Hover::default();
+        over(&mut h, Some("a"));
+        h.timer();
+        assert_eq!(h.dismiss(), Step::Hide);
+        ring_on(&mut h, "b");
+        assert_eq!(h.timer(), Step::Show("b".into()));
+        assert_eq!(over(&mut h, Some("a")), Step::Idle, "the ring's hint stays");
+        // A click on the ring's sensor.
+        assert_eq!(h.dismiss(), Step::Hide);
+        assert_eq!(over(&mut h, Some("a")), Step::Idle, "still over a");
+        h.keyboard_left();
+        assert_eq!(over(&mut h, Some("a")), Step::Idle, "still over a");
+        over(&mut h, None);
+        assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW));
+    }
+
+    #[test]
+    fn a_click_from_the_keyboard_dismisses_only_a_sensor_under_the_pointer() {
         for (pointer, then) in [
             (Some("a"), Step::Idle),
             (Some("b"), Step::Wait(SHOW)),
-            (None, Step::Wait(SHOW)),
+            (None, Step::Idle),
         ] {
             let mut h = Hover::default();
-            over(&mut h, Some("a"));
+            over(&mut h, pointer);
+            ring_on(&mut h, "a");
             h.dismiss();
-            h.keyboard_left(pointer);
-            assert_eq!(over(&mut h, Some("a")), then, "{pointer:?}");
-            // Until the pointer leaves it.
+            h.keyboard_left();
+            assert_eq!(over(&mut h, pointer), then, "{pointer:?}");
+            // Coming to the clicked sensor from elsewhere.
             over(&mut h, None);
             assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW), "{pointer:?}");
         }
+    }
+
+    #[test]
+    fn a_click_right_after_the_keyboard_left_dismisses_the_pointers_sensor() {
+        let mut h = Hover::default();
+        over(&mut h, Some("a"));
+        ring_on(&mut h, "b");
+        h.keyboard_left();
+        // The pointer hasn't moved meanwhile.
+        h.dismiss();
+        assert_eq!(over(&mut h, Some("a")), Step::Idle);
     }
 
     #[test]

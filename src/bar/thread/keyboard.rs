@@ -96,7 +96,7 @@ impl BarLogic {
             return;
         };
         window.invalidate();
-        let step = self.hover.keyboard_left(self.hovered.as_deref());
+        let step = self.hover.keyboard_left();
         self.apply_hint(window, step);
         if restore && keys.focused {
             window.restore_focus();
