@@ -193,7 +193,7 @@ impl Sensor for Bin {
             },
             cx,
         );
-        let text = TwoLine::new(cx.text, cx.theme, &self.title(), &self.value());
+        let text = TwoLine::new(cx.text, cx.theme, &self.title(), &self.value(), &[]);
         let view = IconLabel::new(icon, text);
         let width = view.width();
         self.view = Some(view);

@@ -5,7 +5,7 @@
 use serde::Deserialize;
 
 use super::history::History;
-use super::two_line::{self, TwoLine};
+use super::two_line::TwoLine;
 use crate::look::theme::{self, GRID, StatusColors, Theme};
 use crate::platform::{Canvas, Color, RectF, TextEngine};
 use crate::sensors::color;
@@ -302,13 +302,8 @@ impl GraphText {
         bottom: &str,
         reserve: &[String],
     ) -> Self {
-        let text = TwoLine::new(engine, theme, top, bottom);
-        let style = two_line::style(theme);
-        let column = reserve
-            .iter()
-            .map(|widest| engine.layout(widest, &style).width())
-            .fold(text.width(), f32::max)
-            .ceil();
+        let text = TwoLine::new(engine, theme, top, bottom, reserve);
+        let column = text.width().ceil();
         Self { text, column }
     }
 

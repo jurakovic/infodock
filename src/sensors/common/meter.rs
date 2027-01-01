@@ -6,7 +6,7 @@
 //! [▮] value
 //! ```
 
-use super::two_line::{self, TwoLine};
+use super::two_line::TwoLine;
 use crate::look::theme::{GRID, Inactive, Theme};
 use crate::platform::{Canvas, Color, RectF, TextEngine};
 use crate::sensors::DrawCtx;
@@ -23,8 +23,6 @@ const EMPTY_OPACITY: f32 = 0.2;
 
 pub struct Meter {
     text: TwoLine,
-    /// The text's width, logical px.
-    column: f32,
 }
 
 impl Meter {
@@ -37,18 +35,14 @@ impl Meter {
         value: &str,
         percent: bool,
     ) -> Self {
-        let text = TwoLine::new(engine, theme, label, value);
-        let mut column = text.width();
-        if percent {
-            let full = engine.layout(&format::percent(100.0), &two_line::style(theme));
-            column = column.max(full.width());
-        }
-        Self { text, column }
+        let full = percent.then(|| format::percent(100.0));
+        let text = TwoLine::new(engine, theme, label, value, full.as_slice());
+        Self { text }
     }
 
     /// Logical px, whole.
     pub fn width(&self) -> f32 {
-        (TEXT_X + self.column).ceil()
+        (TEXT_X + self.text.width()).ceil()
     }
 
     /// Draws the meter filled to `fraction` (0..1) with `fill`, and the text. An `inactive`

@@ -328,7 +328,7 @@ impl Sensor for Wifi {
         let look = Look::built_in(IconSize::Own, WIFI[level], 100);
         let mut icon = BarIcon::default();
         icon.measure(look.inactive(self.inactive()), cx);
-        let text = TwoLine::new(cx.text, cx.theme, &self.label(), &self.value());
+        let text = TwoLine::new(cx.text, cx.theme, &self.label(), &self.value(), &[]);
         let view = IconLabel::new(icon, text);
         let width = view.width();
         self.view = Some(view);

@@ -1,14 +1,16 @@
 //! The two-line block: a small label line above a value line, both in the sensor
-//! font at its small size (modern 10 px, classic 9 px), with tabular digits so changing values
-//! do not shift the bar.
+//! font at its small size (modern 10 px, classic 9 px), with tabular digits and room for the
+//! longest texts a sensor names, so changing values do not shift the bar.
 
 use crate::look::theme::Theme;
 use crate::platform::{Canvas, Color, PointF, TextEngine, TextLayout, TextStyle};
 
-/// Two laid-out lines.
+/// Two laid-out lines, and the width they keep.
 pub struct TwoLine {
     pub top: TextLayout,
     pub bottom: TextLayout,
+    /// Logical px.
+    width: f32,
 }
 
 /// The text style of both lines.
@@ -35,17 +37,28 @@ pub fn centered(line: &TextLayout, height: f32) -> f32 {
 }
 
 impl TwoLine {
-    pub fn new(text: &dyn TextEngine, theme: &Theme, top: &str, bottom: &str) -> Self {
+    /// The lines `top` and `bottom`, with room for each of the texts in `reserve`, the longest
+    /// ones either can have: which is the widest depends on the font.
+    pub fn new(
+        engine: &dyn TextEngine,
+        theme: &Theme,
+        top: &str,
+        bottom: &str,
+        reserve: &[String],
+    ) -> Self {
         let style = style(theme);
-        Self {
-            top: text.layout(top, &style),
-            bottom: text.layout(bottom, &style),
-        }
+        let line = |text: &str| engine.layout(text, &style);
+        let (top, bottom) = (line(top), line(bottom));
+        let width = reserve
+            .iter()
+            .map(|longest| line(longest).width())
+            .fold(top.width().max(bottom.width()), f32::max);
+        Self { top, bottom, width }
     }
 
-    /// The wider line's width.
+    /// The width of the widest text there is room for, or of a line wider than that.
     pub fn width(&self) -> f32 {
-        self.top.width().max(self.bottom.width())
+        self.width
     }
 
     /// Draws both lines in `color`, starting at `x`; `strip` is the sensor rect's top and
@@ -93,7 +106,7 @@ mod tests {
     #[test]
     fn draws_a_label_over_a_value() {
         let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
-        let block = TwoLine::new(&FixedMetrics, &theme, "CPU", "37%");
+        let block = TwoLine::new(&FixedMetrics, &theme, "CPU", "37%", &[]);
         // Fixed metrics: 5 px per character at 10 px.
         assert_eq!(block.width(), 15.0);
         let mut canvas = RecordingCanvas::new(1.0);
@@ -105,5 +118,20 @@ mod tests {
         assert!(lines[0].starts_with("text \"CPU\""), "{dump}");
         assert!(lines[0].contains(" 10px at 8,1 "), "{dump}");
         assert!(lines[1].contains(" 10px at 8,14 "), "{dump}");
+    }
+
+    #[test]
+    fn has_room_for_the_longest_texts() {
+        let theme = Theme::resolve(&Settings::modern(), OsAppearance::default());
+        let reserve = ["100%".to_owned(), "offline".to_owned()];
+        let width = |top, bottom| {
+            let block = TwoLine::new(&FixedMetrics, &theme, top, bottom, &reserve);
+            block.width()
+        };
+        // Seven characters, whatever the lines show.
+        assert_eq!(width("", ""), 35.0);
+        assert_eq!(width("Wi-Fi", "9%"), 35.0);
+        // A longer line widens the block.
+        assert_eq!(width("Home network", "9%"), 60.0);
     }
 }

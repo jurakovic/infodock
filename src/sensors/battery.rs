@@ -784,7 +784,7 @@ impl Sensor for BatterySensor {
         let view = View {
             icon,
             icon_size: (logical_w, logical_h),
-            text: TwoLine::new(cx.text, cx.theme, &self.label(), &self.value()),
+            text: TwoLine::new(cx.text, cx.theme, &self.label(), &self.value(), &[]),
         };
         let width = (logical_w + GAP + view.text.width()).ceil();
         self.view = Some(view);
@@ -1117,7 +1117,7 @@ mod tests {
     }
 
     fn battery_text_width(battery: &BatterySensor, cx: &LayoutCtx) -> f32 {
-        TwoLine::new(cx.text, cx.theme, &battery.label(), &battery.value()).width()
+        TwoLine::new(cx.text, cx.theme, &battery.label(), &battery.value(), &[]).width()
     }
 
     #[test]

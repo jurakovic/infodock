@@ -74,7 +74,7 @@ mod tests {
         let bitmap = Bitmap::from_rgba(24, 24, vec![255; 24 * 24 * 4]).expect("a bitmap");
         let block = IconLabel::new(
             BarIcon::laid_out(Some(Icon::new(bitmap, None, 1.0, None)), 24.0),
-            TwoLine::new(&FixedMetrics, &theme, "Recycle Bin", "3 items"),
+            TwoLine::new(&FixedMetrics, &theme, "Recycle Bin", "3 items", &[]),
         );
         // 24 + 3 + 11 characters × 5 px.
         assert_eq!(block.width(), 82.0);
@@ -105,7 +105,7 @@ mod tests {
         let theme = theme();
         let block = IconLabel::new(
             BarIcon::laid_out(None, 19.0),
-            TwoLine::new(&FixedMetrics, &theme, "A", "B"),
+            TwoLine::new(&FixedMetrics, &theme, "A", "B", &[]),
         );
         assert_eq!(block.width(), 27.0);
     }
