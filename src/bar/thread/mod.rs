@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use super::drop::{self, Dropped};
 use super::focus::{self, Move};
-use super::hint::{self, Hover, Prepared, Step};
+use super::hint::{self, Hover, Mover, Prepared, Step};
 use super::icons::{IconLoader, Received};
 use super::interact::{self, DropTarget, Press};
 use super::menus::{self, MenuCommand};

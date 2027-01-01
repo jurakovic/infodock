@@ -66,7 +66,7 @@ impl BarLogic {
         window.invalidate();
         if self.popups.open.is_none() {
             let id = self.focused_sensor();
-            self.hint_over(window, id.as_deref());
+            self.hint_over(window, Mover::Ring, id.as_deref());
         }
     }
 
@@ -89,8 +89,8 @@ impl BarLogic {
 
     /// Ends the keyboard on the bar: the ring and its hint go, and with `restore` the focus
     /// goes back to the window that had it before the hotkey (Esc, hiding the bar). The hint
-    /// shows again once the pointer or the ring comes back, unless a click, a menu or a drag
-    /// closed it on the sensor the pointer is still over.
+    /// shows again once a key brings the ring back to the sensor or the pointer comes back, but
+    /// not to a pointer still on it since a click, a menu or a drag.
     pub(super) fn leave_keyboard(&mut self, window: &dyn BarWindow, restore: bool) {
         let Some(keys) = self.keys.take() else {
             return;

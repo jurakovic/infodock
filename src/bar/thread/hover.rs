@@ -9,11 +9,13 @@ impl BarLogic {
         self.apply_hint(window, step);
     }
 
-    /// The pointer or the focus ring is on sensor `id`, or on none: its hint follows.
-    pub(super) fn hint_over(&mut self, window: &dyn BarWindow, id: Option<&str>) {
+    /// The pointer moved on sensor `id`, or the focus ring came to it, or either is on none:
+    /// its hint follows.
+    pub(super) fn hint_over(&mut self, window: &dyn BarWindow, mover: Mover, id: Option<&str>) {
         let env = sensor_env!(self, false);
         let popups = &self.settings.popups;
         let step = self.hover.over(
+            mover,
             id.filter(|_| self.settings.popups_enabled),
             |id| self.sensors.hint(id, &env).is_some(),
             popups.show_delay(),

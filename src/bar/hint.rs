@@ -268,6 +268,14 @@ pub fn paint_bubble(canvas: &mut dyn Canvas, frame: &HintFrame, theme: &Theme) {
     fill_bubble(canvas, frame, radius, 0.0, theme.popup_background);
 }
 
+/// What came to a sensor, or left them all, and so moves the hint (see [`Hover`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mover {
+    Pointer,
+    /// The keyboard's focus ring, moved by a key.
+    Ring,
+}
+
 /// What the bar does about the hint after an event (see [`Hover`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -291,7 +299,7 @@ enum Pending {
 /// hide delay after the pointer left it; moving to another sensor while a hint is shown swaps
 /// it at once, and one without a hint, such as a Spacer, is then passed like the gap between
 /// two sensors. The keyboard's focus ring moves the hint like the pointer. A click, a press, a
-/// menu or a drag dismisses it until the pointer or the ring leaves the sensor.
+/// menu or a drag dismisses it until the pointer leaves the sensor or the ring moves.
 #[derive(Debug, Default)]
 pub struct Hover {
     /// The sensor under the pointer or with the focus ring, whichever moved last, with or
@@ -302,7 +310,7 @@ pub struct Hover {
     /// The sensor whose hint is shown.
     shown: Option<String>,
     pending: Option<Pending>,
-    /// No hint for the sensor in `under` until the pointer or the ring leaves it.
+    /// No hint for the sensor in `under` until the pointer leaves it or the ring moves.
     dismissed: bool,
 }
 
@@ -312,16 +320,19 @@ impl Hover {
         self.shown.as_deref()
     }
 
-    /// The pointer or the focus ring is on sensor `id`, or on none (or hints are off).
-    /// `has_hint` is asked only while another sensor's hint is shown.
+    /// The pointer moved on sensor `id`, or the focus ring came to it; `None`: over no sensor
+    /// (or hints are off). `has_hint` is asked only while another sensor's hint is shown.
     pub fn over(
         &mut self,
+        mover: Mover,
         id: Option<&str>,
         has_hint: impl FnOnce(&str) -> bool,
         show_delay: Duration,
         hide_delay: Duration,
     ) -> Step {
-        if self.under.as_deref() != id {
+        // The ring comes anew each time, also to the sensor it was on when the hotkey made it
+        // start over.
+        if mover == Mover::Ring || self.under.as_deref() != id {
             self.under = id.map(str::to_owned);
             self.dismissed = false;
         }
@@ -362,7 +373,7 @@ impl Hover {
 
     /// The pointer left the bar.
     pub fn leave(&mut self, hide_delay: Duration) -> Step {
-        self.over(None, |_| false, Duration::ZERO, hide_delay)
+        self.over(Mover::Pointer, None, |_| false, Duration::ZERO, hide_delay)
     }
 
     /// The hint timer is due.
@@ -519,9 +530,19 @@ mod tests {
     const SHOW: Duration = Duration::from_millis(400);
     const HIDE: Duration = Duration::from_millis(300);
 
-    /// Every sensor has a hint but the spacers.
+    /// The pointer over a sensor; each has a hint but the spacers.
     fn over(h: &mut Hover, id: Option<&str>) -> Step {
-        h.over(id, |id| !id.starts_with("spacer"), SHOW, HIDE)
+        h.over(
+            Mover::Pointer,
+            id,
+            |id| !id.starts_with("spacer"),
+            SHOW,
+            HIDE,
+        )
+    }
+
+    fn ring_on(h: &mut Hover, id: &str) -> Step {
+        h.over(Mover::Ring, Some(id), |_| true, SHOW, HIDE)
     }
 
     #[test]
@@ -661,6 +682,16 @@ mod tests {
             over(&mut h, None);
             assert_eq!(over(&mut h, Some("a")), Step::Wait(SHOW), "{pointer:?}");
         }
+    }
+
+    #[test]
+    fn the_ring_coming_back_to_a_clicked_sensor_brings_its_hint() {
+        let mut h = Hover::default();
+        ring_on(&mut h, "a");
+        h.timer();
+        assert_eq!(h.dismiss(), Step::Hide);
+        assert_eq!(ring_on(&mut h, "a"), Step::Wait(SHOW));
+        assert_eq!(h.timer(), Step::Show("a".into()));
     }
 
     #[test]

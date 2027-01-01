@@ -346,6 +346,31 @@ fn a_hint_shows_again_after_the_keyboard_left_its_sensor() {
 }
 
 #[test]
+fn a_hint_shows_again_as_the_hotkey_starts_the_ring_over_during_a_popup() {
+    let (mut logic, window, _, _) = bar(Settings::default());
+    logic.focus_bar(&window);
+    for at in [Key::Tab, Key::End] {
+        key(&mut logic, &window, at, false);
+        let id = logic.focused_sensor().expect("a sensor");
+        // As Enter does on a sensor with a popup, which then takes the focus.
+        let (probe, _, _) = new_probe();
+        logic.open_popup(&window, &id, Box::new(probe));
+        logic.on_event(&window, UiEvent::FocusLost { within_app: true });
+        // The hotkey while it is open: the bar takes the focus, so the popup closes.
+        logic.focus_bar(&window);
+        logic.on_event(&window, UiEvent::PopupDeactivated);
+        logic.on_event(&window, UiEvent::FocusGained);
+        assert!(window.popup.borrow().is_none());
+        assert_eq!(logic.focused_sensor(), None, "the ring starts over");
+        assert_eq!(window.hint_timer.get(), None);
+        key(&mut logic, &window, at, false);
+        assert_eq!(logic.focused_sensor(), Some(id), "{at:?}");
+        let show = Some(Duration::from_millis(400));
+        assert_eq!(window.hint_timer.take(), show, "{at:?}");
+    }
+}
+
+#[test]
 fn a_click_keeps_the_hint_closed_under_the_pointer_as_the_keyboard_leaves() {
     let (mut logic, window, _, _) = bar(Settings::default());
     logic.focus_bar(&window);

@@ -156,7 +156,7 @@ impl BarLogic {
         if self.popups.open.is_some() {
             return;
         }
-        self.hint_over(window, over.as_deref());
+        self.hint_over(window, Mover::Pointer, over.as_deref());
     }
 
     /// The pointer's look over the bar: the resize cursor at a floating bar's ends,
