@@ -299,6 +299,72 @@ fn a_hint_stays_for_the_hide_delay_as_the_ring_moves_to_a_sensor_without_one() {
 }
 
 #[test]
+fn a_hint_shows_again_after_the_keyboard_left_its_sensor() {
+    let show = Some(Duration::from_millis(400));
+    let (mut logic, window, _, config) = bar(Settings::default());
+    let time = config.layout.right.last().expect("the Time").id.clone();
+    let (x, width) = logic.sensors.place_of(&time).expect("placed");
+    let on_time = PointF::new(x + width / 2.0, 14.0);
+    // The hotkey and a key that puts the ring on the Time at once.
+    let ring_on_time = |logic: &mut BarLogic| {
+        window.hint_timer.set(None);
+        logic.focus_bar(&window);
+        key(logic, &window, Key::End, false);
+        assert_eq!(logic.focused_sensor().as_ref(), Some(&time));
+    };
+    for way in ["Esc", "the focus elsewhere", "the bar hidden"] {
+        let leave = |logic: &mut BarLogic| match way {
+            "Esc" => key(logic, &window, Key::Escape, false),
+            "the focus elsewhere" => {
+                logic.on_event(&window, UiEvent::FocusLost { within_app: false });
+            }
+            _ => logic.hidden(&window),
+        };
+        ring_on_time(&mut logic);
+        hint_timer(&mut logic, &window);
+        assert!(window.hint.borrow().is_some(), "{way}");
+        leave(&mut logic);
+        assert!(window.hint.borrow().is_none(), "{way}: closed at once");
+        // The ring comes back to it first.
+        ring_on_time(&mut logic);
+        assert_eq!(window.hint_timer.get(), show, "{way}: the ring");
+        leave(&mut logic);
+        assert_eq!(window.hint_timer.get(), None, "{way}: not on its way");
+        // And the pointer.
+        hover(&mut logic, &window, on_time);
+        assert_eq!(window.hint_timer.get(), show, "{way}: the pointer");
+        logic.on_event(&window, UiEvent::PointerLeave);
+        // A menu from the keyboard closes it only for as long as the ring is there.
+        ring_on_time(&mut logic);
+        key(&mut logic, &window, Key::F10, true);
+        assert_eq!(window.hint_timer.get(), None, "{way}: the menu");
+        leave(&mut logic);
+        hover(&mut logic, &window, on_time);
+        assert_eq!(window.hint_timer.get(), show, "{way}: after the menu");
+        logic.on_event(&window, UiEvent::PointerLeave);
+    }
+}
+
+#[test]
+fn a_click_keeps_the_hint_closed_under_the_pointer_as_the_keyboard_leaves() {
+    let (mut logic, window, _, _) = bar(Settings::default());
+    logic.focus_bar(&window);
+    hover(&mut logic, &window, LOGO);
+    hint_timer(&mut logic, &window);
+    assert!(window.hint.borrow().is_some());
+    press(&mut logic, &window, LOGO, false);
+    release(&mut logic, &window, LOGO);
+    // What the click opened took the focus.
+    logic.on_event(&window, UiEvent::FocusLost { within_app: false });
+    assert_eq!(logic.focused_sensor(), None);
+    hover(&mut logic, &window, PointF::new(LOGO.x + 1.0, 14.0));
+    assert_eq!(window.hint_timer.get(), None, "still over the logo");
+    logic.on_event(&window, UiEvent::PointerLeave);
+    hover(&mut logic, &window, LOGO);
+    assert_eq!(window.hint_timer.get(), Some(Duration::from_millis(400)));
+}
+
+#[test]
 fn enter_and_space_click_the_focused_sensor() {
     let (mut logic, window, _, config) = bar(Settings {
         locked: true,
