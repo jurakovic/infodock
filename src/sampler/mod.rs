@@ -12,9 +12,9 @@ use std::time::{Duration, Instant};
 
 use scheduler::Scheduler;
 pub use topics::{
-    BATTERY_EVERY, BatterySample, Change, CpuSample, Delivery, DiskSample, MemorySample, NetSample,
-    PathSample, Sample, Slow, Subscriber, SwapSample, Topic, TopicRequest, UptimeSample,
-    VOLUMES_EVERY,
+    BATTERY_EVERY, BatterySample, Change, CpuSample, Delivery, DiskSample, FOLDER_NAME_EVERY,
+    MemorySample, NetSample, PathSample, Sample, Slow, Subscriber, SwapSample, Topic, TopicRequest,
+    UptimeSample, VOLUMES_EVERY,
 };
 
 use crate::providers::Providers;
@@ -81,7 +81,7 @@ impl Sampler {
     }
 
     /// Something changed: the topics that follow it are read again at once, e.g.
-    /// volumes, disks and paths when a drive arrived or went.
+    /// volumes, disks, paths and folder names when a drive arrived or went.
     pub fn changed(&self, change: Change) {
         let _ = self.messages.send(Message::Changed(change));
     }
@@ -314,6 +314,47 @@ mod tests {
             Duration::from_millis(2),
             TICKS,
         );
+    }
+
+    #[test]
+    fn a_folder_has_a_name_once_it_is_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("Stick");
+        let topic = Topic::FolderName(folder.to_string_lossy().into_owned());
+        // Missing: no sample, which is no error either.
+        let mut providers = Providers::new(crate::platform::current());
+        assert_eq!(providers.sample(&topic), Ok(None));
+
+        let (sampler, pending) = Sampler::new();
+        sampler.subscribe(
+            Subscriber::LayoutManager,
+            vec![TopicRequest {
+                topic: topic.clone(),
+                interval: FOLDER_NAME_EVERY,
+            }],
+        );
+        let (tx, rx) = mpsc::channel();
+        let thread = pending
+            .start(
+                providers,
+                Box::new(move |d| {
+                    let _ = tx.send(d);
+                }),
+            )
+            .expect("the thread starts");
+        std::fs::create_dir(&folder).expect("a folder");
+        // Not due for a minute, but a drive arrived; on a busy computer the answer can come after
+        // the sampler's wait for it, and the next reading takes it.
+        let named = (0..20)
+            .find_map(|_| {
+                sampler.changed(Change::Devices);
+                rx.recv_timeout(Duration::from_millis(500)).ok()
+            })
+            .expect("the folder's name");
+        assert_eq!(named.topic, topic);
+        assert_eq!(*named.sample, Sample::FolderName("Stick".into()));
+        sampler.shutdown();
+        thread.join().expect("the thread ends");
     }
 
     #[test]

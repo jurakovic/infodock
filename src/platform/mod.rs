@@ -507,6 +507,12 @@ pub fn path_root(path: &str) -> Option<String> {
     Some(format!("\\\\{server}\\{share}\\").to_lowercase())
 }
 
+/// Whether `path` is the root of a drive or share (`C:\`, `\\server\share`), by its form.
+pub fn is_root(path: &str) -> bool {
+    let bare = |path: &str| path.trim_end_matches(['\\', '/']).to_lowercase();
+    path_root(path).is_some_and(|root| bare(&root) == bare(path))
+}
+
 /// `stem` + `ext` in `folder`, numbered (`stem (2).ext`) while that name is taken.
 pub fn unique_path(folder: &std::path::Path, stem: &str, ext: &str) -> PathBuf {
     let mut path = folder.join(format!("{stem}{ext}"));
@@ -645,8 +651,8 @@ pub const UNSUPPORTED: &str = "not supported on this platform";
 /// **Calls that may block.** Readings may wait for slow hardware or for a network drive whose
 /// server is away (the SMB timeout), so none runs on the bar thread: `cpu_reader`'s reads,
 /// `memory`, `page_files`, `net_interface` and the Wi-Fi reader run on the sampler thread;
-/// `volumes`, `disk_space`, `path_kind`, `power_status` and `recycle_bin` on its workers
-/// (`providers/worker.rs`), one per key; `list_dir` and `shell_icon` on the bar's workers
+/// `volumes`, `disk_space`, `path_kind`, `folder_name`, `power_status` and `recycle_bin` on its
+/// workers (`providers/worker.rs`), one per key; `list_dir` and `shell_icon` on the bar's workers
 /// (the folder browser, `bar/icons.rs`). Settings reads `volumes` (machine defaults when a
 /// sensor is added), `net_interfaces` and `font_families` on the main thread. The one accepted
 /// exception: a drop onto the bar reads `path_kind` of each dropped item on the bar thread,
@@ -658,10 +664,11 @@ pub const UNSUPPORTED: &str = "not supported on this platform";
 /// **Absence and failure.** A reading that can fail returns `Result<_, String>` with the OS's
 /// message (`memory`, `page_files`, `list_dir`, `power_status`, `recycle_bin`, the CPU and
 /// Wi-Fi readers), which the sampler turns into an error sample after three failures in a row.
-/// `disk_space`, `volumes`, `net_interface`, `net_interfaces` and `path_kind`
-/// fold a failure into absence (`None`, an empty list, [`PathKind::Missing`]), which sensors
-/// show as missing or "n/a"; so does `process_memory`, which only the log reads. Typed errors ([`EjectError`], [`ImageError`]) are for callers
-/// that act on the reason.
+/// `disk_space`, `volumes`, `net_interface`, `net_interfaces` and `path_kind` fold a failure into
+/// absence (`None`, an empty list, [`PathKind::Missing`]), which sensors
+/// show as missing or "n/a"; so do `folder_name`, where they keep the name they have, and
+/// `process_memory`, which only the log reads. Typed errors ([`EjectError`], [`ImageError`]) are
+/// for callers that act on the reason.
 pub trait Platform: Send + Sync {
     fn capabilities(&self) -> Capabilities;
     /// The capabilities if they are known already, without waiting for a probe still running:
@@ -770,6 +777,13 @@ pub trait Platform: Send + Sync {
                 }
             })
             .collect())
+    }
+    /// What the shell calls the folder `path`, as [`DirItem::name`] says; `None` when it cannot be
+    /// read, as while the OS removes, locks or dismounts its drive. Not for the root of a drive or
+    /// share, which the shell describes (`Local Disk (C:)`) rather than names. It may wait for a
+    /// network server, so it runs off the bar thread (the `folder-name/<path>` topic).
+    fn folder_name(&self, path: &str) -> Option<String> {
+        (self.path_kind(path) == PathKind::Folder).then(|| file_name(path).to_owned())
     }
     /// Compares two names as the shell sorts them.
     fn compare_names(&self, a: &str, b: &str) -> std::cmp::Ordering {
@@ -1813,6 +1827,18 @@ mod tests {
         );
         assert_eq!(path_root("\\\\server"), None);
         assert_eq!(path_root("relative\\a"), None);
+        for root in [
+            "C:\\",
+            "c:",
+            "E:/",
+            "\\\\Server\\Share",
+            "\\\\server\\share\\",
+        ] {
+            assert!(super::is_root(root), "{root}");
+        }
+        for path in ["C:\\Data", "\\\\server\\share\\docs", "\\\\server", "a", ""] {
+            assert!(!super::is_root(path), "{path}");
+        }
         let dir = tempfile::tempdir().expect("a temporary folder");
         assert_eq!(
             unique_path(dir.path(), "a", ".url"),

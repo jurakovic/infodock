@@ -166,6 +166,10 @@ impl Platform for WindowsPlatform {
         disk::list_dir(path)
     }
 
+    fn folder_name(&self, path: &str) -> Option<String> {
+        disk::folder_name(path)
+    }
+
     fn compare_names(&self, a: &str, b: &str) -> std::cmp::Ordering {
         locale::compare_names(a, b)
     }

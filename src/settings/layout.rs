@@ -3,19 +3,20 @@
 //! alternative to dragging on the bar. The list follows the config, so changes made on the bar
 //! show up at once.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::picker::{self, Place};
-use super::{Open, properties, with_open};
+use super::{Open, properties, with_open, with_open_mut};
 use crate::app::App;
-use crate::config::model::{Layout, Zone};
+use crate::config::model::{Layout, SensorInstance, Zone};
 use crate::i18n::t;
 use crate::platform::Capabilities;
 use crate::sensors::ops::index_after_removal;
 use crate::sensors::registry::{Registry, registry};
-use crate::sensors::{Props, schema};
+use crate::sensors::{Props, SensorType, schema};
 use crate::ui;
 
 /// The zones in the order the list shows them.
@@ -65,6 +66,37 @@ impl Line {
     }
 }
 
+/// What the shell calls folders, by path.
+type Names = HashMap<String, String>;
+
+/// The folders whose names tell sensors apart, and what the shell calls them, from the sampler.
+#[derive(Default)]
+pub(super) struct FolderNames {
+    watched: Vec<String>,
+    /// Those of `watched` read so far.
+    names: Names,
+}
+
+fn resolved(ty: &dyn SensorType, sensor: &SensorInstance) -> Props {
+    schema::resolve(ty.schema(), &sensor.props, &Props::new()).0
+}
+
+/// The folders whose names the list for `layout` shows, each once.
+fn folders(layout: &Layout, registry: &Registry) -> Vec<String> {
+    let mut folders = Vec::new();
+    for sensor in layout.all() {
+        let folder = registry
+            .get(&sensor.kind)
+            .and_then(|ty| ty.summary_folder(&resolved(ty, sensor)));
+        if let Some(folder) = folder
+            && !folders.contains(&folder)
+        {
+            folders.push(folder);
+        }
+    }
+    folders
+}
+
 fn zone_name(zone: Zone) -> String {
     t(match zone {
         Zone::Left => "settings.layout.left",
@@ -73,8 +105,14 @@ fn zone_name(zone: Zone) -> String {
     })
 }
 
-/// The lines for `layout`: each zone's heading, then its sensors or the empty note.
-pub fn lines(layout: &Layout, registry: &Registry, caps: &Capabilities) -> Vec<Line> {
+/// The lines for `layout`: each zone's heading, then its sensors or the empty note. A sensor told
+/// apart by its folder has the folder's name of `names`, if it is there, or the one on disk.
+pub fn lines(
+    layout: &Layout,
+    registry: &Registry,
+    caps: &Capabilities,
+    names: &Names,
+) -> Vec<Line> {
     let mut lines = Vec::new();
     for zone in ZONES {
         lines.push(Line::new(LineKind::Heading, zone, zone_name(zone)));
@@ -88,8 +126,10 @@ pub fn lines(layout: &Layout, registry: &Registry, caps: &Capabilities) -> Vec<L
                 None => t("settings.layout.unknown"),
                 Some(ty) if !Registry::available(ty, caps) => t("app.notAvailable"),
                 Some(ty) => {
-                    let (props, _) = schema::resolve(ty.schema(), &sensor.props, &Props::new());
-                    ty.summary(&props)
+                    let props = resolved(ty, sensor);
+                    ty.summary_folder(&props)
+                        .and_then(|folder| names.get(&folder).cloned())
+                        .or_else(|| ty.summary(&props))
                         .filter(|summary| *summary != name)
                         .unwrap_or_default()
                 }
@@ -156,10 +196,19 @@ pub fn step(layout: &Layout, id: &str, up: bool) -> Option<(Zone, usize)> {
     }
 }
 
-/// Shows `layout` in the open window. The list is rebuilt only when a line changed, so other
-/// changes keep the keyboard focus in it.
-pub(super) fn fill(open: &Open, app: &App, layout: &Layout) {
-    let lines = lines(layout, registry(), &app.platform.capabilities());
+/// Shows `layout` in the open window, and watches the names of its folders. The list is rebuilt
+/// only when its sensors or their order changed: a line that says something else, such as a
+/// folder's name read meanwhile, is changed in place, which keeps the keyboard focus in the list.
+pub(super) fn fill(open: &mut Open, app: &App, layout: &Layout) {
+    let folders = folders(layout, registry());
+    let known = &mut open.folder_names;
+    if known.watched != folders {
+        app.watch_folder_names(&folders);
+        known.names.retain(|folder, _| folders.contains(folder));
+        known.watched = folders;
+    }
+    let caps = app.platform.capabilities();
+    let lines = lines(layout, registry(), &caps, &known.names);
     let rows: Vec<ui::LayoutRow> = lines
         .iter()
         .map(|line| ui::LayoutRow {
@@ -176,10 +225,33 @@ pub(super) fn fill(open: &Open, app: &App, layout: &Layout) {
         })
         .collect();
     let state = open.window.global::<ui::SettingsState>();
-    if state.get_layout_rows().iter().eq(rows.iter().cloned()) {
+    let shown = state.get_layout_rows();
+    let place = |row: &ui::LayoutRow| (row.kind, row.zone, row.id.clone());
+    if !shown
+        .iter()
+        .map(|row| place(&row))
+        .eq(rows.iter().map(place))
+    {
+        state.set_layout_rows(ModelRc::new(VecModel::from(rows)));
         return;
     }
-    state.set_layout_rows(ModelRc::new(VecModel::from(rows)));
+    for (i, row) in rows.into_iter().enumerate() {
+        if shown.row_data(i).as_ref() != Some(&row) {
+            shown.set_row_data(i, row);
+        }
+    }
+}
+
+/// The shell calls `folder` `name`: the open window's list shows it, if it has the folder.
+pub(super) fn folder_named(app: &App, folder: &str, name: String) {
+    with_open_mut(|open| {
+        let known = &mut open.folder_names;
+        if !known.watched.iter().any(|f| f == folder) || known.names.get(folder) == Some(&name) {
+            return;
+        }
+        known.names.insert(folder.to_owned(), name);
+        fill(open, app, &app.store.get().layout);
+    });
 }
 
 /// Shows why a change to the layout failed; clears it after one that worked.
@@ -223,7 +295,9 @@ pub(super) fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
     let a = Arc::clone(app);
     state.on_layout_drop(move |id, boundary| {
         let layout = a.store.get().layout;
-        let lines = lines(&layout, registry(), &a.platform.capabilities());
+        // Only the lines' places count here, not what they say.
+        let caps = a.platform.capabilities();
+        let lines = lines(&layout, registry(), &caps, &Names::new());
         let Ok(boundary) = usize::try_from(boundary) else {
             return;
         };
@@ -248,12 +322,19 @@ pub(super) fn connect(window: &ui::SettingsWindow, app: &Arc<App>) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-    use crate::config::model::{Config, SensorInstance};
+    use crate::config::ConfigStore;
+    use crate::config::model::Config;
 
     fn layout() -> Layout {
         // Left: cpu-graph, memory-meter, network-graph; center: image; right: date, time.
         Config::first_run("1.0.0").layout
+    }
+
+    fn listed(layout: &Layout) -> Vec<Line> {
+        lines(layout, registry(), &Capabilities::default(), &Names::new())
     }
 
     fn shown(lines: &[Line]) -> Vec<String> {
@@ -278,7 +359,7 @@ mod tests {
             kind: "mail".into(),
             props: Default::default(),
         });
-        let lines = lines(&layout, registry(), &Capabilities::default());
+        let lines = listed(&layout);
         assert_eq!(
             shown(&lines),
             [
@@ -298,9 +379,80 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_menu_is_told_apart_by_its_folders_shown_name() {
+        let menu = |id: &str, props: serde_json::Value| SensorInstance {
+            id: id.into(),
+            kind: "folder-menu".into(),
+            props: props.as_object().cloned().unwrap_or_default(),
+        };
+        let downloads = "C:\\Users\\me\\Downloads";
+        let layout = Layout {
+            left: vec![
+                menu("s_1", json!({ "folder": downloads })),
+                menu("s_2", json!({ "folder": downloads, "title": "Kit" })),
+                menu("s_3", json!({ "folder": downloads })),
+                menu("s_4", json!({ "folder": "D:\\" })),
+                menu("s_5", json!({})),
+            ],
+            ..Layout::default()
+        };
+        assert_eq!(folders(&layout, registry()), [downloads]);
+        let details = |names: &Names| -> Vec<String> {
+            lines(&layout, registry(), &Capabilities::default(), names)
+                .into_iter()
+                .filter(|l| l.kind == LineKind::Sensor)
+                .map(|l| l.detail)
+                .collect()
+        };
+        assert_eq!(
+            details(&Names::new()),
+            ["Downloads", "Kit", "Downloads", "D:\\", ""]
+        );
+        let names = Names::from([(downloads.to_owned(), "Preuzimanja".to_owned())]);
+        assert_eq!(
+            details(&names),
+            ["Preuzimanja", "Kit", "Preuzimanja", "D:\\", ""]
+        );
+    }
+
+    /// A folder's name that arrives while the list shows changes its line, not the list, so the
+    /// focus in it stays.
+    #[test]
+    fn a_folders_name_shows_in_its_line() {
+        i_slint_backend_testing::init_no_event_loop();
+        let dir = tempfile::tempdir().expect("temp dir");
+        let (store, _) = ConfigStore::open(dir.path(), "test");
+        let skins = dir.path().join("skins");
+        let app = Arc::new(App::new(store, crate::platform::current(), skins));
+        let folder = "C:\\Users\\me\\Downloads";
+        let props = json!({ "folder": folder });
+        let props = props.as_object().cloned().unwrap_or_default();
+        app.add_sensor("folder-menu", Zone::Left, 0, &props)
+            .expect("added");
+        super::super::open(&app, "sensors");
+        let window = super::super::window::handle().expect("Settings is open");
+        let state = window.global::<ui::SettingsState>();
+        let detail = || state.get_layout_rows().row_data(1).map(|row| row.detail);
+        assert_eq!(detail().as_deref(), Some("Downloads"));
+
+        let list = state.get_layout_rows();
+        folder_named(&app, "C:\\Elsewhere", "Drugdje".into());
+        folder_named(&app, folder, "Preuzimanja".into());
+        assert_eq!(detail().as_deref(), Some("Preuzimanja"));
+        assert!(state.get_layout_rows() == list, "the list is the same");
+        // A change of the layout keeps the name, and makes the list anew.
+        app.add_sensor("text", Zone::Left, 0, &Props::new())
+            .expect("added");
+        with_open_mut(|open| fill(open, &app, &app.store.get().layout));
+        let second = state.get_layout_rows().row_data(2).map(|row| row.detail);
+        assert_eq!(second.as_deref(), Some("Preuzimanja"));
+        assert!(state.get_layout_rows() != list);
+    }
+
+    #[test]
     fn drops_between_lines() {
         let layout = layout();
-        let lines = lines(&layout, registry(), &Capabilities::default());
+        let lines = listed(&layout);
         // 0 # Left, 1–3 left sensors, 4 # Center, 5 image, 6 # Right, 7–8 right sensors.
         assert_eq!(insertion(&lines, 0), (Zone::Left, 0));
         assert_eq!(insertion(&lines, 1), (Zone::Left, 0));
@@ -332,7 +484,7 @@ mod tests {
     fn drops_into_an_empty_zone() {
         let mut layout = layout();
         layout.center.clear();
-        let lines = lines(&layout, registry(), &Capabilities::default());
+        let lines = listed(&layout);
         // 4 # Center, 5 (No sensors), 6 # Right.
         assert_eq!(insertion(&lines, 5), (Zone::Center, 0));
         assert_eq!(insertion(&lines, 6), (Zone::Center, 0));

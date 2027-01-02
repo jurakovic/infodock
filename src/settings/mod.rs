@@ -63,6 +63,8 @@ struct Open {
     families: Vec<String>,
     /// The font list as shown; index 0 is the theme default.
     fonts: Vec<String>,
+    /// The folders the Layout manager names.
+    folder_names: layout::FolderNames,
     /// A sensor's properties being edited.
     form: Option<properties::FormState>,
     /// The sensor picker, while it is shown.
@@ -169,6 +171,14 @@ pub fn batteries_changed(names: Vec<String>) {
     }
 }
 
+/// The shell calls `folder` `name` (sampler thread): the Layout manager shows it.
+pub fn folder_named(app: Arc<App>, folder: String, name: String) {
+    let queued = slint::invoke_from_event_loop(move || layout::folder_named(&app, &folder, name));
+    if queued.is_err() {
+        tracing::debug!("a folder's name arrived after the event loop ended");
+    }
+}
+
 /// The OS appearance changed (bar thread): the open window shows what follows from it at once, as
 /// the bar does: whether a material can be chosen, the theme's colors. A switch between light and
 /// dark also reaches the window itself.
@@ -221,6 +231,7 @@ fn create(app: &Arc<App>) -> Result<ui::SettingsWindow, slint::PlatformError> {
         monitor_keys: Vec::new(),
         families: app.platform.font_families(),
         fonts: Vec::new(),
+        folder_names: layout::FolderNames::default(),
         form: None,
         picker: None,
         gallery: appearance::Gallery::default(),
@@ -230,7 +241,7 @@ fn create(app: &Arc<App>) -> Result<ui::SettingsWindow, slint::PlatformError> {
         hotkey_refused: None,
     };
     fill(&mut open, app, &config.settings);
-    layout::fill(&open, app, &config.layout);
+    layout::fill(&mut open, app, &config.layout);
     window::set(Some(open));
     log_memory_later(app, true);
     Ok(window)
@@ -301,14 +312,19 @@ pub fn quitting(app: &Arc<App>) {
 
 /// Closing saves where the window is, drops an open properties form and
 /// leaves the welcome page, then drops the window once it is hidden, which frees what
-/// it allocated.
+/// it allocated, and ends the watch of the Layout manager's folders.
 fn closing(app: &Arc<App>) {
     remember_place(app);
     with_open_mut(|open| {
         properties::cancel(open, app);
         welcome::left(open, app);
     });
-    let _ = slint::invoke_from_event_loop(|| window::set(None));
+    let a = Arc::clone(app);
+    let _ = slint::invoke_from_event_loop(move || {
+        window::set(None);
+        // Only now: until the window is gone, a refill may start the watch again.
+        a.watch_folder_names(&[]);
+    });
     log_memory_later(app, false);
 }
 

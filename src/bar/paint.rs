@@ -524,6 +524,11 @@ mod tests {
                 Topic::Path(path) => Sample::Path(crate::sampler::PathSample {
                     kind: crate::platform::current().path_kind(path),
                 }),
+                Topic::FolderName(path) => Sample::FolderName(
+                    crate::platform::current()
+                        .folder_name(path)
+                        .unwrap_or_else(|| crate::platform::file_name(path).to_owned()),
+                ),
                 Topic::Net(_) => Sample::Net(NetSample {
                     present: true,
                     id: "WIFI".into(),

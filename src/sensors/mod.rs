@@ -159,6 +159,11 @@ pub trait SensorType: Send + Sync {
     fn summary(&self, _props: &Props) -> Option<String> {
         None
     }
+    /// The folder [`Self::summary`] is the name of, as its path says it: once the shell's name for
+    /// it is known (`Topic::FolderName`), lists show that instead.
+    fn summary_folder(&self, _props: &Props) -> Option<String> {
+        None
+    }
     /// A note the picker adds to the description on this machine, e.g. the CPU
     /// dual graph's on a single-processor computer.
     fn picker_note(&self, _ctx: &DefaultsCtx) -> Option<MsgKey> {

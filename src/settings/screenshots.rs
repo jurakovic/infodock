@@ -13,7 +13,7 @@ use slint::platform::software_renderer::{
 use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, SharedString};
 
-use super::window::{set as set_window, with_open, with_open_mut};
+use super::window::{set as set_window, with_open_mut};
 use super::{Open, fill};
 use crate::app::App;
 use crate::config::ConfigStore;
@@ -79,6 +79,7 @@ fn render_settings_pages() {
         monitor_keys: Vec::new(),
         families: vec!["Arial".into(), "Consolas".into(), "Segoe UI".into()],
         fonts: Vec::new(),
+        folder_names: super::layout::FolderNames::default(),
         form: None,
         picker: None,
         gallery: super::appearance::Gallery::default(),
@@ -88,7 +89,7 @@ fn render_settings_pages() {
         hotkey_refused: None,
     };
     fill(&mut open, &app, &app.store.get().settings);
-    super::layout::fill(&open, &app, &app.store.get().layout);
+    super::layout::fill(&mut open, &app, &app.store.get().layout);
     ui.show().expect("shown");
 
     let render_at = |name: &str, width: u32, height: u32| {
@@ -389,7 +390,7 @@ fn render_settings_pages() {
     for _ in 0..2 {
         key(' '.into());
         // In the app the store's listener shows the change.
-        with_open(|open| super::layout::fill(open, &app, &app.store.get().layout));
+        with_open_mut(|open| super::layout::fill(open, &app, &app.store.get().layout));
         settle();
     }
     let left = || -> Vec<String> {

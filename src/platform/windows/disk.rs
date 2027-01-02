@@ -3,7 +3,7 @@
 //! `GetDiskFreeSpaceExW`. A drive without a medium (an empty card reader or optical drive)
 //! fails quietly: the calls run with critical-error dialogs turned off for the thread. Labels
 //! are read only from local drives that answer at once: a network drive whose server is away
-//! would block for the SMB timeout, and an optical drive may spin up. Folder listings
+//! would block for the SMB timeout, and an optical drive may spin up. Folder listings, folder names
 //! and path checks run the same way. Each of these readings passes the drive gate
 //! (`drives.rs`), so none starts while Windows removes, locks or dismounts the drive.
 
@@ -20,11 +20,13 @@ use windows::Win32::System::Diagnostics::Debug::{
 use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY};
 use windows::core::{HSTRING, PCWSTR};
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use super::{drives, from_wide};
-use crate::platform::{DirItem, DiskSpace, DriveKind, LeftOut, Listed, PathKind, Volume};
+use crate::platform::{
+    DirItem, DiskSpace, DriveKind, LeftOut, Listed, PathKind, Volume, file_name,
+};
 
 /// `GetDriveTypeW` results.
 const DRIVE_NO_ROOT_DIR: u32 = 1;
@@ -171,16 +173,25 @@ pub fn path_kind(path: &str) -> PathKind {
         return PathKind::Missing;
     };
     let _quiet = QuietErrors::new();
-    let wide = wide(path);
-    // SAFETY: a NUL-terminated path.
-    let attributes = unsafe { GetFileAttributesW(PCWSTR(wide.as_ptr())) };
-    if attributes == INVALID_FILE_ATTRIBUTES {
-        PathKind::Missing
-    } else if attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0 {
-        PathKind::Folder
-    } else {
-        PathKind::File
+    match attributes(path) {
+        None => PathKind::Missing,
+        Some(attributes) if attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0 => PathKind::Folder,
+        Some(_) => PathKind::File,
     }
+}
+
+/// The attributes of the file or folder `path`; `None` when they cannot be read.
+fn attributes(path: &str) -> Option<u32> {
+    let path = wide(path);
+    // SAFETY: a NUL-terminated path.
+    let attributes = unsafe { GetFileAttributesW(PCWSTR(path.as_ptr())) };
+    (attributes != INVALID_FILE_ATTRIBUTES).then_some(attributes)
+}
+
+/// Whether a folder with `attributes` may have a translated name: Explorer reads a folder's
+/// `desktop.ini`, where that is, only if the folder has one of these.
+fn may_be_translated(attributes: u32) -> bool {
+    attributes & (FILE_ATTRIBUTE_READONLY.0 | FILE_ATTRIBUTE_SYSTEM.0) != 0
 }
 
 /// The entries of folder `path` with their attributes (no "insert a disk" dialogs), named as
@@ -205,15 +216,13 @@ pub fn list_dir(path: &str) -> Result<Vec<DirItem>, String> {
             let folder = has(FILE_ATTRIBUTE_DIRECTORY);
             let listed =
                 Listed::by_attributes(has(FILE_ATTRIBUTE_HIDDEN), has(FILE_ATTRIBUTE_SYSTEM));
-            // Explorer reads a folder's `desktop.ini`, where a translated name is, only if the
-            // folder has one of these. One that is never listed needs no name.
-            let marked = has(FILE_ATTRIBUTE_READONLY) || has(FILE_ATTRIBUTE_SYSTEM);
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
             Some(DirItem {
                 name: if !folder {
                     left_out.shown(&name, || shell_name(&path)).to_owned()
-                } else if marked && listed != Listed::Never {
+                } else if may_be_translated(attributes) && listed != Listed::Never {
+                    // One that is never listed needs no name.
                     shell_name(&path).unwrap_or(name)
                 } else {
                     name
@@ -224,6 +233,23 @@ pub fn list_dir(path: &str) -> Result<Vec<DirItem>, String> {
             })
         })
         .collect())
+}
+
+/// What Explorer calls the folder `path`, as [`list_dir`] names the folders it lists; `None` when
+/// there is no such folder, or while Windows takes its drive.
+pub fn folder_name(path: &str) -> Option<String> {
+    let _reading = drives::enter(path)?;
+    let _quiet = QuietErrors::new();
+    let attributes = attributes(path).filter(|a| a & FILE_ATTRIBUTE_DIRECTORY.0 != 0)?;
+    let shown = if may_be_translated(attributes) {
+        super::com::enter();
+        // The shell takes only `\` in a path, where the rest of Windows takes `/` too.
+        let path: PathBuf = Path::new(path).components().collect();
+        shell_name(&path)
+    } else {
+        None
+    };
+    Some(shown.unwrap_or_else(|| file_name(path).to_owned()))
 }
 
 /// The name Explorer shows for the file or folder `path`.
@@ -377,7 +403,19 @@ mod tests {
         for item in &listed {
             // Also where the shell was not asked, it has no other name.
             assert_eq!(shell_name(Path::new(&item.path)).as_ref(), Some(&item.name));
+            // Asked about by itself, the folder has the same name, however its path is written.
+            for path in [
+                item.path.clone(),
+                format!("{}\\", item.path),
+                item.path.replace('\\', "/"),
+            ] {
+                assert_eq!(folder_name(&path).as_ref(), Some(&item.name), "{path}");
+            }
         }
+        let ini = dir.path().join("Accessories").join("desktop.ini");
+        assert_eq!(folder_name(&ini.to_string_lossy()), None, "a file");
+        let missing = dir.path().join("Missing");
+        assert_eq!(folder_name(&missing.to_string_lossy()), None);
     }
 
     #[test]

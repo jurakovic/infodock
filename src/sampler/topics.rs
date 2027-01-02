@@ -19,6 +19,8 @@ pub enum Topic {
     Net(Option<String>),
     /// `path/<path>`: whether a file or folder exists, e.g. a Shortcut's target.
     Path(String),
+    /// `folder-name/<path>`: what the shell calls a folder, e.g. a Folder Menu's.
+    FolderName(String),
     /// `volumes`: the drives; also pushed when one arrives or goes.
     Volumes,
     /// `recycle-bin`: what the Recycle Bin holds on the fixed drives.
@@ -53,6 +55,7 @@ pub enum Change {
 pub enum Slow {
     Disks,
     Paths,
+    FolderNames,
     Volumes,
     RecycleBin,
     Batteries,
@@ -60,16 +63,20 @@ pub enum Slow {
 
 impl Topic {
     /// Whether `change` may change this topic, so it is read again at once: a drive arriving
-    /// or going changes the drive list, the disks and the paths on them.
+    /// or going changes the drive list, the disks and the paths and folders on them.
     pub fn follows(&self, change: Change) -> bool {
         match change {
-            Change::Devices => matches!(self, Self::Volumes | Self::Disk(_) | Self::Path(_)),
+            Change::Devices => matches!(
+                self,
+                Self::Volumes | Self::Disk(_) | Self::Path(_) | Self::FolderName(_)
+            ),
             Change::RecycleBin => *self == Self::RecycleBin,
             Change::Power => matches!(self, Self::Battery(_) | Self::Batteries),
             Change::Wifi => *self == Self::Wifi,
             Change::Answered(slow) => match slow {
                 Slow::Disks => matches!(self, Self::Disk(_)),
                 Slow::Paths => matches!(self, Self::Path(_)),
+                Slow::FolderNames => matches!(self, Self::FolderName(_)),
                 Slow::Volumes => *self == Self::Volumes,
                 Slow::RecycleBin => *self == Self::RecycleBin,
                 Slow::Batteries => matches!(self, Self::Battery(_) | Self::Batteries),
@@ -82,6 +89,8 @@ impl Topic {
 pub const VOLUMES_EVERY: Duration = Duration::from_secs(60);
 /// Batteries are read this often besides when the power status changes.
 pub const BATTERY_EVERY: Duration = Duration::from_secs(10);
+/// A folder's name is read this often besides when drives arrive or go.
+pub const FOLDER_NAME_EVERY: Duration = Duration::from_secs(60);
 
 /// A sensor's wish to receive `topic` at least every `interval`.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +109,8 @@ pub enum Sample {
     Disk(DiskSample),
     Net(NetSample),
     Path(PathSample),
+    /// The folder's name as the shell shows it; no sample while it cannot be read.
+    FolderName(String),
     /// The drives with letters, in letter order.
     Volumes(Vec<Volume>),
     RecycleBin(RecycleBin),
@@ -210,12 +221,14 @@ pub struct UptimeSample {
     pub read_at: Instant,
 }
 
-/// Who subscribes to topics: a sensor on the bar, by its id, or the Settings window (its drive
-/// and battery lists). Sensor ids and Settings never share a name, whatever a config holds.
+/// Who subscribes to topics: a sensor on the bar, by its id, or the Settings window, for the
+/// drive and battery lists of a form and for the Layout manager's folder names. Sensor ids and
+/// Settings never share a name, whatever a config holds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Subscriber {
     Sensor(String),
     Settings,
+    LayoutManager,
 }
 
 impl Subscriber {

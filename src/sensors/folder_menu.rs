@@ -15,8 +15,8 @@ use super::{
     SensorCtx, SensorType, State, typed,
 };
 use crate::i18n::t;
-use crate::platform::file_name;
-use crate::platform::{Canvas, DropEffect, FileOp};
+use crate::platform::{Canvas, DropEffect, FileOp, file_name, is_root};
+use crate::sampler::{FOLDER_NAME_EVERY, Sample, Topic, TopicRequest};
 
 /// The *Open in Explorer* menu item.
 const OPEN: MenuId = 0;
@@ -108,19 +108,35 @@ impl SensorType for FolderMenuType {
     fn create(&self, props: &Props, _state: &State) -> serde_json::Result<Box<dyn Sensor>> {
         Ok(Box::new(FolderMenu {
             props: typed(props)?,
+            folder_name: None,
             icon: BarIcon::default(),
         }))
     }
 
     /// The title, or the folder's name.
     fn summary(&self, props: &Props) -> Option<String> {
-        let text = |key: &str| props.get(key).and_then(Value::as_str).unwrap_or_default();
-        let summary = match text("title") {
-            "" => file_name(text("folder")),
+        let summary = match text(props, "title") {
+            "" => file_name(text(props, "folder")),
             title => title,
         };
         (!summary.is_empty()).then(|| summary.to_owned())
     }
+
+    fn summary_folder(&self, props: &Props) -> Option<String> {
+        titling_folder(text(props, "title"), text(props, "folder")).map(str::to_owned)
+    }
+}
+
+/// The text of `key`.
+fn text<'a>(props: &'a Props, key: &str) -> &'a str {
+    props.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+/// The folder whose name, as the shell shows it, is the sensor's title: `folder` while there is no
+/// `title`, but for the root of a drive or share, which keeps the name its path gives: `C:\` for a
+/// drive, `share` for `\\server\share`.
+fn titling_folder<'a>(title: &str, folder: &'a str) -> Option<&'a str> {
+    (title.is_empty() && !folder.is_empty() && !is_root(folder)).then_some(folder)
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,6 +156,9 @@ struct FolderProps {
 
 struct FolderMenu {
     props: FolderProps,
+    /// What the shell calls the folder, from the `folder-name/<path>` topic; `None` before its
+    /// first sample.
+    folder_name: Option<String>,
     icon: BarIcon,
 }
 
@@ -193,13 +212,15 @@ impl FolderMenu {
         })
     }
 
-    /// The title, or the folder's name (`Downloads`, `C:\`).
+    /// The title, or the folder's name as the shell shows it; until that is known, and for the root
+    /// of a drive or share, the one its path gives (`Downloads`, `C:\`).
     fn title(&self) -> String {
-        if self.props.title.is_empty() {
-            file_name(&self.props.folder).to_owned()
-        } else {
-            self.props.title.clone()
+        if !self.props.title.is_empty() {
+            return self.props.title.clone();
         }
+        self.folder_name
+            .clone()
+            .unwrap_or_else(|| file_name(&self.props.folder).to_owned())
     }
 
     fn unset(&self) -> bool {
@@ -270,6 +291,28 @@ impl Sensor for FolderMenu {
         !self.unset()
     }
 
+    /// The folder's name, while it is the title.
+    fn topics(&self) -> Vec<TopicRequest> {
+        titling_folder(&self.props.title, &self.props.folder)
+            .map(|folder| TopicRequest {
+                topic: Topic::FolderName(folder.to_owned()),
+                interval: FOLDER_NAME_EVERY,
+            })
+            .into_iter()
+            .collect()
+    }
+
+    fn on_sample(&mut self, _topic: &Topic, sample: &Sample, _cx: &SensorCtx) -> bool {
+        let Sample::FolderName(name) = sample else {
+            return false;
+        };
+        if self.title() == *name {
+            return false;
+        }
+        self.folder_name = Some(name.clone());
+        true
+    }
+
     /// Files and folders are copied, moved or linked into the folder, links become Internet
     /// shortcuts.
     fn drop_action(&self, items: &[Dropped], drag: DragInfo, cx: &SensorCtx) -> Option<DropAction> {
@@ -330,6 +373,7 @@ mod tests {
         let props = resolved(SCHEMA, stored);
         FolderMenu {
             props: typed(&props).expect("valid props"),
+            folder_name: None,
             icon: BarIcon::default(),
         }
     }
@@ -362,6 +406,53 @@ mod tests {
             "Data"
         );
         assert_eq!(create(json!({ "folder": "D:\\" })).title(), "D:\\");
+    }
+
+    #[test]
+    fn without_a_title_it_has_the_name_the_shell_shows() {
+        use crate::platform::{DropEffects, Modifiers};
+        let folder = "C:\\Users\\me\\Downloads";
+        let mut menu = create(json!({ "folder": folder }));
+        let topic = Topic::FolderName(folder.into());
+        assert_eq!(
+            menu.topics(),
+            [TopicRequest {
+                topic: topic.clone(),
+                interval: FOLDER_NAME_EVERY
+            }]
+        );
+        with_ctx(|cx, _| {
+            let named = |name: &str| Sample::FolderName(name.into());
+            assert!(!menu.on_sample(&topic, &named("Downloads"), cx), "as shown");
+            assert!(menu.on_sample(&topic, &named("Preuzimanja"), cx));
+            assert!(!menu.on_sample(&topic, &named("Preuzimanja"), cx));
+            assert_eq!(menu.hint(cx), Some(HintContent::Text("Preuzimanja".into())));
+            assert_eq!(menu.accessible_value(cx), "Preuzimanja");
+            match menu.click(cx) {
+                ClickResult::Popup(popup) => assert_eq!(popup.name(), "Preuzimanja"),
+                other => panic!("{other:?}"),
+            }
+            let drag = DragInfo {
+                modifiers: Modifiers::default(),
+                allowed: DropEffects::ALL,
+            };
+            let file = [Dropped::Path("E:\\a.txt".into())];
+            assert_eq!(
+                menu.drop_action(&file, drag, cx).and_then(|a| a.hint),
+                Some("Drop to copy into “Preuzimanja”".into())
+            );
+        });
+        // Nothing to ask for: a title of its own, the root of a drive or share, no folder.
+        for (props, title) in [
+            (json!({ "folder": folder, "title": "Kit" }), "Kit"),
+            (json!({ "folder": "D:\\" }), "D:\\"),
+            (json!({ "folder": "\\\\server\\share" }), "share"),
+            (json!({}), ""),
+        ] {
+            let menu = create(props);
+            assert_eq!(menu.topics(), []);
+            assert_eq!(menu.title(), title);
+        }
     }
 
     #[test]

@@ -15,8 +15,8 @@ use crate::config::{ConfigError, ConfigStore};
 use crate::platform::Platform;
 use crate::providers::Providers;
 use crate::sampler::{
-    BATTERY_EVERY, Change, ChangeSink, Delivery, Pending, Sample, Sampler, Subscriber, Topic,
-    TopicRequest, VOLUMES_EVERY,
+    BATTERY_EVERY, Change, ChangeSink, Delivery, FOLDER_NAME_EVERY, Pending, Sample, Sampler,
+    Subscriber, Topic, TopicRequest, VOLUMES_EVERY,
 };
 use crate::sensors::registry::registry;
 use crate::sensors::{DefaultsCtx, Props, import, legacy, ops};
@@ -57,10 +57,10 @@ impl App {
         let _ = self.bar.set(bar);
     }
 
-    /// Starts the sampler thread, which delivers to the bar, and the drive and
-    /// battery lists to Settings while it watches them. Subscriptions made before it starts are
-    /// kept.
-    pub fn start_sampler(&self) {
+    /// Starts the sampler thread, which delivers to the bar, and the drive and battery lists and
+    /// the folders' names to Settings, which takes those it watches. Subscriptions made before it
+    /// starts are kept.
+    pub fn start_sampler(self: &Arc<Self>) {
         let pending = self
             .pending
             .lock()
@@ -70,15 +70,17 @@ impl App {
             return;
         };
         let bar = Arc::downgrade(bar);
+        let app = Arc::downgrade(self);
         let deliver = Box::new(move |delivery: Delivery| {
-            let for_settings = delivery
-                .to
-                .as_ref()
-                .is_none_or(|to| *to == Subscriber::Settings);
-            if for_settings {
-                match delivery.sample.as_ref() {
-                    Sample::Volumes(volumes) => settings::volumes_changed(volumes.clone()),
-                    Sample::Batteries(names) => settings::batteries_changed(names.clone()),
+            if !matches!(delivery.to, Some(Subscriber::Sensor(_))) {
+                match (&delivery.topic, delivery.sample.as_ref()) {
+                    (_, Sample::Volumes(volumes)) => settings::volumes_changed(volumes.clone()),
+                    (_, Sample::Batteries(names)) => settings::batteries_changed(names.clone()),
+                    (Topic::FolderName(folder), Sample::FolderName(name)) => {
+                        if let Some(app) = app.upgrade() {
+                            settings::folder_named(app, folder.clone(), name.clone());
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -113,6 +115,19 @@ impl App {
             });
         }
         self.sampler.subscribe(Subscriber::Settings, topics);
+    }
+
+    /// The Layout manager receives the names of `folders` from the sampler while Settings is open,
+    /// as [`Self::watch_lists`] does the lists; none ends it.
+    pub fn watch_folder_names(&self, folders: &[String]) {
+        let topics = folders
+            .iter()
+            .map(|folder| TopicRequest {
+                topic: Topic::FolderName(folder.clone()),
+                interval: FOLDER_NAME_EVERY,
+            })
+            .collect();
+        self.sampler.subscribe(Subscriber::LayoutManager, topics);
     }
 
     pub fn bar_visible(&self) -> bool {

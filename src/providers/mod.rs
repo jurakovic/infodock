@@ -29,6 +29,8 @@ pub struct Providers {
     disks: Option<SlowReader<DiskSample>>,
     /// The same for paths (`path/<path>`).
     paths: Option<SlowReader<PathSample>>,
+    /// The same for folders' names (`folder-name/<path>`).
+    folder_names: Option<SlowReader<Option<String>>>,
     /// The same for the drive list (one key, `""`).
     volumes: Option<SlowReader<Vec<Volume>>>,
     /// The same for the Recycle Bin (one key, `""`), which can take a while to count.
@@ -58,6 +60,7 @@ impl Providers {
             cpu: None,
             disks: None,
             paths: None,
+            folder_names: None,
             volumes: None,
             recycle_bin: None,
             power: None,
@@ -104,6 +107,11 @@ impl Providers {
                     paths.forget(path);
                 }
             }
+            Topic::FolderName(path) => {
+                if let Some(names) = &mut self.folder_names {
+                    names.forget(path);
+                }
+            }
             Topic::Volumes => {
                 if let Some(volumes) = &mut self.volumes {
                     volumes.forget("");
@@ -127,8 +135,8 @@ impl Providers {
     }
 
     /// Reads `topic` now: `None` while there is nothing to show yet (a first CPU reading, which
-    /// only sets the baseline; a slow reading not answered yet), the platform's message when it
-    /// cannot be read.
+    /// only sets the baseline; a slow reading not answered yet) or nothing new (a folder's name
+    /// that cannot be read), the platform's message when it cannot be read.
     pub fn sample(&mut self, topic: &Topic) -> Result<Option<Sample>, String> {
         Ok(Some(match topic {
             Topic::Uptime => Sample::Uptime(uptime::sample(
@@ -173,6 +181,19 @@ impl Providers {
                     )
                 });
                 return Ok(paths.sample(path).map(Sample::Path));
+            }
+            // While a folder's name cannot be read, subscribers keep the one they have.
+            Topic::FolderName(path) => {
+                let names = self.folder_names.get_or_insert_with(|| {
+                    let platform = Arc::clone(&self.platform);
+                    let changes = self.changes.clone();
+                    SlowReader::new(
+                        "folder-names",
+                        move |path| platform.folder_name(path),
+                        move || changes.report(Change::Answered(Slow::FolderNames)),
+                    )
+                });
+                return Ok(names.sample(path).flatten().map(Sample::FolderName));
             }
             // Listing may stall on a drive that does not answer.
             Topic::Volumes => {
