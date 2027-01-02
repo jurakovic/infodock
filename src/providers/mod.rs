@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use crate::platform::{Platform, PowerStatus, RecycleBin, Volume, WifiReader};
-use crate::sampler::{Change, ChangeSink, DiskSample, PathSample, Sample, Slow, Topic};
+use crate::sampler::{Change, ChangeSink, DiskSample, PathSample, Sample, Topic};
 use worker::SlowReader;
 
 #[cfg(test)]
@@ -45,12 +45,25 @@ pub struct Providers {
     net: net::Net,
 }
 
-/// Whether topics `a` and `b` are read through one reader, which [`Providers::forget`] drops for
-/// either: every battery topic shares the power reader. Other topics have readers of their own,
-/// or one keyed by the topic (a drive, a path, an interface).
+/// Whether topics `a` and `b` are read through one reader, whose late answer both take and which
+/// [`Providers::forget`] drops for either: every battery topic shares the power reader. Other
+/// topics have readers of their own, or one keyed by the topic (a drive, a path, an interface).
 pub fn share_reader(a: &Topic, b: &Topic) -> bool {
     let power = |t: &Topic| matches!(t, Topic::Battery(_) | Topic::Batteries);
     a == b || power(a) && power(b)
+}
+
+/// What `reader` has for `key`: the late answer if it has `answered`, else a new reading.
+fn read<V: Clone + Send + 'static>(
+    reader: &mut SlowReader<V>,
+    key: &str,
+    answered: bool,
+) -> Option<V> {
+    if answered {
+        reader.answered(key)
+    } else {
+        reader.sample(key)
+    }
 }
 
 impl Providers {
@@ -138,6 +151,16 @@ impl Providers {
     /// only sets the baseline; a slow reading not answered yet) or nothing new (a folder's name
     /// that cannot be read), the platform's message when it cannot be read.
     pub fn sample(&mut self, topic: &Topic) -> Result<Option<Sample>, String> {
+        self.read(topic, false)
+    }
+
+    /// What the slow reading of `topic` that came late ([`Change::Answered`]) says, without reading
+    /// it again; otherwise as [`Self::sample`].
+    pub fn answered(&mut self, topic: &Topic) -> Result<Option<Sample>, String> {
+        self.read(topic, true)
+    }
+
+    fn read(&mut self, topic: &Topic, answered: bool) -> Result<Option<Sample>, String> {
         Ok(Some(match topic {
             Topic::Uptime => Sample::Uptime(uptime::sample(
                 self.platform.uptime(),
@@ -163,10 +186,10 @@ impl Providers {
                     SlowReader::new(
                         "disks",
                         move |root| disk::sample(platform.disk_space(root)),
-                        move || changes.report(Change::Answered(Slow::Disks)),
+                        move |root| changes.report(Change::Answered(Topic::Disk(root.to_owned()))),
                     )
                 });
-                return Ok(disks.sample(root).map(Sample::Disk));
+                return Ok(read(disks, root, answered).map(Sample::Disk));
             }
             Topic::Path(path) => {
                 let paths = self.paths.get_or_insert_with(|| {
@@ -177,10 +200,10 @@ impl Providers {
                         move |path| PathSample {
                             kind: platform.path_kind(path),
                         },
-                        move || changes.report(Change::Answered(Slow::Paths)),
+                        move |path| changes.report(Change::Answered(Topic::Path(path.to_owned()))),
                     )
                 });
-                return Ok(paths.sample(path).map(Sample::Path));
+                return Ok(read(paths, path, answered).map(Sample::Path));
             }
             // While a folder's name cannot be read, subscribers keep the one they have.
             Topic::FolderName(path) => {
@@ -190,10 +213,14 @@ impl Providers {
                     SlowReader::new(
                         "folder-names",
                         move |path| platform.folder_name(path),
-                        move || changes.report(Change::Answered(Slow::FolderNames)),
+                        move |path| {
+                            changes.report(Change::Answered(Topic::FolderName(path.to_owned())))
+                        },
                     )
                 });
-                return Ok(names.sample(path).flatten().map(Sample::FolderName));
+                return Ok(read(names, path, answered)
+                    .flatten()
+                    .map(Sample::FolderName));
             }
             // Listing may stall on a drive that does not answer.
             Topic::Volumes => {
@@ -203,10 +230,10 @@ impl Providers {
                     SlowReader::new(
                         "volumes",
                         move |_| platform.volumes(),
-                        move || changes.report(Change::Answered(Slow::Volumes)),
+                        move |_| changes.report(Change::Answered(Topic::Volumes)),
                     )
                 });
-                return Ok(volumes.sample("").map(Sample::Volumes));
+                return Ok(read(volumes, "", answered).map(Sample::Volumes));
             }
             Topic::RecycleBin => {
                 let bin = self.recycle_bin.get_or_insert_with(|| {
@@ -215,10 +242,10 @@ impl Providers {
                     SlowReader::new(
                         "recycle-bin",
                         move |_| platform.recycle_bin(),
-                        move || changes.report(Change::Answered(Slow::RecycleBin)),
+                        move |_| changes.report(Change::Answered(Topic::RecycleBin)),
                     )
                 });
-                return Ok(bin.sample("").transpose()?.map(Sample::RecycleBin));
+                return Ok(read(bin, "", answered).transpose()?.map(Sample::RecycleBin));
             }
             Topic::Battery(_) | Topic::Batteries => {
                 let power = self.power.get_or_insert_with(|| {
@@ -227,10 +254,10 @@ impl Providers {
                     SlowReader::new(
                         "batteries",
                         move |_| platform.power_status(),
-                        move || changes.report(Change::Answered(Slow::Batteries)),
+                        move |_| changes.report(Change::Answered(Topic::Batteries)),
                     )
                 });
-                let Some(status) = power.sample("").transpose()? else {
+                let Some(status) = read(power, "", answered).transpose()? else {
                     return Ok(None);
                 };
                 match topic {

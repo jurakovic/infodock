@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::platform::{BatteryState, PathKind, RecycleBin, Volume, WifiStatus};
+use crate::providers::share_reader;
 
 /// System data a sensor can subscribe to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -35,7 +36,7 @@ pub enum Topic {
 
 /// Something that changed before the topics it concerns are due again: an OS notification or
 /// an action of a sensor. The sampler reads those topics at once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
     /// A drive arrived or went, or a medium was inserted or removed.
     Devices,
@@ -45,26 +46,15 @@ pub enum Change {
     Power,
     /// Wi-Fi connected, disconnected, roamed, or its radio was switched.
     Wifi,
-    /// A slow reading came after the sampler stopped waiting for it: the topics it
-    /// belongs to are read again at once and take it.
-    Answered(Slow),
-}
-
-/// The readings done on worker threads, because they can stall.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Slow {
-    Disks,
-    Paths,
-    FolderNames,
-    Volumes,
-    RecycleBin,
-    Batteries,
+    /// A slow reading of the topic came after the sampler stopped waiting for it: the topic, and
+    /// any that shares the reading, takes it at once; no new reading starts.
+    Answered(Topic),
 }
 
 impl Topic {
     /// Whether `change` may change this topic, so it is read again at once: a drive arriving
     /// or going changes the drive list, the disks and the paths and folders on them.
-    pub fn follows(&self, change: Change) -> bool {
+    pub fn follows(&self, change: &Change) -> bool {
         match change {
             Change::Devices => matches!(
                 self,
@@ -73,14 +63,7 @@ impl Topic {
             Change::RecycleBin => *self == Self::RecycleBin,
             Change::Power => matches!(self, Self::Battery(_) | Self::Batteries),
             Change::Wifi => *self == Self::Wifi,
-            Change::Answered(slow) => match slow {
-                Slow::Disks => matches!(self, Self::Disk(_)),
-                Slow::Paths => matches!(self, Self::Path(_)),
-                Slow::FolderNames => matches!(self, Self::FolderName(_)),
-                Slow::Volumes => *self == Self::Volumes,
-                Slow::RecycleBin => *self == Self::RecycleBin,
-                Slow::Batteries => matches!(self, Self::Battery(_) | Self::Batteries),
-            },
+            Change::Answered(topic) => share_reader(self, topic),
         }
     }
 }

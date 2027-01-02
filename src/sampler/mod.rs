@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use scheduler::Scheduler;
 pub use topics::{
     BATTERY_EVERY, BatterySample, Change, CpuSample, Delivery, DiskSample, FOLDER_NAME_EVERY,
-    MemorySample, NetSample, PathSample, Sample, Slow, Subscriber, SwapSample, Topic, TopicRequest,
+    MemorySample, NetSample, PathSample, Sample, Subscriber, SwapSample, Topic, TopicRequest,
     UptimeSample, VOLUMES_EVERY,
 };
 
@@ -159,7 +159,7 @@ fn run(queue: &Receiver<Message>, mut providers: Providers, deliver: &dyn Fn(Del
                 scheduler.resume(Instant::now());
             }
             Ok(Message::Changed(change)) => {
-                scheduler.refresh(Instant::now(), |topic| topic.follows(change));
+                scheduler.refresh(Instant::now(), |topic| topic.follows(&change));
                 changes.push(change);
             }
             Ok(Message::Shutdown) | Err(RecvTimeoutError::Disconnected) => return,
@@ -172,10 +172,19 @@ fn run(queue: &Receiver<Message>, mut providers: Providers, deliver: &dyn Fn(Del
                     topic: topic.clone(),
                     sample: Arc::clone(sample),
                     to: None,
-                    pushed: changes.iter().any(|&c| topic.follows(c)),
+                    pushed: changes.iter().any(|c| topic.follows(c)),
                 });
             };
-            match providers.sample(&topic) {
+            // A late answer is taken without a new reading, which could come late too, and so on.
+            let answered = changes
+                .iter()
+                .any(|c| matches!(c, Change::Answered(_)) && topic.follows(c));
+            let reading = if answered {
+                providers.answered(&topic)
+            } else {
+                providers.sample(&topic)
+            };
+            match reading {
                 Ok(sample) => {
                     let sample = sample.map(Arc::new);
                     if let Some(sample) = &sample {
@@ -201,9 +210,11 @@ fn run(queue: &Receiver<Message>, mut providers: Providers, deliver: &dyn Fn(Del
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     use super::*;
+    use crate::platform::{Capabilities, MonitorInfo, OsAppearance, Platform, PowerStatus};
 
     #[test]
     fn a_battery_topic_left_keeps_the_power_reader_while_another_is_subscribed() {
@@ -355,6 +366,97 @@ mod tests {
         assert_eq!(*named.sample, Sample::FolderName("Stick".into()));
         sampler.shutdown();
         thread.join().expect("the thread ends");
+    }
+
+    #[test]
+    fn a_late_answer_concerns_only_the_topics_of_its_reading() {
+        let follows = |topic: Topic, answered: Topic| topic.follows(&Change::Answered(answered));
+        let path = |path: &str| Topic::Path(path.into());
+        assert!(follows(path("A"), path("A")));
+        assert!(!follows(path("B"), path("A")));
+        assert!(!follows(Topic::FolderName("A".into()), path("A")));
+        assert!(follows(Topic::Battery(1), Topic::Batteries));
+        assert!(!follows(Topic::Volumes, Topic::Batteries));
+    }
+
+    /// Answers about folders and batteries only after the sampler stopped waiting, and counts how
+    /// often it is asked.
+    #[derive(Default)]
+    struct Slow(AtomicUsize);
+
+    impl Slow {
+        fn answer<T>(&self, answer: T) -> T {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(250));
+            answer
+        }
+    }
+
+    impl Platform for Slow {
+        fn capabilities(&self) -> Capabilities {
+            Capabilities::default()
+        }
+        fn monitors(&self) -> Vec<MonitorInfo> {
+            Vec::new()
+        }
+        fn appearance(&self) -> OsAppearance {
+            OsAppearance::default()
+        }
+        fn uptime(&self) -> Duration {
+            Duration::ZERO
+        }
+        fn folder_name(&self, path: &str) -> Option<String> {
+            self.answer(Some(path.to_owned()))
+        }
+        fn power_status(&self) -> Result<PowerStatus, String> {
+            self.answer(Ok(PowerStatus::default()))
+        }
+    }
+
+    /// Two readings of one kind, or two topics of one reading, that always come late: each topic
+    /// takes its answer, and nothing is read again before it is due.
+    #[test]
+    fn late_answers_set_off_no_new_readings() {
+        for topics in [
+            [Topic::FolderName("A".into()), Topic::FolderName("B".into())],
+            [Topic::Battery(0), Topic::Battery(1)],
+        ] {
+            let platform = Arc::new(Slow::default());
+            let (sampler, pending) = Sampler::new();
+            sampler.subscribe(
+                Subscriber::Settings,
+                topics
+                    .iter()
+                    .map(|topic| TopicRequest {
+                        topic: topic.clone(),
+                        interval: Duration::from_secs(60),
+                    })
+                    .collect(),
+            );
+            let (tx, rx) = mpsc::channel();
+            let changes = {
+                let sampler = sampler.clone();
+                ChangeSink::new(move |change| sampler.changed(change))
+            };
+            let thread = pending
+                .start(
+                    Providers::new(platform.clone()).with_changes(changes),
+                    Box::new(move |d| {
+                        let _ = tx.send(d.topic);
+                    }),
+                )
+                .expect("the thread starts");
+            let mut missing = topics.to_vec();
+            while !missing.is_empty() {
+                let answered = rx.recv_timeout(Duration::from_secs(5)).expect("an answer");
+                missing.retain(|topic| *topic != answered);
+            }
+            let readings = platform.0.load(Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(750));
+            assert_eq!(platform.0.load(Ordering::SeqCst), readings, "{topics:?}");
+            sampler.shutdown();
+            thread.join().expect("the thread ends");
+        }
     }
 
     #[test]

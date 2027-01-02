@@ -3,7 +3,8 @@
 //! key (a volume root, a path) is read on a worker thread of its own, so one that stalls holds up
 //! nothing else. The sampler waits [`WAIT`] for a reading it asks for; a key still being read
 //! from an earlier tick is not waited for again. A reading that comes after the wait calls the
-//! reader's `late` hook, so its topic is read again at once and takes it.
+//! reader's `late` hook with its key, so its topic takes it at once ([`SlowReader::answered`]); the
+//! next tick asks for a new one.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use std::time::{Duration, Instant};
 const WAIT: Duration = Duration::from_millis(200);
 
 type Read<V> = Arc<dyn Fn(&str) -> V + Send + Sync>;
-type Late = Arc<dyn Fn() + Send + Sync>;
+type Late = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// A key's worker: its requests, and whether the sampler still waits for its answer.
 struct Worker {
@@ -35,17 +36,15 @@ pub struct SlowReader<V> {
     latest: HashMap<String, V>,
     /// Keys asked for and not answered yet.
     pending: HashSet<String>,
-    /// Keys whose answer came after the wait and has not been taken yet.
-    fresh: HashSet<String>,
 }
 
 impl<V: Clone + Send + 'static> SlowReader<V> {
-    /// A reader whose workers are named `name` and read with `read`; `late` is called (on a
-    /// worker) when an answer comes after the sampler stopped waiting for it.
+    /// A reader whose workers are named `name` and read with `read`; `late` is called with the key
+    /// (on its worker) when an answer comes after the sampler stopped waiting for it.
     pub fn new(
         name: &str,
         read: impl Fn(&str) -> V + Send + Sync + 'static,
-        late: impl Fn() + Send + Sync + 'static,
+        late: impl Fn(&str) + Send + Sync + 'static,
     ) -> Self {
         let (answers, results) = mpsc::channel();
         Self {
@@ -57,7 +56,6 @@ impl<V: Clone + Send + 'static> SlowReader<V> {
             results,
             latest: HashMap::new(),
             pending: HashSet::new(),
-            fresh: HashSet::new(),
         }
     }
 
@@ -84,7 +82,7 @@ impl<V: Clone + Send + 'static> SlowReader<V> {
                         // After the answer is sent: the sampler stops waiting before it looks
                         // for answers a last time, so one of the two always sees it.
                         if !still.load(Ordering::SeqCst) {
-                            late();
+                            late(&owned);
                         }
                     }
                 })
@@ -96,31 +94,27 @@ impl<V: Clone + Send + 'static> SlowReader<V> {
         self.workers.get(key)
     }
 
-    /// Takes an answer as the newest reading of its key; `fresh` when it came after the wait.
-    fn take(&mut self, key: String, reading: V, fresh: bool) {
+    /// Takes an answer as the newest reading of its key.
+    fn take(&mut self, key: String, reading: V) {
         // A key forgotten while it was being read stays forgotten.
         if self.workers.contains_key(&key) {
             self.pending.remove(&key);
-            if fresh {
-                self.fresh.insert(key.clone());
-            }
             self.latest.insert(key, reading);
         }
     }
 
-    /// Takes the answers that came meanwhile; they are fresh.
+    /// Takes the answers that came meanwhile.
     fn collect(&mut self) {
         while let Ok((key, reading)) = self.results.try_recv() {
-            self.take(key, reading, true);
+            self.take(key, reading);
         }
     }
 
-    /// Reads `key`: an answer that came late and was not taken yet, or else a new reading,
-    /// waiting at most [`WAIT`] for it (not at all while an earlier reading still runs). `None`
-    /// before the first reading.
+    /// Reads `key` anew, waiting at most [`WAIT`] for the answer (not at all while an earlier
+    /// reading still runs), and returns its newest reading; `None` before the first.
     pub fn sample(&mut self, key: &str) -> Option<V> {
         self.collect();
-        if self.fresh.remove(key) || self.pending.contains(key) {
+        if self.pending.contains(key) {
             return self.latest.get(key).cloned();
         }
         let waiting = {
@@ -138,11 +132,7 @@ impl<V: Clone + Send + 'static> SlowReader<V> {
                 .results
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
             {
-                Ok((answered, reading)) => {
-                    // Other keys' answers came after their own wait.
-                    let fresh = answered != key;
-                    self.take(answered, reading, fresh);
-                }
+                Ok((answered, reading)) => self.take(answered, reading),
                 Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,
             }
         }
@@ -150,8 +140,14 @@ impl<V: Clone + Send + 'static> SlowReader<V> {
             waiting.store(false, Ordering::SeqCst);
             // It may have come just now.
             self.collect();
-            self.fresh.remove(key);
         }
+        self.latest.get(key).cloned()
+    }
+
+    /// The newest reading of `key`, whose answer came late, without asking for another: one that
+    /// is always late would otherwise be read without end.
+    pub fn answered(&mut self, key: &str) -> Option<V> {
+        self.collect();
         self.latest.get(key).cloned()
     }
 
@@ -161,7 +157,6 @@ impl<V: Clone + Send + 'static> SlowReader<V> {
         self.workers.remove(key);
         self.latest.remove(key);
         self.pending.remove(key);
-        self.fresh.remove(key);
     }
 }
 
@@ -186,7 +181,7 @@ mod tests {
                 }
                 key.len()
             },
-            move || {
+            move |_| {
                 counted.fetch_add(1, Ordering::SeqCst);
             },
         );
@@ -208,14 +203,15 @@ mod tests {
         assert_eq!(reader.sample("other"), Some(5));
         assert_eq!(reader.pending.len(), 1);
         drop(held);
-        // The late answer calls the hook; the next sample takes it without asking again.
+        // The late answer calls the hook; the topics of the key take it without asking again.
         let deadline = Instant::now() + Duration::from_secs(5);
         while lates.load(Ordering::SeqCst) == 0 && Instant::now() < deadline {
             std::thread::yield_now();
         }
         assert_eq!(lates.load(Ordering::SeqCst), 1);
-        assert_eq!(reader.sample("slow"), Some(4));
-        assert!(reader.fresh.is_empty());
+        assert_eq!(reader.answered("slow"), Some(4));
+        assert_eq!(reader.answered("slow"), Some(4));
+        assert!(reader.pending.is_empty());
         // Asked again: answered within the wait, so no late call.
         assert_eq!(reader.sample("slow"), Some(4));
         assert_eq!(lates.load(Ordering::SeqCst), 1);
@@ -232,6 +228,6 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         reader.collect();
         assert!(!reader.latest.contains_key("slow"));
-        assert!(reader.fresh.is_empty() && reader.workers.is_empty());
+        assert!(reader.workers.is_empty());
     }
 }
